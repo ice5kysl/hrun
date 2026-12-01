@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>HRun · 项目管理</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%236c77f0'/%3E%3Cstop offset='100%25' stop-color='%234b56c4'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Cpath d='M8.5 8.5v15M23.5 8.5v15M8.5 16h11.5M16.5 12.2 20.5 16l-4 3.8' stroke='%23ffffff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23636ef2'/%3E%3Cstop offset='100%25' stop-color='%233d46b8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Crect x='4.8' y='5.2' width='22.4' height='21.6' rx='4.2' fill='rgba(10,12,30,0.22)' stroke='%23ffffff' stroke-opacity='.92' stroke-width='1.5'/%3E%3Crect x='7.8' y='8.2' width='7.2' height='15.6' rx='1.8' fill='%23ffffff' fill-opacity='.95'/%3E%3Crect x='17' y='8.2' width='7.2' height='6.8' rx='1.8' fill='%23ffffff' fill-opacity='.72'/%3E%3Crect x='17' y='17' width='7.2' height='6.8' rx='1.8' fill='%23ffffff' fill-opacity='.44' stroke='%23ffffff' stroke-opacity='.75' stroke-width='.9'/%3E%3C/svg%3E">
   <style>
     :root {
       color-scheme: dark;
@@ -1685,8 +1685,30 @@
     .about-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
     .about-features {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 12px;
+    }
+    .about-story {
+      padding: 18px 20px;
+      border-radius: 10px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .about-story-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .about-story-body {
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.72;
     }
     .about-feat-card {
       padding: 15px 16px;
@@ -2002,6 +2024,72 @@
     }
     .detail-loc-card:hover { border-color: var(--border-default); background: var(--bg-hover); }
     .detail-loc-card:last-child { margin-bottom: 0; }
+    .sync-card {
+      border-radius: 8px;
+      border: 1px dashed var(--border-default);
+      background: var(--bg-surface);
+      margin-bottom: 7px;
+      transition: border-color 0.12s ease, background 0.12s ease;
+    }
+    .sync-card:last-child { margin-bottom: 0; }
+    .sync-card.is-open {
+      border-style: solid;
+      border-color: var(--accent-bright);
+      background: var(--bg-surface-head);
+    }
+    .sync-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 12px;
+    }
+    .sync-panel {
+      padding: 10px 12px 12px;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .sync-method-seg {
+      display: inline-flex;
+      padding: 2px;
+      border-radius: 7px;
+      border: 1px solid var(--border-default);
+      background: var(--bg-input);
+      gap: 2px;
+      align-self: flex-start;
+    }
+    .sync-method-btn {
+      height: 24px;
+      padding: 0 10px;
+      border-radius: 5px;
+      font-size: 11.5px;
+      color: var(--text-tertiary);
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+    .sync-method-btn:hover:not(:disabled) { color: var(--text-primary); }
+    .sync-method-btn.active {
+      background: var(--accent-tint);
+      color: var(--text-primary);
+      font-weight: 540;
+    }
+    .sync-method-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .sync-opt-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--text-tertiary);
+    }
+    .sync-opt-row label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+    }
+    .sync-opt-row input[type="checkbox"] { margin: 0; accent-color: var(--accent); }
     .detail-meta-list {
       border: 1px solid var(--border-subtle);
       border-radius: 9px;
@@ -2156,13 +2244,17 @@
               <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
                 <defs>
                   <linearGradient id="hrun-logo-grad" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
-                    <stop offset="0%" stop-color="#6c77f0"/>
-                    <stop offset="100%" stop-color="#4b56c4"/>
+                    <stop offset="0%" stop-color="#636ef2"/>
+                    <stop offset="100%" stop-color="#3d46b8"/>
                   </linearGradient>
                 </defs>
                 <rect width="32" height="32" rx="8" fill="url(#hrun-logo-grad)"/>
                 <rect x=".6" y=".6" width="30.8" height="30.8" rx="7.4" stroke="#ffffff" stroke-opacity=".22" stroke-width="1.2"/>
-                <path d="M8.5 8.5v15M23.5 8.5v15M8.5 16h11.5M16.5 12.2 20.5 16l-4 3.8" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                <rect x="4.8" y="5.2" width="22.4" height="21.6" rx="4.2" fill="rgba(10,12,30,0.22)" stroke="#ffffff" stroke-opacity=".92" stroke-width="1.5"/>
+                <rect x="7.8" y="8.2" width="7.2" height="15.6" rx="1.8" fill="#ffffff" fill-opacity=".95"/>
+                <path d="M9.9 14.3 11.7 16l-1.8 1.7M12.3 17.8h1.5" stroke="#444ec4" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+                <rect x="17" y="8.2" width="7.2" height="6.8" rx="1.8" fill="#ffffff" fill-opacity=".72"/>
+                <rect x="17" y="17" width="7.2" height="6.8" rx="1.8" fill="#ffffff" fill-opacity=".44" stroke="#ffffff" stroke-opacity=".75" stroke-width=".9"/>
               </svg>
             </span>
             <span class="brand-title">HRun</span>
@@ -2503,6 +2595,18 @@
         </div>
       </div>
     </form>
+
+    <!-- Pane: Host Detail (Read-Only View) -->
+    <div class="drawer-pane" data-drawer-pane="host-detail" hidden>
+      <div class="drawer-body" id="host-detail-body"></div>
+      <div class="drawer-foot">
+        <button class="btn btn-danger btn-sm" id="detail-delete-host" type="button" hidden data-i18n="hostForm.delete">删除端</button>
+        <div class="drawer-foot-right">
+          <button class="btn" data-close-drawer type="button" data-i18n="common.close">关闭</button>
+          <button class="btn btn-primary" id="detail-edit-host" type="button" data-i18n="hostDetail.editBtn">编辑配置</button>
+        </div>
+      </div>
+    </div>
 
     <!-- Pane: Host Create / Edit -->
     <form class="drawer-pane" id="host-edit-form" data-drawer-pane="host" hidden>
@@ -3152,23 +3256,22 @@
         "an.tabMissingDesc": "缺简介 ({count})",
         "an.auditDescOk": "✓ 所有项目均已完善简介说明。",
         "an.addDesc": "补简介",
-        "about.tagline": "面向多机 AI 编程工作流的单二进制 CLI 与本机 Web 工作台，在本机 Mac 与远端 SSH 机器间无缝切换 Ghostty + Harness 会话。",
+        "about.tagline": "写给多机 AI 编程开发者的轻量化控制台——在一台 Mac 上，把本机与多台远端 SSH 机器上的 Ghostty + AI Harness 会话统一管起来。",
+        "about.storyTitle": "为什么做 HRun",
+        "about.storyBody": "当手头的项目同时散落在随身笔记本、办公室 Mac Studio 和几台远端 Linux / GPU 服务器上时，每天都要重复敲 ssh、切目录、挂代理、找 screen 会话、在 agy / kimi / claude 之间来回切换。HRun 把这些琐碎动作收束成一个零依赖的单二进制工具：终端里用一条命令直达会话，浏览器里用干净的本地工作台盘点资产、跨机迁移项目、标记重要度与待清理仓库。",
         "about.badgeSingle": "单二进制 Go",
-        "about.badgeSqlite": "零 CGO SQLite",
-        "about.badgeDual": "本机 + SSH 双端",
+        "about.badgeSqlite": "本地 SQLite",
+        "about.badgeDual": "本机 + 多端 SSH",
         "about.badgeI18n": "中英双语",
-        "about.feat1Title": "多端协同直连",
-        "about.feat1Desc": "本机 Mac 直启 Ghostty，远端 SSH 走 screen -xRR 保活；同一项目可同时挂载多台机器一键切换。",
-        "about.feat2Title": "分组 · 父子树 · 多对多标签",
-        "about.feat2Desc": "单归属业务分组 + 两级父子项目树 + M:N 技术栈标签，支持智能语义分组与自动打标。",
-        "about.feat3Title": "智能扫描与简介提取",
-        "about.feat3Desc": "跨机扫描代码目录、按 Git 仓库自动归并，并从 README / 清单文件自动提取项目简介。",
-        "about.feat4Title": "多 VPN 代理自动探测",
-        "about.feat4Desc": "内置可复用的全局代理方案库（如 Clash / V2Ray 等），启动时自动探测哪个 VPN 活跃并注入对应环境变量。",
-        "about.feat5Title": "SSH Key 管理与免密引导",
-        "about.feat5Desc": "管理本机 ~/.ssh/ 公钥与 Ed25519 生成（私钥永不入库），支持连接体检与 Ghostty 一键 ssh-copy-id。",
-        "about.feat6Title": "可视化分析与独立路由",
-        "about.feat6Desc": "多维图表洞察项目资产健康度；每个视图、筛选与项目详情均具备可复制的独立 URL。",
+        "about.feat1Title": "一端控多机 · 断线保活",
+        "about.feat1Desc": "本机直启 Ghostty，远端 SSH 自动进入 screen -xRR 持久会话，并按各端活跃 VPN 自动注入代理环境变量。",
+        "about.feat2Title": "跨机拉取与项目迁移",
+        "about.feat2Desc": "同一项目可挂载多台机器；在详情抽屉里支持直接通过 Git 克隆或 rsync 把项目一键拉取到其他机器，轻松完成迁移。",
+        "about.feat3Title": "星级排序 · 分组 · 标签 · 废弃审计",
+        "about.feat3Desc": "支持 0–5 星重要度置顶、业务分组、父子项目树、多对多标签与废弃待清理标记，项目再多也井井有条。",
+        "about.feat4Title": "本地优先 · 密钥零落库",
+        "about.feat4Desc": "全部数据只存于本机 SQLite；SSH 私钥始终留在 ~/.ssh/，首次免密初始化密码用完即焚、绝不保存。",
+        "about.docs": "在线主页",
         "about.runtimeTitle": "当前工作区运行信息",
         "about.version": "版本",
         "about.author": "作者",
@@ -3227,6 +3330,16 @@
         "hostDetail.screenMissing": "未装 screen",
         "hostDetail.noActiveProxy": "未检测到监听端口",
         "hostDetail.directMode": "直连（不注入代理）",
+        "hostDetail.editBtn": "编辑配置",
+        "hostDetail.envTitle": "运行环境与能力",
+        "hostDetail.connTitle": "连接与扫描配置",
+        "hostDetail.connTarget": "连接方式",
+        "hostDetail.sshHost": "IP / 主机名",
+        "hostDetail.sshUser": "SSH 账号",
+        "hostDetail.sshPort": "SSH 端口",
+        "hostDetail.scanRoots": "代码根目录",
+        "hostDetail.projectsTitle": "已挂载项目（{count}）",
+        "hostDetail.noProjects": "该端暂未挂载任何项目，可点击上方「扫描此端目录」自动导入。",
         "projForm.priority": "重要度（星级）",
         "projForm.status": "项目状态",
         "priority.0": "未标星",
@@ -3246,6 +3359,19 @@
         "an.auditDeprecatedOk": "✓ 当前没有标记为已废弃待清理的项目。",
         "toast.priorityUpdated": "已更新「{name}」重要度",
         "toast.statusUpdated": "已将「{name}」状态更新为 {status}",
+        "toast.defaultHostUpdated": "已将「{name}」默认端设为 {host}",
+        "detail.syncTitle": "拉取到其他机器",
+        "detail.syncSubtitle": "一键迁移或同步副本",
+        "detail.syncBtn": "拉取到此端",
+        "detail.syncGit": "Git 克隆",
+        "detail.syncRsync": "rsync 同步代码",
+        "detail.syncPathLabel": "目标目录路径",
+        "detail.syncExclude": "排除依赖与构建缓存（node_modules / .venv / target）",
+        "detail.syncSetDefault": "拉取后设为默认端",
+        "detail.syncStart": "开始拉取",
+        "detail.syncWorking": "正在拉取…",
+        "toast.syncDone": "已将「{name}」拉取到 {host}（{sec}s）",
+        "toast.syncLinked": "「{host}」目录已存在该仓库，已直接关联",
         "groupsPage.subtitle": "按业务域整理顶层项目（一个项目归属一个分组，子项目自动继承父分组）",
         "groupsPage.count": "{count} 个分组",
         "groupsPage.newBtn": "+ 新建分组",
@@ -3664,23 +3790,22 @@
         "an.tabMissingDesc": "No Desc ({count})",
         "an.auditDescOk": "✓ All projects have a description.",
         "an.addDesc": "Describe",
-        "about.tagline": "A single-binary Go CLI & local Web workspace for multi-machine AI coding — launching Ghostty + Harness sessions seamlessly across Local Mac and remote SSH hosts.",
+        "about.tagline": "A quiet control plane for multi-machine AI coding — manage and launch Ghostty + AI Harness sessions across your local Mac and remote SSH machines from one place.",
+        "about.storyTitle": "Why HRun",
+        "about.storyBody": "When your repositories live across a laptop, a studio desktop, and several remote Linux or GPU boxes, you end up repeating the same ceremony all day: ssh, cd, export proxy env vars, reattach screen, and pick between agy, kimi, or claude. HRun distills that into a single zero-dependency Go binary — instant CLI launches in your terminal, paired with a calm local web workspace to organize, rate, audit, and migrate projects across machines.",
         "about.badgeSingle": "Single Go Binary",
-        "about.badgeSqlite": "Zero-CGO SQLite",
-        "about.badgeDual": "Local + SSH",
+        "about.badgeSqlite": "Local SQLite",
+        "about.badgeDual": "Local + Multi-SSH",
         "about.badgeI18n": "EN / 中文",
-        "about.feat1Title": "Local + Remote Multi-Endpoint",
-        "about.feat1Desc": "Direct Ghostty launch on Local Mac and screen -xRR persistence over SSH. Attach multiple hosts to any project.",
-        "about.feat2Title": "Groups, Subprojects & M:N Tags",
-        "about.feat2Desc": "Single-owner groups, 2-level parent/child tree, and many-to-many tags with smart grouping & tech-stack detection.",
-        "about.feat3Title": "Directory Scan & Auto Describe",
-        "about.feat3Desc": "Scans local & SSH roots, merges cross-machine Git replicas, and extracts clean summaries from README / manifests.",
-        "about.feat4Title": "Auto VPN Proxy Detection",
-        "about.feat4Desc": "Manage reusable VPN proxy profiles and automatically inject whichever local/remote proxy port is live.",
-        "about.feat5Title": "SSH Keys & Keyless Bootstrap",
-        "about.feat5Desc": "Inspect ~/.ssh/ keys, generate Ed25519 keys (private keys never leave disk), health-check hosts, and run ssh-copy-id.",
-        "about.feat6Title": "Visual Analytics & Shareable URLs",
-        "about.feat6Desc": "Multi-chart workspace health insights, deep-linked SPA routes, and unified right slide-over drawers.",
+        "about.feat1Title": "One Console, Many SSH Panes",
+        "about.feat1Desc": "Direct Ghostty launch locally and screen -xRR persistence over SSH, with automatic per-host VPN proxy detection.",
+        "about.feat2Title": "Cross-Machine Pull & Migration",
+        "about.feat2Desc": "Attach multiple endpoints to any project and pull repositories onto another machine in one click via Git clone or rsync.",
+        "about.feat3Title": "Stars, Groups, Tags & Cleanup",
+        "about.feat3Desc": "Pin high-priority projects with 0–5 stars, organize by groups, subprojects, and M:N tags, and flag deprecated repos for cleanup.",
+        "about.feat4Title": "Local-First & Zero-Secret Storage",
+        "about.feat4Desc": "All state stays in a local SQLite database. SSH private keys never leave ~/.ssh/, and one-time bootstrap passwords are never saved.",
+        "about.docs": "Website",
         "about.runtimeTitle": "Workspace Runtime",
         "about.version": "Version",
         "about.author": "Author",
@@ -3739,6 +3864,16 @@
         "hostDetail.screenMissing": "no screen",
         "hostDetail.noActiveProxy": "No listening proxy detected",
         "hostDetail.directMode": "Direct (no proxy env)",
+        "hostDetail.editBtn": "Edit Endpoint",
+        "hostDetail.envTitle": "Runtime & Capabilities",
+        "hostDetail.connTitle": "Connection & Scan Config",
+        "hostDetail.connTarget": "Mode",
+        "hostDetail.sshHost": "Host / IP",
+        "hostDetail.sshUser": "SSH User",
+        "hostDetail.sshPort": "SSH Port",
+        "hostDetail.scanRoots": "Scan Roots",
+        "hostDetail.projectsTitle": "Mounted Projects ({count})",
+        "hostDetail.noProjects": "No projects mounted on this endpoint yet. Use Scan Directories above to import.",
         "projForm.priority": "Importance (Stars)",
         "projForm.status": "Project Status",
         "priority.0": "Unrated",
@@ -3758,6 +3893,19 @@
         "an.auditDeprecatedOk": "✓ No deprecated projects pending cleanup.",
         "toast.priorityUpdated": "Updated priority for \"{name}\"",
         "toast.statusUpdated": "Marked \"{name}\" as {status}",
+        "toast.defaultHostUpdated": "Set default endpoint for \"{name}\" to {host}",
+        "detail.syncTitle": "Pull to Another Machine",
+        "detail.syncSubtitle": "Migrate or replicate in one click",
+        "detail.syncBtn": "Pull here",
+        "detail.syncGit": "Git Clone",
+        "detail.syncRsync": "rsync Copy",
+        "detail.syncPathLabel": "Target directory path",
+        "detail.syncExclude": "Exclude caches (node_modules / .venv / target)",
+        "detail.syncSetDefault": "Set as default endpoint after pull",
+        "detail.syncStart": "Start Pull",
+        "detail.syncWorking": "Pulling…",
+        "toast.syncDone": "Pulled \"{name}\" to {host} ({sec}s)",
+        "toast.syncLinked": "Existing repo detected on {host} and linked",
         "groupsPage.subtitle": "Organize top-level projects by business domain (each project belongs to one group; subprojects inherit automatically)",
         "groupsPage.count": "{count} groups",
         "groupsPage.newBtn": "+ New Group",
@@ -3843,6 +3991,13 @@
       expandedParents: new Set(),
       selectedId: 0,
       launchingKey: "",
+      syncTargetHostId: 0,
+      syncMethod: "git",
+      syncTargetPath: "",
+      syncExcludeCaches: true,
+      syncSetDefault: false,
+      syncRunning: false,
+      syncError: "",
       // Unified Right Drawer & Deep Link state
       activeDrawer: "", // "" | "project" | "host" | "proxy" | "ssh-key" | "smart-group" | "group" | "tag"
       drawerEntityId: 0,
@@ -3904,6 +4059,9 @@
         if (p) renderProjectDrawerSummary(p);
         renderEditorLocations();
         renderEditorTags();
+      } else if (state.activeDrawer === "host-detail") {
+        const h = state.drawerEntityId ? hostById(state.drawerEntityId) : null;
+        if (h) renderHostDetail(h);
       } else if (state.activeDrawer === "host") {
         const h = state.drawerEntityId ? hostById(state.drawerEntityId) : null;
         if (h) renderHostDrawerSummary(h);
@@ -4089,7 +4247,7 @@
       let path = "/projects";
       if ((state.activeDrawer === "project" || state.activeDrawer === "project-detail") && state.drawerEntityId > 0) {
         path = `/projects/${state.drawerEntityId}`;
-      } else if (state.activeDrawer === "host" && state.drawerEntityId > 0) {
+      } else if ((state.activeDrawer === "host" || state.activeDrawer === "host-detail") && state.drawerEntityId > 0) {
         path = `/hosts/${state.drawerEntityId}`;
       } else if (state.view === "groups") {
         path = "/groups";
@@ -4151,7 +4309,7 @@
       });
       drawerBackdrop.classList.add("open");
       drawer.classList.add("open");
-      if (!skipUrlSync && (pane === "project" || pane === "project-detail" || pane === "host") && state.drawerEntityId > 0) {
+      if (!skipUrlSync && (pane === "project" || pane === "project-detail" || pane === "host" || pane === "host-detail") && state.drawerEntityId > 0) {
         syncURL();
       }
     }
@@ -4159,9 +4317,11 @@
     function closeDrawer(opts = {}) {
       const { skipUrlSync = false, replaceUrl = false } = opts;
       if (!state.activeDrawer) return;
-      const hadDeepLink = (state.activeDrawer === "project" || state.activeDrawer === "project-detail" || state.activeDrawer === "host") && state.drawerEntityId > 0;
+      const hadDeepLink = (state.activeDrawer === "project" || state.activeDrawer === "project-detail" || state.activeDrawer === "host" || state.activeDrawer === "host-detail") && state.drawerEntityId > 0;
       state.activeDrawer = "";
       state.drawerEntityId = 0;
+      state.syncTargetHostId = 0;
+      state.syncError = "";
       drawer.classList.remove("open", "wide");
       drawerBackdrop.classList.remove("open");
       if (!skipUrlSync && hadDeepLink) {
@@ -4187,7 +4347,7 @@
       } else if (link.type === "host") {
         const h = hostById(link.id);
         if (h) {
-          openHostEditor(h, { skipUrlSync: true });
+          openHostDetail(h, { skipUrlSync: true });
         } else {
           syncURL(true);
           showToast(t("toast.hostNotFound"), true);
@@ -4552,6 +4712,9 @@
         } else if (state.activeDrawer === "project" && state.drawerEntityId > 0) {
           const p = projectById(state.drawerEntityId);
           if (p) renderProjectDrawerSummary(p);
+        } else if (state.activeDrawer === "host-detail" && state.drawerEntityId > 0) {
+          const h = hostById(state.drawerEntityId);
+          if (h) renderHostDetail(h);
         } else if (state.activeDrawer === "host" && state.drawerEntityId > 0) {
           const h = hostById(state.drawerEntityId);
           if (h) renderHostDrawerSummary(h);
@@ -4639,9 +4802,12 @@
       if (state.testingHostIds.has(hostId)) return;
       state.testingHostIds.add(hostId);
       renderHostsView();
-      if (state.activeDrawer === "host" && state.drawerEntityId === hostId) {
+      if ((state.activeDrawer === "host" || state.activeDrawer === "host-detail") && state.drawerEntityId === hostId) {
         const h = hostById(hostId);
-        if (h) renderHostDrawerSummary(h);
+        if (h) {
+          if (state.activeDrawer === "host-detail") renderHostDetail(h);
+          else renderHostDrawerSummary(h);
+        }
       }
       try {
         const res = await api(`/api/hosts/${hostId}/test`, { method: "POST" });
@@ -4658,9 +4824,12 @@
       } finally {
         state.testingHostIds.delete(hostId);
         renderHostsView();
-        if (state.activeDrawer === "host" && state.drawerEntityId === hostId) {
+        if ((state.activeDrawer === "host" || state.activeDrawer === "host-detail") && state.drawerEntityId === hostId) {
           const h = hostById(hostId);
-          if (h) renderHostDrawerSummary(h);
+          if (h) {
+            if (state.activeDrawer === "host-detail") renderHostDetail(h);
+            else renderHostDrawerSummary(h);
+          }
         }
       }
     }
@@ -4746,7 +4915,7 @@
           state.filterHostIds.delete(host.id);
           syncURL(true);
         }
-        if (state.activeDrawer === "host" && state.drawerEntityId === host.id) {
+        if ((state.activeDrawer === "host" || state.activeDrawer === "host-detail") && state.drawerEntityId === host.id) {
           closeDrawer({ replaceUrl: true });
         }
         await loadWorkspace(true);
@@ -4835,10 +5004,13 @@
               </div>
               <div class="mono" style="font-size:11.5px;color:var(--text-quaternary);margin-top:4px;overflow-wrap:anywhere;">${escapeHTML(loc.path)}</div>
             </div>
-            <button class="btn ${isDef ? "btn-primary" : ""} btn-sm" type="button"
-              data-launch-project="${project.id}" data-launch-host="${loc.hostId}" data-launch-loc="${loc.id}">
-              ${escapeHTML(t("detail.openGhostty"))}
-            </button>
+            <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+              ${!isDef ? `<button class="btn btn-ghost btn-xs" type="button" data-set-default-host="${project.id}" data-host-id="${loc.hostId}">${escapeHTML(t("projForm.setDefault"))}</button>` : ""}
+              <button class="btn ${isDef ? "btn-primary" : ""} btn-sm" type="button"
+                data-launch-project="${project.id}" data-launch-host="${loc.hostId}" data-launch-loc="${loc.id}">
+                ${escapeHTML(t("detail.openGhostty"))}
+              </button>
+            </div>
           </div>
         `;
       }).join("");
@@ -4905,6 +5077,65 @@
         <button class="status-seg-btn${st === sv ? " active" : ""}" type="button" data-quick-status="${project.id}" data-status="${sv}">${escapeHTML(t("status." + sv))}</button>
       `).join("");
 
+      const missingHosts = state.hosts.filter(h => !(project.locations || []).some(l => l.hostId === h.id));
+      const hasLocalSource = (project.locations || []).some(l => hostById(l.hostId)?.kind === "local");
+      const hasGit = Boolean((project.gitUrl || "").trim());
+      const syncSection = missingHosts.length > 0 ? `
+        <div class="detail-section">
+          <div class="detail-section-head">
+            <span>${escapeHTML(t("detail.syncTitle"))}</span>
+            <span style="font-weight:400;opacity:.8;">${escapeHTML(t("detail.syncSubtitle"))}</span>
+          </div>
+          ${missingHosts.map(mh => {
+            const isOpen = state.syncTargetHostId === mh.id;
+            const suggestedPath = suggestSyncTargetPath(project, mh);
+            const canRsync = hasLocalSource || mh.kind === "local";
+            const activeMethod = state.syncMethod === "rsync" && canRsync ? "rsync" : (hasGit ? "git" : (canRsync ? "rsync" : "git"));
+            const pathVal = isOpen ? (state.syncTargetPath || suggestedPath) : suggestedPath;
+            return `
+              <div class="sync-card${isOpen ? " is-open" : ""}">
+                <div class="sync-card-head">
+                  <div style="min-width:0;flex:1;">
+                    <div style="display:flex;align-items:center;gap:6px;">
+                      ${hostIconSVG(mh.kind)}
+                      <span style="font-weight:540;color:var(--text-primary);font-size:12.5px;">${escapeHTML(mh.name)}</span>
+                      <span class="tag-pill">${escapeHTML(mh.kind === "local" ? t("common.local") : t("common.ssh"))}</span>
+                    </div>
+                    <div class="mono" style="font-size:11px;color:var(--text-quaternary);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHTML(suggestedPath)}</div>
+                  </div>
+                  <button class="btn btn-xs${isOpen ? " btn-ghost" : ""}" type="button" data-open-sync-host="${mh.id}" data-sync-proj="${project.id}">
+                    ${escapeHTML(isOpen ? t("common.cancel") : t("detail.syncBtn"))}
+                  </button>
+                </div>
+                ${isOpen ? `
+                  <div class="sync-panel">
+                    <div class="sync-method-seg">
+                      <button class="sync-method-btn${activeMethod === "git" ? " active" : ""}" type="button" data-sync-method="git" ${!hasGit ? "disabled" : ""}>${escapeHTML(t("detail.syncGit"))}</button>
+                      <button class="sync-method-btn${activeMethod === "rsync" ? " active" : ""}" type="button" data-sync-method="rsync" ${!canRsync ? "disabled" : ""}>${escapeHTML(t("detail.syncRsync"))}</button>
+                    </div>
+                    <div class="field" style="margin-bottom:0;">
+                      <label for="sync-target-path" style="font-size:11.5px;margin-bottom:4px;">${escapeHTML(t("detail.syncPathLabel"))}</label>
+                      <input id="sync-target-path" class="mono" style="height:32px;font-size:12px;" value="${escapeHTML(pathVal)}" autocapitalize="off" spellcheck="false" ${state.syncRunning ? "disabled" : ""}>
+                    </div>
+                    <div class="sync-opt-row">
+                      ${activeMethod === "rsync" ? `
+                        <label><input type="checkbox" id="sync-exclude-caches" ${state.syncExcludeCaches ? "checked" : ""} ${state.syncRunning ? "disabled" : ""}><span>${escapeHTML(t("detail.syncExclude"))}</span></label>
+                      ` : ""}
+                      <label><input type="checkbox" id="sync-set-default" ${state.syncSetDefault ? "checked" : ""} ${state.syncRunning ? "disabled" : ""}><span>${escapeHTML(t("detail.syncSetDefault"))}</span></label>
+                    </div>
+                    ${state.syncError ? `<div class="form-error" style="min-height:0;">${escapeHTML(state.syncError)}</div>` : ""}
+                    <div style="display:flex;justify-content:flex-end;gap:6px;margin-top:2px;">
+                      <button class="btn btn-xs" type="button" data-cancel-sync ${state.syncRunning ? "disabled" : ""}>${escapeHTML(t("common.cancel"))}</button>
+                      <button class="btn btn-primary btn-xs" type="button" data-run-sync="${project.id}" data-target-host="${mh.id}" ${state.syncRunning ? "disabled" : ""}>${escapeHTML(state.syncRunning ? t("detail.syncWorking") : t("detail.syncStart"))}</button>
+                    </div>
+                  </div>
+                ` : ""}
+              </div>
+            `;
+          }).join("")}
+        </div>
+      ` : "";
+
       body.innerHTML = `
         <div class="detail-status-bar">
           <div style="display:flex;align-items:center;gap:8px;">
@@ -4932,6 +5163,8 @@
           </div>
           ${locsHTML}
         </div>
+
+        ${syncSection}
 
         <div class="detail-section">
           <div class="detail-section-head"><span>${escapeHTML(t("detail.metaTitle"))}</span></div>
@@ -4970,14 +5203,73 @@
       document.querySelector("#detail-delete-project").dataset.id = String(project.id);
     }
 
+    function suggestSyncTargetPath(project, targetHost) {
+      const defLoc = defaultLocationOf(project);
+      let folder = "";
+      if (defLoc && defLoc.path) {
+        const parts = defLoc.path.replace(/\/+$/, "").split("/").filter(Boolean);
+        folder = parts[parts.length - 1] || "";
+      }
+      if (!folder) folder = (project.slug || project.name || "project").split("/").pop();
+      const root = (targetHost.scanRoots && targetHost.scanRoots[0]) ? targetHost.scanRoots[0].replace(/\/+$/, "") : "";
+      if (root) return `${root}/${folder}`;
+      return targetHost.kind === "ssh" ? `~/${folder}` : `/${folder}`;
+    }
+
     function openProjectDetail(project, opts = {}) {
       if (!project) return;
+      state.syncTargetHostId = 0;
+      state.syncError = "";
       renderProjectDetail(project);
       openDrawer("project-detail", project.name, {
         badge: project.defaultHarness,
         entityId: project.id,
         skipUrlSync: Boolean(opts.skipUrlSync)
       });
+    }
+
+    async function runProjectSync(projectId, targetHostId) {
+      const project = projectById(projectId);
+      const targetHost = hostById(targetHostId);
+      if (!project || !targetHost || state.syncRunning) return;
+      const pathInput = document.querySelector("#sync-target-path");
+      const targetPath = (pathInput ? pathInput.value : state.syncTargetPath).trim();
+      const excludeEl = document.querySelector("#sync-exclude-caches");
+      const setDefEl = document.querySelector("#sync-set-default");
+      state.syncTargetPath = targetPath;
+      state.syncExcludeCaches = excludeEl ? excludeEl.checked : state.syncExcludeCaches;
+      state.syncSetDefault = setDefEl ? setDefEl.checked : state.syncSetDefault;
+      state.syncRunning = true;
+      state.syncError = "";
+      renderProjectDetail(project);
+      try {
+        const res = await api(`/api/projects/${projectId}/sync`, {
+          method: "POST",
+          body: JSON.stringify({
+            targetHostId,
+            targetPath,
+            method: state.syncMethod,
+            excludeCaches: state.syncExcludeCaches,
+            setDefault: state.syncSetDefault
+          })
+        });
+        state.syncRunning = false;
+        state.syncTargetHostId = 0;
+        state.syncError = "";
+        await loadWorkspace(true);
+        const sec = ((res.sync?.durationMs || 0) / 1000).toFixed(1);
+        if (res.sync?.alreadyExisted) {
+          showToast(t("toast.syncLinked", { host: targetHost.name }));
+        } else {
+          showToast(t("toast.syncDone", { name: project.name, host: targetHost.name, sec }));
+        }
+      } catch (error) {
+        state.syncRunning = false;
+        state.syncError = error.message;
+        const latest = projectById(projectId) || project;
+        renderProjectDetail(latest);
+        showToast(error.message, true);
+      }
     }
 
     async function enrichDescriptions(projectId = 0, overwrite = false, triggerBtn = null) {
@@ -5020,6 +5312,9 @@
           showToast(t("toast.priorityUpdated", { name: updated?.name || projectId }));
         } else if (patch.status !== undefined) {
           showToast(t("toast.statusUpdated", { name: updated?.name || projectId, status: t("status." + patch.status) }));
+        } else if (patch.defaultHostId !== undefined) {
+          const hName = hostById(patch.defaultHostId)?.name || `#${patch.defaultHostId}`;
+          showToast(t("toast.defaultHostUpdated", { name: updated?.name || projectId, host: hName }));
         }
       } catch (error) {
         showToast(error.message, true);
@@ -5165,6 +5460,201 @@
     function syncHostProxySelectVisibility() {
       const mode = document.querySelector("#edit-host-proxy-mode").value;
       document.querySelector("#edit-host-proxy-profile-wrap").hidden = mode !== "profile";
+    }
+
+    function renderHostDetail(host) {
+      const body = document.querySelector("#host-detail-body");
+      if (!body || !host) return;
+      const isLocal = host.kind === "local";
+      const linkedProjects = state.projects.filter(p => (p.locations || []).some(l => l.hostId === host.id));
+      const count = linkedProjects.length;
+      const testing = state.testingHostIds.has(host.id);
+      const health = state.hostHealth[host.id];
+      const connText = isLocal
+        ? t("hosts.localDesc")
+        : `${host.sshUser ? host.sshUser + "@" : ""}${host.sshHost || host.destination}${host.sshPort && host.sshPort !== 22 ? ":" + host.sshPort : ""}`;
+
+      let healthBadge = "";
+      if (testing && !health) {
+        healthBadge = `<span class="tag-pill">${escapeHTML(t("hosts.testing"))}</span>`;
+      } else if (health) {
+        healthBadge = health.sshOk
+          ? `<span class="tag-pill tag-create">✓ ${escapeHTML(isLocal ? t("hosts.localReady") : t("hosts.connOk"))} · ${health.latencyMs}ms</span>`
+          : `<span class="tag-pill" style="background:var(--danger-bg);border-color:var(--danger-bd);color:var(--danger);">✕ ${escapeHTML(health.error || t("hosts.connFail"))}</span>`;
+      }
+
+      let harnessesHTML = `<span style="color:var(--text-quaternary);font-size:12px;">${escapeHTML(testing ? t("hostDetail.probing") : t("hostDetail.notProbed"))}</span>`;
+      if (health && health.sshOk) {
+        const installedSet = new Set(health.harnesses || []);
+        harnessesHTML = Object.keys(HARNESS_META).map(hn => {
+          const ok = installedSet.has(hn);
+          return `<span class="tag-pill${ok ? " tag-create" : ""}" style="${ok ? "" : "opacity:0.45;"}"><span class="h-dot" data-h="${hn}"></span><span class="mono">${hn}</span>${ok ? " ✓" : ""}</span>`;
+        }).join("");
+      }
+
+      let proxyPolicyHTML = `<span class="tag-pill">${escapeHTML(hostProxySummary(host))}</span>`;
+      if (host.proxyMode === "none") {
+        proxyPolicyHTML = `<span style="color:var(--text-tertiary);font-size:12px;">${escapeHTML(t("hostDetail.directMode"))}</span>`;
+      } else if (host.proxyMode === "profile" && host.proxyProfileId) {
+        const prof = proxyById(host.proxyProfileId);
+        if (prof) {
+          const addr = prof.httpsProxy || prof.httpProxy || prof.allProxy || "";
+          proxyPolicyHTML = `<span class="tag-pill">${escapeHTML(prof.name)}</span>${addr ? `<span class="mono" style="font-size:11.5px;color:var(--text-quaternary);">${escapeHTML(addr)}</span>` : ""}`;
+        }
+      } else if (isLocal && state.activeLocalProxyId) {
+        const activeP = proxyById(state.activeLocalProxyId);
+        if (activeP) {
+          const addr = activeP.httpsProxy || activeP.httpProxy || activeP.allProxy || "";
+          proxyPolicyHTML = `<span class="tag-pill tag-create">${escapeHTML(activeP.name)}</span>${addr ? `<span class="mono" style="font-size:11.5px;color:var(--text-quaternary);">${escapeHTML(addr)}</span>` : ""}`;
+        }
+      }
+
+      let liveProxyHTML = `<span style="color:var(--text-quaternary);font-size:12px;">${escapeHTML(testing ? t("hostDetail.probing") : t("hostDetail.notProbed"))}</span>`;
+      if (health && health.sshOk) {
+        const actives = health.activeProxies || [];
+        liveProxyHTML = actives.length > 0
+          ? actives.map(name => {
+              const prof = state.proxyProfiles.find(p => p.name.toLowerCase() === name.toLowerCase());
+              const addr = prof ? (prof.httpsProxy || prof.httpProxy || prof.allProxy || "") : "";
+              return `<span class="tag-pill tag-create" title="${escapeHTML(addr)}">● ${escapeHTML(name)}</span>`;
+            }).join("")
+          : `<span style="color:var(--text-quaternary);font-size:12px;">${escapeHTML(t("hostDetail.noActiveProxy"))}</span>`;
+      }
+
+      let envHTML = `<span style="color:var(--text-quaternary);font-size:12px;">–</span>`;
+      if (health && health.sshOk) {
+        envHTML = health.hasScreen
+          ? `<span class="tag-pill tag-create">✓ ${escapeHTML(t("hostDetail.screenOk"))}</span>`
+          : `<span class="tag-pill" style="color:var(--warn-text);">${escapeHTML(t("hostDetail.screenMissing"))}</span>`;
+      }
+
+      const roots = host.scanRoots || [];
+      const rootsHTML = roots.length > 0
+        ? roots.map(r => `<span class="tag-pill mono" style="font-size:11.5px;">${escapeHTML(r)}</span>`).join("")
+        : `<span style="color:var(--text-quaternary);font-size:12px;">${escapeHTML(t("hosts.noRoots"))}</span>`;
+
+      const sshConfigRows = isLocal ? `
+        <div class="detail-meta-row">
+          <div class="detail-meta-key">${escapeHTML(t("hostDetail.connTarget"))}</div>
+          <div class="detail-meta-val">${escapeHTML(t("hosts.localDesc"))}</div>
+        </div>
+      ` : `
+        <div class="detail-meta-row">
+          <div class="detail-meta-key">${escapeHTML(t("hostDetail.sshHost"))}</div>
+          <div class="detail-meta-val mono">${escapeHTML(host.sshHost || host.destination || "–")}</div>
+        </div>
+        <div class="detail-meta-row">
+          <div class="detail-meta-key">${escapeHTML(t("hostDetail.sshUser"))}</div>
+          <div class="detail-meta-val mono">${escapeHTML(host.sshUser || "–")}</div>
+        </div>
+        <div class="detail-meta-row">
+          <div class="detail-meta-key">${escapeHTML(t("hostDetail.sshPort"))}</div>
+          <div class="detail-meta-val mono">${escapeHTML(String(host.sshPort || 22))}</div>
+        </div>
+        <div class="detail-meta-row">
+          <div class="detail-meta-key">${escapeHTML(t("hostDetail.sshKey"))}</div>
+          <div class="detail-meta-val mono" style="font-size:12px;">${escapeHTML(host.identityFile || "~/.ssh/config")}</div>
+        </div>
+      `;
+
+      body.innerHTML = `
+        <div class="drawer-summary-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
+              ${hostIconSVG(host.kind)}
+              <span class="mono" style="font-size:12.5px;color:var(--text-primary);font-weight:540;">${escapeHTML(connText)}</span>
+              ${healthBadge}
+            </div>
+            <button class="btn btn-xs" type="button" data-copy-current-url>${escapeHTML(t("common.copyLink"))}</button>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <button class="btn btn-xs" type="button" data-host-test="${host.id}" ${testing ? "disabled" : ""}>${escapeHTML(testing ? t("hosts.testing") : t("hosts.test"))}</button>
+            ${!isLocal ? `<button class="btn btn-xs" type="button" data-host-bootstrap="${host.id}">${escapeHTML(t("hosts.bootstrap"))}</button>` : ""}
+            <button class="btn btn-xs" type="button" data-host-scan="${host.id}">${escapeHTML(t("hosts.scanThis"))}</button>
+            <button class="btn btn-xs btn-ghost" type="button" data-jump-host="${host.id}">${escapeHTML(t("hosts.viewProjects"))} →</button>
+          </div>
+        </div>
+
+        <div class="detail-section">
+          <div class="detail-section-head"><span>${escapeHTML(t("hostDetail.envTitle"))}</span></div>
+          <div class="detail-meta-list">
+            <div class="detail-meta-row">
+              <div class="detail-meta-key">${escapeHTML(t("hostDetail.harnesses"))}</div>
+              <div class="detail-meta-val">${harnessesHTML}</div>
+            </div>
+            <div class="detail-meta-row">
+              <div class="detail-meta-key">${escapeHTML(t("hostDetail.proxy"))}</div>
+              <div class="detail-meta-val">${proxyPolicyHTML}</div>
+            </div>
+            <div class="detail-meta-row">
+              <div class="detail-meta-key">${escapeHTML(t("hostDetail.proxyLive"))}</div>
+              <div class="detail-meta-val">${liveProxyHTML}</div>
+            </div>
+            <div class="detail-meta-row">
+              <div class="detail-meta-key">${escapeHTML(t("hostDetail.env"))}</div>
+              <div class="detail-meta-val">${envHTML}</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="detail-section">
+          <div class="detail-section-head"><span>${escapeHTML(t("hostDetail.connTitle"))}</span></div>
+          <div class="detail-meta-list">
+            ${sshConfigRows}
+            <div class="detail-meta-row">
+              <div class="detail-meta-key">${escapeHTML(t("hostDetail.scanRoots"))}</div>
+              <div class="detail-meta-val">${rootsHTML}</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="detail-section">
+          <div class="detail-section-head">
+            <span>${escapeHTML(t("hostDetail.projectsTitle", { count }))}</span>
+            ${count > 0 ? `<button class="btn btn-ghost btn-xs" type="button" data-jump-host="${host.id}">${escapeHTML(t("hosts.viewProjects"))} →</button>` : ""}
+          </div>
+          ${count === 0
+            ? `<div class="detail-desc-box is-empty">${escapeHTML(t("hostDetail.noProjects"))}</div>`
+            : `<div class="detail-meta-list">
+                ${linkedProjects.slice(0, 12).map(p => {
+                  const loc = (p.locations || []).find(l => l.hostId === host.id);
+                  return `
+                    <button class="detail-sub-row" type="button" data-action="detail" data-id="${p.id}">
+                      <div style="min-width:0;flex:1;">
+                        <div style="display:flex;align-items:center;gap:7px;">
+                          <span class="h-dot" data-h="${escapeHTML(p.defaultHarness)}"></span>
+                          <span style="font-weight:540;color:var(--text-primary);">${escapeHTML(p.name)}</span>
+                          ${p.priority > 0 ? `<span class="star-badge">${"★".repeat(p.priority)}</span>` : ""}
+                          <span class="h-pill" data-h="${escapeHTML(p.defaultHarness)}">${escapeHTML(p.defaultHarness)}</span>
+                        </div>
+                        ${loc ? `<div class="mono" style="font-size:11px;color:var(--text-quaternary);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHTML(loc.path)}</div>` : ""}
+                      </div>
+                      <span style="font-size:12px;color:var(--text-quaternary);">→</span>
+                    </button>
+                  `;
+                }).join("")}
+              </div>`}
+        </div>
+      `;
+
+      const delBtn = document.querySelector("#detail-delete-host");
+      delBtn.hidden = isLocal;
+      delBtn.dataset.id = String(host.id);
+      document.querySelector("#detail-edit-host").dataset.id = String(host.id);
+    }
+
+    function openHostDetail(host, opts = {}) {
+      if (!host) return;
+      const isLocal = host.kind === "local";
+      renderHostDetail(host);
+      openDrawer("host-detail", host.name, {
+        badge: isLocal ? t("common.local") : t("common.ssh"),
+        entityId: host.id,
+        skipUrlSync: Boolean(opts.skipUrlSync)
+      });
+      if (!state.hostHealth[host.id] && !state.testingHostIds.has(host.id)) {
+        testHostConnection(host.id, true);
+      }
     }
 
     function renderHostDrawerSummary(host) {
@@ -5333,7 +5823,7 @@
       document.querySelector("#edit-host-roots").value = isCreate ? "" : (host.scanRoots || []).join("\n");
       hostEditError.textContent = "";
 
-      renderHostDrawerSummary(host);
+      document.querySelector("#host-drawer-summary").hidden = true;
       const delBtn = document.querySelector("#drawer-delete-host");
       delBtn.hidden = isCreate || isLocal;
       delBtn.dataset.id = host ? String(host.id) : "";
@@ -6009,7 +6499,7 @@
               <div class="host-card-row">
                 <div style="display:flex;align-items:center;gap:7px;min-width:0;flex-wrap:wrap;">
                   ${hostIconSVG(h.kind)}
-                  <button class="host-name-btn" type="button" data-host-edit="${h.id}" title="${escapeHTML(t("projects.viewEdit", { name: h.name }))}">${escapeHTML(h.name)}</button>
+                  <button class="host-name-btn" type="button" data-host-detail="${h.id}" title="${escapeHTML(t("projects.viewEdit", { name: h.name }))}">${escapeHTML(h.name)}</button>
                   <span class="tag-pill">${escapeHTML(h.kind === "local" ? t("common.local") : t("common.ssh"))}</span>
                   <span class="tag-pill ${isActiveLocal ? "tag-create" : ""}" title="${escapeHTML(t("hosts.proxyTitle"))}">${escapeHTML(proxyBadge)}</span>
                   ${keyBadge}
@@ -6539,28 +7029,20 @@
       const activeProxy = state.activeLocalProxyId ? proxyById(state.activeLocalProxyId) : null;
       const features = [
         {
-          icon: `<svg width="15" height="15" viewBox="0 0 16 16" fill="none"><rect x="2" y="2.5" width="12" height="4.5" rx="1.2" stroke="currentColor" stroke-width="1.3"/><rect x="2" y="9" width="12" height="4.5" rx="1.2" stroke="currentColor" stroke-width="1.3"/><circle cx="4.5" cy="4.75" r=".8" fill="currentColor"/><circle cx="4.5" cy="11.25" r=".8" fill="currentColor"/></svg>`,
+          icon: `<svg width="15" height="15" viewBox="0 0 16 16" fill="none"><rect x="1.8" y="2.2" width="12.4" height="11.6" rx="2.2" stroke="currentColor" stroke-width="1.3"/><rect x="3.8" y="4.2" width="3.8" height="7.6" rx="1" fill="currentColor" opacity=".8"/><rect x="9" y="4.2" width="3.2" height="3.2" rx=".8" fill="currentColor" opacity=".55"/><rect x="9" y="8.6" width="3.2" height="3.2" rx=".8" fill="currentColor" opacity=".35"/></svg>`,
           title: t("about.feat1Title"), desc: t("about.feat1Desc")
         },
         {
-          icon: `<svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M2 4.2A1.2 1.2 0 0 1 3.2 3h3l1.3 1.4h5.3A1.2 1.2 0 0 1 14 5.6v6.2a1.2 1.2 0 0 1-1.2 1.2H3.2A1.2 1.2 0 0 1 2 11.8V4.2Z" stroke="currentColor" stroke-width="1.3"/></svg>`,
+          icon: `<svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M2.5 5.5h8.5m0 0L8.5 3m2.5 2.5L8.5 8M13.5 10.5H5m0 0L7.5 8M5 10.5 7.5 13" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
           title: t("about.feat2Title"), desc: t("about.feat2Desc")
         },
         {
-          icon: `<svg width="15" height="15" viewBox="0 0 16 16" fill="none"><circle cx="7.5" cy="7.5" r="4.8" stroke="currentColor" stroke-width="1.3"/><path d="M11.2 11.2L14 14M7.5 5v5M5 7.5h5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>`,
+          icon: `<svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M8 2.2 9.7 5.8l3.9.5-2.8 2.7.7 3.9L8 11l-3.5 1.9.7-3.9-2.8-2.7 3.9-.5L8 2.2Z" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/></svg>`,
           title: t("about.feat3Title"), desc: t("about.feat3Desc")
         },
         {
-          icon: `<svg width="15" height="15" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="5.6" stroke="currentColor" stroke-width="1.3"/><path d="M2.6 8h10.8M8 2.4c1.6 1.6 2.4 3.5 2.4 5.6S9.6 12 8 13.6M8 2.4C6.4 4 5.6 5.9 5.6 8s.8 4 2.4 5.6" stroke="currentColor" stroke-width="1.2"/></svg>`,
+          icon: `<svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M8 2 13 4.2v3.6c0 3-2.1 5.4-5 6.2-2.9-.8-5-3.2-5-6.2V4.2L8 2Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M6 8l1.4 1.4L10.3 6.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
           title: t("about.feat4Title"), desc: t("about.feat4Desc")
-        },
-        {
-          icon: `<svg width="15" height="15" viewBox="0 0 16 16" fill="none"><circle cx="5.5" cy="8" r="2.7" stroke="currentColor" stroke-width="1.3"/><path d="M8.2 8h5.5M11.5 8v2.2M13.5 8v1.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>`,
-          title: t("about.feat5Title"), desc: t("about.feat5Desc")
-        },
-        {
-          icon: `<svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M2.5 13V8.5M6.2 13V5.5M9.8 13V7M13.5 13V3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>`,
-          title: t("about.feat6Title"), desc: t("about.feat6Desc")
         }
       ];
       const shortcuts = [
@@ -6578,10 +7060,10 @@
       const cliSnips = [
         { cmd: "hrun", note: "fzf / interactive" },
         { cmd: "hrun web", note: "Web UI" },
+        { cmd: "hrun star <slug> 5", note: "Pin with 5 stars" },
+        { cmd: "hrun status <slug> deprecated", note: "Mark deprecated" },
         { cmd: "hrun -l --tag go", note: "Filter by tag" },
         { cmd: "hrun scan --import", note: "Scan & import" },
-        { cmd: "hrun group --apply", note: "Smart group" },
-        { cmd: "hrun tag --auto --apply", note: "Auto tag" },
         { cmd: "hrun enrich", note: "Extract README" }
       ];
 
@@ -6591,13 +7073,18 @@
             <svg class="about-hero-logo" viewBox="0 0 64 64" fill="none" aria-hidden="true">
               <defs>
                 <linearGradient id="hrun-about-logo-grad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stop-color="#6c77f0"/>
-                  <stop offset="100%" stop-color="#4b56c4"/>
+                  <stop offset="0%" stop-color="#636ef2"/>
+                  <stop offset="100%" stop-color="#3d46b8"/>
                 </linearGradient>
               </defs>
               <rect width="64" height="64" rx="16" fill="url(#hrun-about-logo-grad)"/>
               <rect x="1.2" y="1.2" width="61.6" height="61.6" rx="14.8" stroke="#ffffff" stroke-opacity=".22" stroke-width="2"/>
-              <path d="M17 17v30M47 17v30M17 32h23M33 24.4 41 32l-8 7.6" stroke="#ffffff" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round"/>
+              <rect x="10" y="11" width="44" height="42" rx="8" fill="rgba(10,12,30,0.24)" stroke="#ffffff" stroke-opacity=".92" stroke-width="2.6"/>
+              <rect x="15.5" y="16.5" width="14.5" height="31" rx="3.5" fill="#ffffff" fill-opacity=".96"/>
+              <path d="M19.8 29 23.2 32l-3.4 3M24.2 35.2h3" stroke="#444ec4" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+              <rect x="34" y="16.5" width="14.5" height="13.5" rx="3.5" fill="#ffffff" fill-opacity=".74"/>
+              <circle cx="38.2" cy="21" r="1.5" fill="#444ec4"/>
+              <rect x="34" y="34" width="14.5" height="13.5" rx="3.5" fill="#ffffff" fill-opacity=".46" stroke="#ffffff" stroke-opacity=".78" stroke-width="1.4"/>
             </svg>
             <div style="flex:1;min-width:240px;">
               <div class="about-hero-title">
@@ -6607,6 +7094,7 @@
                   <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
                   <span>ice5kysl/hrun</span>
                 </a>
+                <a class="tag-pill" href="https://ice5kysl.github.io/hrun/" target="_blank" rel="noopener" style="text-decoration:none;">${escapeHTML(t("about.docs"))} ↗</a>
               </div>
               <div class="about-hero-desc">${escapeHTML(t("about.tagline"))}</div>
               <div class="about-badges">
@@ -6617,6 +7105,11 @@
                 <span class="tag-pill">${escapeHTML(t("about.badgeMit"))}</span>
               </div>
             </div>
+          </div>
+
+          <div class="about-story">
+            <div class="about-story-title">${escapeHTML(t("about.storyTitle"))}</div>
+            <div class="about-story-body">${escapeHTML(t("about.storyBody"))}</div>
           </div>
 
           <div class="about-features">
@@ -7422,6 +7915,63 @@
         return;
       }
 
+      const setDefHostBtn = event.target.closest("[data-set-default-host]");
+      if (setDefHostBtn) {
+        const pid = Number(setDefHostBtn.dataset.setDefaultHost);
+        const hid = Number(setDefHostBtn.dataset.hostId);
+        if (pid > 0 && hid > 0) patchProjectMeta(pid, { defaultHostId: hid });
+        return;
+      }
+
+      const openSyncBtn = event.target.closest("[data-open-sync-host]");
+      if (openSyncBtn) {
+        if (state.syncRunning) return;
+        const hid = Number(openSyncBtn.dataset.openSyncHost);
+        const pid = Number(openSyncBtn.dataset.syncProj);
+        const proj = projectById(pid);
+        const host = hostById(hid);
+        if (!proj || !host) return;
+        if (state.syncTargetHostId === hid) {
+          state.syncTargetHostId = 0;
+          state.syncError = "";
+        } else {
+          const hasLocalSrc = (proj.locations || []).some(l => hostById(l.hostId)?.kind === "local");
+          const canRsync = hasLocalSrc || host.kind === "local";
+          state.syncTargetHostId = hid;
+          state.syncMethod = (proj.gitUrl || "").trim() ? "git" : (canRsync ? "rsync" : "git");
+          state.syncTargetPath = suggestSyncTargetPath(proj, host);
+          state.syncError = "";
+        }
+        renderProjectDetail(proj);
+        return;
+      }
+
+      const syncMethodBtn = event.target.closest("[data-sync-method]");
+      if (syncMethodBtn && !syncMethodBtn.disabled) {
+        const p = projectById(state.drawerEntityId);
+        const pathEl = document.querySelector("#sync-target-path");
+        if (pathEl) state.syncTargetPath = pathEl.value;
+        state.syncMethod = syncMethodBtn.dataset.syncMethod;
+        state.syncError = "";
+        if (p) renderProjectDetail(p);
+        return;
+      }
+
+      if (event.target.closest("[data-cancel-sync]")) {
+        if (state.syncRunning) return;
+        state.syncTargetHostId = 0;
+        state.syncError = "";
+        const p = projectById(state.drawerEntityId);
+        if (p) renderProjectDetail(p);
+        return;
+      }
+
+      const runSyncBtn = event.target.closest("[data-run-sync]");
+      if (runSyncBtn) {
+        runProjectSync(Number(runSyncBtn.dataset.runSync), Number(runSyncBtn.dataset.targetHost));
+        return;
+      }
+
       const auditTabBtn = event.target.closest("[data-audit-tab]");
       if (auditTabBtn) {
         state.auditTab = auditTabBtn.dataset.auditTab;
@@ -7592,6 +8142,12 @@
       if (hostScan) {
         const id = Number(hostScan.dataset.hostScan);
         openScanDrawer([id], true);
+        return;
+      }
+      const hostDetailBtn = event.target.closest("[data-host-detail]");
+      if (hostDetailBtn) {
+        const h = hostById(Number(hostDetailBtn.dataset.hostDetail));
+        if (h) openHostDetail(h);
         return;
       }
       const hostEdit = event.target.closest("[data-host-edit]");
@@ -7902,6 +8458,16 @@
       const id = Number(document.querySelector("#drawer-delete-project").dataset.id || "0");
       const p = projectById(id);
       if (p) deleteProject(p);
+    });
+    document.querySelector("#detail-edit-host").addEventListener("click", () => {
+      const id = Number(document.querySelector("#detail-edit-host").dataset.id || "0");
+      const h = hostById(id);
+      if (h) openHostEditor(h, { skipUrlSync: true });
+    });
+    document.querySelector("#detail-delete-host").addEventListener("click", () => {
+      const id = Number(document.querySelector("#detail-delete-host").dataset.id || "0");
+      const h = hostById(id);
+      if (h) deleteHost(h);
     });
     document.querySelector("#drawer-delete-host").addEventListener("click", () => {
       const id = Number(document.querySelector("#drawer-delete-host").dataset.id || "0");

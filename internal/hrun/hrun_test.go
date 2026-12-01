@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -830,5 +831,115 @@ func TestProjectPrioritySortingAndStatusPatch(t *testing.T) {
 	}
 	if len(report.DeprecatedList) != 1 || report.DeprecatedList[0].ID != pBeta.ID {
 		t.Fatalf("Analytics DeprecatedList 异常：%+v", report.DeprecatedList)
+	}
+}
+
+func TestProjectSyncGitAndRsync(t *testing.T) {
+	store := newTestStore(t, "")
+	app, err := NewWebApp(store, "/opt/hrun/bin/hrun")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Verify remote helper builders
+	script := buildRemoteGitCloneScript("git@github.com:org/repo.git", "~/Codes/repo", "export https_proxy='http://127.0.0.1:7890'")
+	if !strings.Contains(script, `"$HOME/"'Codes/repo'`) || !strings.Contains(script, "git clone --") || !strings.Contains(script, "__HRUN_ALREADY_GIT__") {
+		t.Fatalf("远端 git clone 脚本异常：%s", script)
+	}
+	rsyncSSH := buildRsyncSSHCommand(Host{SSHPort: 2222, IdentityFile: "~/.ssh/id_test"})
+	if !strings.Contains(rsyncSSH, "-p") || !strings.Contains(rsyncSSH, "2222") || !strings.Contains(rsyncSSH, "BatchMode=yes") {
+		t.Fatalf("rsync SSH 命令异常：%s", rsyncSSH)
+	}
+
+	hosts, _ := store.ListHosts()
+	localID := hosts[0].ID
+
+	// Create a second local host (representing another endpoint) directly in DB for end-to-end local sync verification
+	tmpDir := t.TempDir()
+	res, err := store.db.Exec(`INSERT INTO hosts (name, kind, destination, ssh_port, scan_roots, proxy_mode) VALUES ('TargetLocal', 'local', 'local-target', 22, '[]', 'none')`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	targetHostID, _ := res.LastInsertId()
+
+	// 1. Test git clone sync from a local bare git repo + setDefault=true
+	bareRepo := filepath.Join(tmpDir, "origin.git")
+	workRepo := filepath.Join(tmpDir, "work")
+	if out, err := exec.Command("git", "init", "--bare", bareRepo).CombinedOutput(); err != nil {
+		t.Fatalf("git init --bare failed: %v %s", err, string(out))
+	}
+	if out, err := exec.Command("git", "clone", bareRepo, workRepo).CombinedOutput(); err != nil {
+		t.Fatalf("git clone failed: %v %s", err, string(out))
+	}
+	_ = os.WriteFile(filepath.Join(workRepo, "README.md"), []byte("# SyncTest\n"), 0o644)
+	for _, args := range [][]string{
+		{"-C", workRepo, "config", "user.email", "test@example.com"},
+		{"-C", workRepo, "config", "user.name", "Test"},
+		{"-C", workRepo, "add", "."},
+		{"-C", workRepo, "commit", "-m", "init"},
+		{"-C", workRepo, "push", "origin", "HEAD"},
+	} {
+		if out, err := exec.Command("git", args...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v failed: %v %s", args, err, string(out))
+		}
+	}
+
+	pGit, err := store.CreateProject(Project{
+		Slug: "synctest", Name: "SyncTest", GitURL: bareRepo,
+		Locations: []ProjectLocation{{HostID: localID, Path: workRepo}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cloneDest := filepath.Join(tmpDir, "cloned-repo")
+	syncResp := performAPI(t, app, http.MethodPost, fmt.Sprintf("/api/projects/%d/sync", pGit.ID), app.Token(), fmt.Sprintf(
+		`{"targetHostId":%d,"targetPath":%q,"method":"git","setDefault":true}`, targetHostID, cloneDest))
+	if syncResp.Code != http.StatusOK {
+		t.Fatalf("Git 同步 API 失败：%d %s", syncResp.Code, syncResp.Body.String())
+	}
+	if _, err := os.Stat(filepath.Join(cloneDest, "README.md")); err != nil {
+		t.Fatalf("Git 克隆后的目标文件缺失：%v", err)
+	}
+	afterGit, _ := store.GetProject(pGit.ID)
+	if len(afterGit.Locations) != 2 || afterGit.DefaultHostID == nil || *afterGit.DefaultHostID != targetHostID {
+		t.Fatalf("Git 同步后数据库位置或默认端未更新：locs=%d def=%v", len(afterGit.Locations), afterGit.DefaultHostID)
+	}
+
+	// Test PATCH defaultHostId back to localID
+	patchResp := performAPI(t, app, http.MethodPatch, fmt.Sprintf("/api/projects/%d", pGit.ID), app.Token(), fmt.Sprintf(`{"defaultHostId":%d}`, localID))
+	if patchResp.Code != http.StatusOK {
+		t.Fatalf("PATCH defaultHostId 失败：%d %s", patchResp.Code, patchResp.Body.String())
+	}
+	afterPatch, _ := store.GetProject(pGit.ID)
+	if afterPatch.DefaultHostID == nil || *afterPatch.DefaultHostID != localID {
+		t.Fatalf("PATCH 后默认端未切回 localID：%v", afterPatch.DefaultHostID)
+	}
+
+	// 2. Test rsync sync with excludeCaches=true (copies main.go, skips node_modules)
+	if _, err := exec.LookPath("rsync"); err == nil {
+		srcDir := filepath.Join(tmpDir, "rsync-src")
+		_ = os.MkdirAll(filepath.Join(srcDir, "node_modules", "pkg"), 0o755)
+		_ = os.WriteFile(filepath.Join(srcDir, "main.go"), []byte("package main\n"), 0o644)
+		_ = os.WriteFile(filepath.Join(srcDir, "node_modules", "pkg", "index.js"), []byte("module.exports={}\n"), 0o644)
+
+		pRsync, err := store.CreateProject(Project{
+			Slug: "rsynctest", Name: "RsyncTest",
+			Locations: []ProjectLocation{{HostID: localID, Path: srcDir}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		rsyncDest := filepath.Join(tmpDir, "rsync-dest")
+		rResp := performAPI(t, app, http.MethodPost, fmt.Sprintf("/api/projects/%d/sync", pRsync.ID), app.Token(), fmt.Sprintf(
+			`{"targetHostId":%d,"targetPath":%q,"method":"rsync","excludeCaches":true}`, targetHostID, rsyncDest))
+		if rResp.Code != http.StatusOK {
+			t.Fatalf("Rsync 同步 API 失败：%d %s", rResp.Code, rResp.Body.String())
+		}
+		if _, err := os.Stat(filepath.Join(rsyncDest, "main.go")); err != nil {
+			t.Fatalf("rsync 目标缺少 main.go：%v", err)
+		}
+		if _, err := os.Stat(filepath.Join(rsyncDest, "node_modules")); !os.IsNotExist(err) {
+			t.Fatalf("excludeCaches=true 时不应复制 node_modules")
+		}
 	}
 }

@@ -716,7 +716,37 @@ func (a *WebApp) handleProject(w http.ResponseWriter, r *http.Request) {
 	if !a.requireToken(w, r) {
 		return
 	}
-	id, err := strconv.ParseInt(strings.TrimPrefix(r.URL.Path, "/api/projects/"), 10, 64)
+	rest := strings.TrimPrefix(r.URL.Path, "/api/projects/")
+	if strings.HasSuffix(rest, "/sync") {
+		if r.Method != http.MethodPost {
+			writeError(w, NewAPIError(http.StatusMethodNotAllowed, "请求方法不支持"))
+			return
+		}
+		idStr := strings.TrimSuffix(rest, "/sync")
+		id, err := strconv.ParseInt(idStr, 10, 64)
+		if err != nil || id <= 0 {
+			writeError(w, NewAPIError(http.StatusBadRequest, "项目 ID 不正确"))
+			return
+		}
+		var req ProjectSyncRequest
+		if err := decodeJSON(w, r, &req); err != nil {
+			writeError(w, err)
+			return
+		}
+		updated, syncRes, err := SyncProjectToHost(a.store, id, req)
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok":      true,
+			"project": updated,
+			"sync":    syncRes,
+		})
+		return
+	}
+
+	id, err := strconv.ParseInt(rest, 10, 64)
 	if err != nil || id <= 0 {
 		writeError(w, NewAPIError(http.StatusBadRequest, "项目 ID 不正确"))
 		return
@@ -738,15 +768,16 @@ func (a *WebApp) handleProject(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]Project{"project": updated})
 	case http.MethodPatch:
 		var req struct {
-			Priority *int    `json:"priority"`
-			Status   *string `json:"status"`
+			Priority      *int    `json:"priority"`
+			Status        *string `json:"status"`
+			DefaultHostID *int64  `json:"defaultHostId"`
 		}
 		if err := decodeJSON(w, r, &req); err != nil {
 			writeError(w, err)
 			return
 		}
 		a.mu.Lock()
-		updated, err := a.store.PatchProjectMeta(id, req.Priority, req.Status)
+		updated, err := a.store.PatchProjectMeta(id, req.Priority, req.Status, req.DefaultHostID)
 		a.mu.Unlock()
 		if err != nil {
 			writeError(w, err)

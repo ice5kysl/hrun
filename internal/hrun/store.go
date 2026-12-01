@@ -1752,7 +1752,7 @@ func (s *Store) UpdateProject(id int64, project Project) (Project, error) {
 	return project, nil
 }
 
-func (s *Store) PatchProjectMeta(id int64, priority *int, status *string) (Project, error) {
+func (s *Store) PatchProjectMeta(id int64, priority *int, status *string, defaultHostID *int64) (Project, error) {
 	existing, err := s.GetProject(id)
 	if err != nil {
 		return Project{}, err
@@ -1772,14 +1772,30 @@ func (s *Store) PatchProjectMeta(id int64, priority *int, status *string) (Proje
 		}
 		newStatus = norm
 	}
+	newDefaultHostID := existing.DefaultHostID
+	if defaultHostID != nil {
+		found := false
+		for _, loc := range existing.Locations {
+			if loc.HostID == *defaultHostID {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return Project{}, NewAPIError(http.StatusBadRequest, "默认端必须是项目已挂载的机器之一")
+		}
+		hid := *defaultHostID
+		newDefaultHostID = &hid
+	}
 	if _, err := s.db.Exec(
-		"UPDATE projects SET priority = ?, status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
-		newPriority, newStatus, id,
+		"UPDATE projects SET priority = ?, status = ?, default_host_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+		newPriority, newStatus, nullableInt64(newDefaultHostID), id,
 	); err != nil {
 		return Project{}, err
 	}
 	existing.Priority = newPriority
 	existing.Status = newStatus
+	existing.DefaultHostID = newDefaultHostID
 	return existing, nil
 }
 

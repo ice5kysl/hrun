@@ -497,7 +497,7 @@ func runStarCLI(args []string) int {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	updated, err := store.PatchProjectMeta(proj.ID, &stars, nil)
+	updated, err := store.PatchProjectMeta(proj.ID, &stars, nil, nil)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
@@ -531,7 +531,7 @@ func runStatusCLI(args []string) int {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	updated, err := store.PatchProjectMeta(proj.ID, nil, &st)
+	updated, err := store.PatchProjectMeta(proj.ID, nil, &st, nil)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
