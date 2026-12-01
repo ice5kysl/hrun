@@ -2,12 +2,19 @@
 
 > **Harness Run** — 面向多机 AI 编程工作流的单二进制 Go CLI 与 Linear 风格本机 Web 工作台，在本机 Mac 与远端 SSH 机器间无缝管理项目并启动 AI Harness（`agy`、`kimi`、`claude`）。
 
-[English](./README.md) · [简体中文](./README.zh-CN.md)
+[English](./README.md) · [简体中文](./README.zh-CN.md) · [官网与界面预览](https://ice5kysl.github.io/hrun/)
 
 [![CI](https://github.com/ice5kysl/hrun/actions/workflows/ci.yml/badge.svg)](https://github.com/ice5kysl/hrun/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/ice5kysl/hrun)](https://github.com/ice5kysl/hrun/releases)
 [![Go Version](https://img.shields.io/badge/Go-1.22+-00ADD8?logo=go&logoColor=white)](https://go.dev/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-6366f1.svg)](./LICENSE)
+
+<p align="center">
+  <img src="./docs/assets/projects-dark.png" alt="HRun 项目列表与多选筛选" width="92%">
+</p>
+<p align="center">
+  <img src="./docs/assets/analytics-dark.png" alt="HRun 可视化分析看板" width="92%">
+</p>
 
 ---
 

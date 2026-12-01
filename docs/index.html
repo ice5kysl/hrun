@@ -1,0 +1,610 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HRun — Multi-Machine AI Coding Workspace & CLI</title>
+  <meta name="description" content="Single-binary Go CLI & local Linear-style Web workspace for multi-machine AI coding (agy, kimi, claude) across Local Mac and remote SSH hosts.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%236c77f0'/%3E%3Cstop offset='100%25' stop-color='%234b56c4'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Cpath d='M8.5 8.5v15M23.5 8.5v15M8.5 16h11.5M16.5 12.2 20.5 16l-4 3.8' fill='none' stroke='%23fff' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      --bg: #0b0c10;
+      --bg-elev: #12141b;
+      --bg-card: #151821;
+      --bg-code: #0e1016;
+      --border: rgba(255, 255, 255, 0.085);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text: #f3f4f8;
+      --text-2: #b4b9c8;
+      --text-3: #7c8398;
+      --accent: #6c77f0;
+      --accent-2: #8b95ff;
+      --accent-tint: rgba(108, 119, 240, 0.14);
+      --green: #34d399;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", "PingFang SC", sans-serif;
+      --font-mono: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background:
+        radial-gradient(900px 460px at 50% -80px, rgba(108, 119, 240, 0.22), transparent 68%),
+        var(--bg);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+      line-height: 1.6;
+    }
+    a { color: inherit; text-decoration: none; }
+    .container { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+    /* Nav */
+    .nav {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      backdrop-filter: blur(14px);
+      background: rgba(11, 12, 16, 0.78);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-inner {
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 650; font-size: 16px; letter-spacing: -0.02em; }
+    .brand svg { width: 28px; height: 28px; }
+    .nav-links { display: flex; align-items: center; gap: 20px; font-size: 13.5px; color: var(--text-2); }
+    .nav-links a:hover { color: var(--text); }
+    .nav-right { display: flex; align-items: center; gap: 10px; }
+    .pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+      color: var(--text-2);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .pill-btn:hover { border-color: var(--border-strong); color: var(--text); }
+    .pill-btn.primary {
+      background: var(--accent);
+      border-color: transparent;
+      color: #fff;
+      font-weight: 560;
+      box-shadow: 0 1px 0 rgba(255,255,255,0.2) inset, 0 8px 24px rgba(108, 119, 240, 0.28);
+    }
+    .pill-btn.primary:hover { background: #5d68e6; color: #fff; }
+
+    /* Hero */
+    .hero { padding: 84px 0 44px; text-align: center; }
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(108, 119, 240, 0.35);
+      background: var(--accent-tint);
+      color: var(--accent-2);
+      font-size: 12.5px;
+      font-weight: 520;
+      margin-bottom: 22px;
+    }
+    .hero-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); }
+    h1 {
+      margin: 0 auto 18px;
+      max-width: 780px;
+      font-size: clamp(34px, 5.2vw, 56px);
+      font-weight: 700;
+      line-height: 1.1;
+      letter-spacing: -0.035em;
+      background: linear-gradient(180deg, #ffffff 10%, #aeb6d0 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .hero-sub {
+      margin: 0 auto 30px;
+      max-width: 650px;
+      font-size: 17px;
+      color: var(--text-2);
+      line-height: 1.65;
+    }
+    .install-box {
+      max-width: 660px;
+      margin: 0 auto 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px 10px 16px;
+      border-radius: 12px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-code);
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: #dbe2ff;
+    }
+    .install-cmd { overflow-x: auto; white-space: nowrap; text-align: left; }
+    .install-cmd .prompt { color: var(--text-3); margin-right: 8px; user-select: none; }
+    .hero-actions {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 16px;
+    }
+    .hero-meta {
+      margin-top: 14px;
+      font-size: 12.5px;
+      color: var(--text-3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    /* Showcase */
+    .showcase { padding: 28px 0 72px; }
+    .showcase-tabs {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+    .tab-btn {
+      height: 34px;
+      padding: 0 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+      color: var(--text-2);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .tab-btn:hover { color: var(--text); border-color: var(--border-strong); }
+    .tab-btn.active {
+      background: var(--accent-tint);
+      border-color: rgba(108, 119, 240, 0.5);
+      color: #fff;
+    }
+    .window-frame {
+      border-radius: 14px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-card);
+      overflow: hidden;
+      box-shadow: 0 32px 90px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255,255,255,0.03) inset;
+    }
+    .window-bar {
+      height: 36px;
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(255, 255, 255, 0.03);
+      border-bottom: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-3);
+    }
+    .dots { display: flex; gap: 7px; }
+    .dots span { width: 10px; height: 10px; border-radius: 50%; background: rgba(255,255,255,0.16); }
+    .dots span:nth-child(1) { background: #ff5f57; }
+    .dots span:nth-child(2) { background: #febc2e; }
+    .dots span:nth-child(3) { background: #28c840; }
+    .window-frame img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    .showcase-caption {
+      text-align: center;
+      margin-top: 14px;
+      font-size: 13.5px;
+      color: var(--text-2);
+    }
+
+    /* Sections */
+    .section { padding: 64px 0; border-top: 1px solid var(--border); }
+    .section-head { text-align: center; max-width: 640px; margin: 0 auto 42px; }
+    .section-head h2 { margin: 0 0 10px; font-size: clamp(24px, 3.2vw, 34px); letter-spacing: -0.025em; }
+    .section-head p { margin: 0; color: var(--text-2); font-size: 15px; }
+
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+    .card {
+      padding: 22px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      transition: border-color 0.16s ease, transform 0.16s ease;
+    }
+    .card:hover { border-color: var(--border-strong); transform: translateY(-2px); }
+    .card-ico {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      display: grid;
+      place-items: center;
+      background: var(--accent-tint);
+      color: var(--accent-2);
+      margin-bottom: 14px;
+    }
+    .card h3 { margin: 0 0 8px; font-size: 15.5px; font-weight: 600; }
+    .card p { margin: 0; font-size: 13.5px; color: var(--text-2); line-height: 1.6; }
+
+    /* CLI terminal card */
+    .terminal {
+      border-radius: 12px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-code);
+      overflow: hidden;
+      font-family: var(--font-mono);
+      font-size: 13px;
+    }
+    .terminal-body { padding: 18px 20px; overflow-x: auto; line-height: 1.85; color: #dbe2ff; }
+    .terminal-body .c { color: var(--text-3); }
+    .terminal-body .p { color: var(--accent-2); }
+
+    /* Steps */
+    .step-num {
+      display: inline-grid;
+      place-items: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      background: var(--accent-tint);
+      color: var(--accent-2);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 650;
+      margin-bottom: 10px;
+    }
+
+    /* Footer */
+    footer {
+      padding: 40px 0 56px;
+      border-top: 1px solid var(--border);
+      color: var(--text-3);
+      font-size: 13px;
+    }
+    .footer-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .footer-links { display: flex; gap: 18px; }
+    .footer-links a:hover { color: var(--text); }
+
+    @media (max-width: 900px) {
+      .grid-3, .grid-2 { grid-template-columns: 1fr; }
+      .nav-links { display: none; }
+      .hero { padding-top: 56px; }
+    }
+  </style>
+</head>
+<body>
+  <nav class="nav">
+    <div class="container nav-inner">
+      <a class="brand" href="#">
+        <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="hrun-nav-g" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#6c77f0"/>
+              <stop offset="100%" stop-color="#4b56c4"/>
+            </linearGradient>
+          </defs>
+          <rect width="32" height="32" rx="8" fill="url(#hrun-nav-g)"/>
+          <path d="M8.5 8.5v15M23.5 8.5v15M8.5 16h11.5M16.5 12.2 20.5 16l-4 3.8" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>HRun</span>
+      </a>
+      <div class="nav-links">
+        <a href="#preview" data-t="nav.preview">Screenshots</a>
+        <a href="#features" data-t="nav.features">Features</a>
+        <a href="#cli" data-t="nav.cli">CLI &amp; Quick Start</a>
+        <a href="https://github.com/ice5kysl/hrun/releases" target="_blank" rel="noopener" data-t="nav.releases">Releases</a>
+      </div>
+      <div class="nav-right">
+        <button class="pill-btn" id="lang-btn" type="button">中文</button>
+        <a class="pill-btn primary" href="https://github.com/ice5kysl/hrun" target="_blank" rel="noopener">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+          <span>GitHub</span>
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <div class="container">
+      <div class="hero-badge">
+        <span class="hero-dot"></span>
+        <span data-t="hero.badge">v2.0.0 · Single Go Binary · Zero-CGO SQLite · MIT Open Source</span>
+      </div>
+      <h1 data-t="hero.title">Launch AI coding sessions across every machine, effortlessly.</h1>
+      <p class="hero-sub" data-t="hero.sub">
+        HRun unifies your Local Mac and remote SSH dev servers into one fast CLI and Linear-style Web workspace — with persistent screen sessions, one-time SSH key bootstrap, smart project organization, and auto VPN proxy detection.
+      </p>
+
+      <div class="install-box">
+        <div class="install-cmd"><span class="prompt">$</span><span id="install-text">curl -fsSL https://raw.githubusercontent.com/ice5kysl/hrun/main/install.sh | bash</span></div>
+        <button class="pill-btn" id="copy-install" type="button" data-t="hero.copy">Copy</button>
+      </div>
+
+      <div class="hero-actions">
+        <a class="pill-btn primary" href="https://github.com/ice5kysl/hrun" target="_blank" rel="noopener" data-t="hero.ctaGithub">View on GitHub →</a>
+        <a class="pill-btn" href="#cli" data-t="hero.ctaStart">30s Quick Start</a>
+      </div>
+      <div class="hero-meta">
+        <span>macOS &amp; Linux (arm64 / amd64)</span>
+        <span>·</span>
+        <span>agy · kimi · claude</span>
+        <span>·</span>
+        <span data-t="hero.metaLocal">100% Local SQLite (~/.hrun/hrun.db)</span>
+      </div>
+    </div>
+  </header>
+
+  <section class="showcase" id="preview">
+    <div class="container">
+      <div class="showcase-tabs">
+        <button class="tab-btn active" type="button" data-shot="projects-dark" data-t="shot.tab1">Projects &amp; Multi-Select Filters</button>
+        <button class="tab-btn" type="button" data-shot="projects-detail-light" data-t="shot.tab2">Slide-Over Project Details</button>
+        <button class="tab-btn" type="button" data-shot="analytics-dark" data-t="shot.tab3">Visual Analytics Dashboard</button>
+        <button class="tab-btn" type="button" data-shot="hosts-light" data-t="shot.tab4">Endpoints, SSH Keys &amp; VPN</button>
+      </div>
+      <div class="window-frame">
+        <div class="window-bar">
+          <div class="dots"><span></span><span></span><span></span></div>
+          <span id="shot-url">http://127.0.0.1:8765/projects?tag=go,multi-host</span>
+          <span>HRun Web</span>
+        </div>
+        <img id="shot-img" src="./assets/projects-dark.png" alt="HRun Web Workspace Screenshot">
+      </div>
+      <p class="showcase-caption" id="shot-caption" data-t="shot.cap1">
+        Frameless Linear-style multi-select filters across Groups, Tags, Endpoints, and Harnesses with shareable SPA URLs.
+      </p>
+    </div>
+  </section>
+
+  <section class="section" id="features">
+    <div class="container">
+      <div class="section-head">
+        <h2 data-t="feat.heading">Built for real multi-machine AI workflows</h2>
+        <p data-t="feat.sub">Everything stays local in a single SQLite file — no cloud accounts, no daemons, no fragile shell scripts.</p>
+      </div>
+      <div class="grid-3">
+        <div class="card">
+          <div class="card-ico">
+            <svg width="17" height="17" viewBox="0 0 16 16" fill="none"><rect x="2" y="2.5" width="12" height="4.5" rx="1.2" stroke="currentColor" stroke-width="1.35"/><rect x="2" y="9" width="12" height="4.5" rx="1.2" stroke="currentColor" stroke-width="1.35"/></svg>
+          </div>
+          <h3 data-t="f1.t">Local + Remote Multi-Endpoint</h3>
+          <p data-t="f1.d">Launch Ghostty directly on Local Mac, or keep remote SSH sessions alive with <code>screen -xRR</code>. Attach multiple hosts to any repo and switch with one click or <code>hrun slug@host</code>.</p>
+        </div>
+        <div class="card">
+          <div class="card-ico">
+            <svg width="17" height="17" viewBox="0 0 16 16" fill="none"><circle cx="5.5" cy="8" r="2.7" stroke="currentColor" stroke-width="1.35"/><path d="M8.2 8h5.5M11.5 8v2.2M13.5 8v1.6" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg>
+          </div>
+          <h3 data-t="f2.t">One-Time Password SSH Bootstrap</h3>
+          <p data-t="f2.d">Adding a fresh server? Enter the SSH password once — HRun pushes your Ed25519 public key (auto-generating one if needed), verifies key login, and discards the password immediately.</p>
+        </div>
+        <div class="card">
+          <div class="card-ico">
+            <svg width="17" height="17" viewBox="0 0 16 16" fill="none"><circle cx="7.5" cy="7.5" r="4.8" stroke="currentColor" stroke-width="1.35"/><path d="M11.2 11.2L14 14M7.5 5v5M5 7.5h5" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg>
+          </div>
+          <h3 data-t="f3.t">Cross-Machine Scan &amp; Auto-Describe</h3>
+          <p data-t="f3.d">Scan local and SSH code roots in a slide-over drawer. Identical Git repos across machines auto-merge into one project, with summaries extracted from README &amp; manifests.</p>
+        </div>
+        <div class="card">
+          <div class="card-ico">
+            <svg width="17" height="17" viewBox="0 0 16 16" fill="none"><path d="M2.5 8.2V3.5a1 1 0 0 1 1-1h4.7l5.3 5.3a1 1 0 0 1 0 1.4l-4.3 4.3a1 1 0 0 1-1.4 0L2.5 8.2Z" stroke="currentColor" stroke-width="1.3"/></svg>
+          </div>
+          <h3 data-t="f4.t">Groups, Subprojects &amp; M:N Tags</h3>
+          <p data-t="f4.d">Clean 2-level parent/child hierarchy, semantic smart grouping, and many-to-many colored tags with automatic local tech-stack detection (Go, Python, TS, Rust, Docker).</p>
+        </div>
+        <div class="card">
+          <div class="card-ico">
+            <svg width="17" height="17" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="5.6" stroke="currentColor" stroke-width="1.3"/><path d="M2.6 8h10.8M8 2.4c1.6 1.6 2.4 3.5 2.4 5.6S9.6 12 8 13.6M8 2.4C6.4 4 5.6 5.9 5.6 8s.8 4 2.4 5.6" stroke="currentColor" stroke-width="1.2"/></svg>
+          </div>
+          <h3 data-t="f5.t">Auto VPN Proxy Detection</h3>
+          <p data-t="f5.d">Define reusable proxy profiles (Clash, V2Ray, etc.) and let HRun automatically probe which proxy port is listening at launch time — on both Local Mac and remote hosts.</p>
+        </div>
+        <div class="card">
+          <div class="card-ico">
+            <svg width="17" height="17" viewBox="0 0 16 16" fill="none"><path d="M2.5 13V8.5M6.2 13V5.5M9.8 13V7M13.5 13V3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          </div>
+          <h3 data-t="f6.t">Built-in Visual Analytics &amp; i18n</h3>
+          <p data-t="f6.d">Track workspace health with SVG donut charts, radial KPI rings, 14-day launch trends, and missing-Git/README audits. Full Light/Dark themes and English / 中文 UI.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="cli">
+    <div class="container">
+      <div class="section-head">
+        <h2 data-t="cli.heading">Fast in the terminal, calm in the browser</h2>
+        <p data-t="cli.sub">Install in seconds and jump straight into any project from CLI or Web.</p>
+      </div>
+      <div class="grid-2">
+        <div class="terminal">
+          <div class="window-bar">
+            <div class="dots"><span></span><span></span><span></span></div>
+            <span>Terminal — hrun CLI</span>
+            <span>zsh</span>
+          </div>
+          <div class="terminal-body">
+            <div><span class="c"># Install via one-line script or go install</span></div>
+            <div><span class="p">$</span> go install github.com/ice5kysl/hrun/cmd/hrun@latest</div>
+            <br>
+            <div><span class="c"># Open the local Linear-style Web workspace</span></div>
+            <div><span class="p">$</span> hrun web</div>
+            <br>
+            <div><span class="c"># Launch projects directly from any terminal</span></div>
+            <div><span class="p">$</span> hrun agentflow                 <span class="c"># default endpoint</span></div>
+            <div><span class="p">$</span> hrun agentflow@local           <span class="c"># force Local Mac</span></div>
+            <div><span class="p">$</span> hrun -a claude novacloud/gateway</div>
+            <div><span class="p">$</span> hrun -l --tag go               <span class="c"># filter by tag</span></div>
+            <div><span class="p">$</span> hrun scan --import             <span class="c"># scan &amp; merge</span></div>
+            <div><span class="p">$</span> hrun enrich                    <span class="c"># extract READMEs</span></div>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:14px;">
+          <div class="card">
+            <div class="step-num">1</div>
+            <h3 data-t="s1.t">Run <code>hrun web</code></h3>
+            <p data-t="s1.d">Starts a localhost-only server (127.0.0.1) protected by a random 256-bit token and creates <code>~/.hrun/hrun.db</code> with 0600 permissions.</p>
+          </div>
+          <div class="card">
+            <div class="step-num">2</div>
+            <h3 data-t="s2.t">Connect Local Mac &amp; SSH Hosts</h3>
+            <p data-t="s2.d">Set your scan root folders and add any SSH machines — enter a one-time password on first add to push your Ed25519 key automatically.</p>
+          </div>
+          <div class="card">
+            <div class="step-num">3</div>
+            <h3 data-t="s3.t">Scan, Organize &amp; Launch</h3>
+            <p data-t="s3.d">Import repos in one click, auto-tag tech stacks, and press <code>Enter</code> (or run <code>hrun &lt;slug&gt;</code>) to open Ghostty with your preferred AI harness.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="container footer-inner">
+      <div>
+        <strong>HRun</strong> · <span data-t="foot.by">Created by</span> <a href="https://github.com/ice5kysl" target="_blank" rel="noopener" style="color:var(--accent-2);">ice5kysl</a> · MIT License
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/ice5kysl/hrun" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/ice5kysl/hrun/releases" target="_blank" rel="noopener">Releases</a>
+        <a href="https://github.com/ice5kysl/hrun/blob/main/README.zh-CN.md" target="_blank" rel="noopener">中文文档</a>
+        <a href="https://github.com/ice5kysl/hrun/issues" target="_blank" rel="noopener">Issues</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const DICT = {
+      en: {
+        "nav.preview": "Screenshots", "nav.features": "Features", "nav.cli": "CLI & Quick Start", "nav.releases": "Releases",
+        "hero.badge": "v2.0.0 · Single Go Binary · Zero-CGO SQLite · MIT Open Source",
+        "hero.title": "Launch AI coding sessions across every machine, effortlessly.",
+        "hero.sub": "HRun unifies your Local Mac and remote SSH dev servers into one fast CLI and Linear-style Web workspace — with persistent screen sessions, one-time SSH key bootstrap, smart project organization, and auto VPN proxy detection.",
+        "hero.copy": "Copy", "hero.copied": "Copied!", "hero.ctaGithub": "View on GitHub →", "hero.ctaStart": "30s Quick Start",
+        "hero.metaLocal": "100% Local SQLite (~/.hrun/hrun.db)",
+        "shot.tab1": "Projects & Multi-Select Filters", "shot.tab2": "Slide-Over Project Details",
+        "shot.tab3": "Visual Analytics Dashboard", "shot.tab4": "Endpoints, SSH Keys & VPN",
+        "shot.cap1": "Frameless Linear-style multi-select filters across Groups, Tags, Endpoints, and Harnesses with shareable SPA URLs.",
+        "shot.cap2": "Click any project row to inspect its README summary, multi-machine endpoints, tags, subprojects, and one-click Ghostty launch.",
+        "shot.cap3": "Built-in SVG analytics: group donut chart, 4-KPI workspace health rings, stacked breakdowns, 14-day launch trend, and config audits.",
+        "shot.cap4": "Manage Local Mac and remote SSH machines with one-time password Ed25519 key bootstrap, live health probes, and auto VPN proxies.",
+        "feat.heading": "Built for real multi-machine AI workflows",
+        "feat.sub": "Everything stays local in a single SQLite file — no cloud accounts, no daemons, no fragile shell scripts.",
+        "f1.t": "Local + Remote Multi-Endpoint", "f1.d": "Launch Ghostty directly on Local Mac, or keep remote SSH sessions alive with screen -xRR. Attach multiple hosts to any repo and switch with one click or hrun slug@host.",
+        "f2.t": "One-Time Password SSH Bootstrap", "f2.d": "Adding a fresh server? Enter the SSH password once — HRun pushes your Ed25519 public key (auto-generating one if needed), verifies key login, and discards the password immediately.",
+        "f3.t": "Cross-Machine Scan & Auto-Describe", "f3.d": "Scan local and SSH code roots in a slide-over drawer. Identical Git repos across machines auto-merge into one project, with summaries extracted from README & manifests.",
+        "f4.t": "Groups, Subprojects & M:N Tags", "f4.d": "Clean 2-level parent/child hierarchy, semantic smart grouping, and many-to-many colored tags with automatic local tech-stack detection (Go, Python, TS, Rust, Docker).",
+        "f5.t": "Auto VPN Proxy Detection", "f5.d": "Define reusable proxy profiles (Clash, V2Ray, etc.) and let HRun automatically probe which proxy port is listening at launch time — on both Local Mac and remote hosts.",
+        "f6.t": "Built-in Visual Analytics & i18n", "f6.d": "Track workspace health with SVG donut charts, radial KPI rings, 14-day launch trends, and missing-Git/README audits. Full Light/Dark themes and English / 中文 UI.",
+        "cli.heading": "Fast in the terminal, calm in the browser", "cli.sub": "Install in seconds and jump straight into any project from CLI or Web.",
+        "s1.t": "Run hrun web", "s1.d": "Starts a localhost-only server (127.0.0.1) protected by a random 256-bit token and creates ~/.hrun/hrun.db with 0600 permissions.",
+        "s2.t": "Connect Local Mac & SSH Hosts", "s2.d": "Set your scan root folders and add any SSH machines — enter a one-time password on first add to push your Ed25519 key automatically.",
+        "s3.t": "Scan, Organize & Launch", "s3.d": "Import repos in one click, auto-tag tech stacks, and press Enter (or run hrun <slug>) to open Ghostty with your preferred AI harness.",
+        "foot.by": "Created by"
+      },
+      zh: {
+        "nav.preview": "界面预览", "nav.features": "核心特性", "nav.cli": "快速上手", "nav.releases": "下载发布",
+        "hero.badge": "v2.0.0 · 单二进制 Go · 零 CGO SQLite · MIT 开源",
+        "hero.title": "一套工作台，打通本机与多台 SSH 服务器的 AI 编程工作流。",
+        "hero.sub": "HRun 将你的本机 Mac 与多台远端开发/GPU 机器统一进一个极速 CLI 与 Linear 风格本机 Web 工作台——支持 screen 断线保活、一次性密码自动免密初始化、智能分组打标与多 VPN 代理自动探测。",
+        "hero.copy": "复制命令", "hero.copied": "已复制！", "hero.ctaGithub": "前往 GitHub 仓库 →", "hero.ctaStart": "30 秒快速开始",
+        "hero.metaLocal": "100% 本地 SQLite（~/.hrun/hrun.db）",
+        "shot.tab1": "项目列表与多选筛选", "shot.tab2": "右侧抽屉项目详情",
+        "shot.tab3": "可视化分析看板", "shot.tab4": "端与机器 · SSH Key · 代理库",
+        "shot.cap1": "无边框 Linear 风格多选筛选浮层（分组 / 标签 / 端 / Harness），实时同步可分享独立 URL。",
+        "shot.cap2": "点击任意项目行拉出右侧详情抽屉，查看自动提取的 README 简介、多端一键启动、标签与子项目树。",
+        "shot.cap3": "纯内置 SVG 多维分析看板：分组环形图、4 项健康度径向环、堆叠占比条、14 天启动趋势与配置审计。",
+        "shot.cap4": "集中管理本机与远端 SSH 主机，支持一次性密码推送 Ed25519 公钥、实时连接体检与活跃代理探测。",
+        "feat.heading": "为真实的多机 AI 编程工作流而生",
+        "feat.sub": "全部数据只存在本机一个 SQLite 文件中——无需云账号、无常驻后台、无零散脚本。",
+        "f1.t": "本机 + 远端多端协同", "f1.d": "本机 Mac 直启 Ghostty，远端 SSH 走 screen -xRR 保活；同一项目可同时挂载多台机器，一键或 hrun slug@端名 秒切。",
+        "f2.t": "一次性密码自动免密初始化", "f2.d": "接入新服务器时只需填一次 SSH 密码：自动推送 Ed25519 公钥（无 Key 自动生成）并验证免密，密码用完即焚绝不入库。",
+        "f3.t": "跨机目录扫描与简介自动提取", "f3.d": "右侧拉抽屉扫描本机与 SSH 代码目录，相同 Git 仓库自动跨机归并，并自动从 README / 清单文件提取项目简介。",
+        "f4.t": "分组 · 父子树 · 多对多标签", "f4.d": "清晰两级父子项目树、智能语义分组、多对多彩色标签，以及本地技术栈（Go / Python / TS / Rust / Docker）一键自动识别。",
+        "f5.t": "多 VPN 代理自动探测", "f5.d": "预置可复用代理方案库（Clash / V2Ray 等），启动时自动探测本机或远端当前活跃的代理端口并自动注入环境变量。",
+        "f6.t": "可视化看板与中英双语", "f6.d": "内置 SVG 环形图、健康度进度环、14 天启动趋势与缺失 Git/简介审计，完整支持浅色/深色主题与中英双语切换。",
+        "cli.heading": "终端极速直连，浏览器优雅管理", "cli.sub": "一条命令完成安装，CLI 与 Web 共享同一份本地数据库。",
+        "s1.t": "启动 hrun web", "s1.d": "仅监听 127.0.0.1 本机地址，随机 256-bit 令牌双重鉴权，自动创建 0600 权限的 ~/.hrun/hrun.db。",
+        "s2.t": "配置本机与 SSH 主机", "s2.d": "设置代码根目录并添加远端开发机，新机器可直接填一次密码一键完成 Ed25519 免密配置。",
+        "s3.t": "扫描、整理并一键启动", "s3.d": "勾选导入跨机项目、自动打标提取简介，按回车或运行 hrun <别名> 立即在 Ghostty 启动 AI Harness。",
+        "foot.by": "作者"
+      }
+    };
+
+    const SHOTS = {
+      "projects-dark": { src: "./assets/projects-dark.png", url: "http://127.0.0.1:8765/projects?tag=go,multi-host", cap: "shot.cap1" },
+      "projects-detail-light": { src: "./assets/projects-detail-light.png", url: "http://127.0.0.1:8765/projects/1", cap: "shot.cap2" },
+      "analytics-dark": { src: "./assets/analytics-dark.png", url: "http://127.0.0.1:8765/analytics", cap: "shot.cap3" },
+      "hosts-light": { src: "./assets/hosts-light.png", url: "http://127.0.0.1:8765/hosts", cap: "shot.cap4" }
+    };
+
+    let lang = (navigator.language || "").toLowerCase().startsWith("zh") ? "zh" : "en";
+    let currentShot = "projects-dark";
+
+    function applyLang() {
+      const d = DICT[lang];
+      document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+      document.querySelectorAll("[data-t]").forEach(el => {
+        const k = el.dataset.t;
+        if (d[k]) el.textContent = d[k];
+      });
+      document.querySelector("#shot-caption").textContent = d[SHOTS[currentShot].cap];
+      document.querySelector("#lang-btn").textContent = lang === "zh" ? "EN" : "中文";
+    }
+
+    document.querySelector("#lang-btn").addEventListener("click", () => {
+      lang = lang === "zh" ? "en" : "zh";
+      applyLang();
+    });
+
+    document.querySelectorAll("[data-shot]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        currentShot = btn.dataset.shot;
+        document.querySelectorAll("[data-shot]").forEach(b => b.classList.toggle("active", b === btn));
+        document.querySelector("#shot-img").src = SHOTS[currentShot].src;
+        document.querySelector("#shot-url").textContent = SHOTS[currentShot].url;
+        document.querySelector("#shot-caption").textContent = DICT[lang][SHOTS[currentShot].cap];
+      });
+    });
+
+    document.querySelector("#copy-install").addEventListener("click", async () => {
+      const text = document.querySelector("#install-text").textContent;
+      const btn = document.querySelector("#copy-install");
+      try { await navigator.clipboard.writeText(text); } catch (_) {}
+      btn.textContent = DICT[lang]["hero.copied"];
+      setTimeout(() => { btn.textContent = DICT[lang]["hero.copy"]; }, 1800);
+    });
+
+    applyLang();
+  </script>
+</body>
+</html>

@@ -114,7 +114,16 @@ func printProjects(snap hrun.WorkspaceSnapshot, tagFilter ...string) {
 			}
 			tagSuffix = "  " + strings.Join(prefixed, " ")
 		}
-		fmt.Printf("%2d) %s%s%-26s %-7s %s%s\n", idx, indent, groupTag, p.Slug, p.DefaultHarness, strings.Join(locLabels, " | "), tagSuffix)
+		metaBadge := ""
+		if p.Priority > 0 {
+			metaBadge += strings.Repeat("★", p.Priority) + " "
+		}
+		if p.Status == hrun.ProjectStatusDeprecated {
+			metaBadge += "[deprecated] "
+		} else if p.Status == hrun.ProjectStatusArchived {
+			metaBadge += "[archived] "
+		}
+		fmt.Printf("%2d) %s%s%s%-26s %-7s %s%s\n", idx, indent, groupTag, metaBadge, p.Slug, p.DefaultHarness, strings.Join(locLabels, " | "), tagSuffix)
 		idx++
 	}
 	for _, p := range topProjects {
@@ -467,6 +476,70 @@ func runEnrichCLI(args []string) int {
 	return 0
 }
 
+func runStarCLI(args []string) int {
+	if len(args) != 2 {
+		fmt.Fprintln(os.Stderr, "用法：hrun star <项目别名> <0-5>")
+		return 2
+	}
+	stars, err := strconv.Atoi(args[1])
+	if err != nil || stars < 0 || stars > 5 {
+		fmt.Fprintln(os.Stderr, "星级必须是 0 到 5 之间的整数")
+		return 2
+	}
+	store, err := openDefaultStore()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	defer store.Close()
+	proj, err := store.FindProjectBySlug(args[0])
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	updated, err := store.PatchProjectMeta(proj.ID, &stars, nil)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	if updated.Priority == 0 {
+		fmt.Printf("已清除 %s 的重要度星级。\n", updated.Slug)
+	} else {
+		fmt.Printf("已将 %s 设为 %s（%d 星）。\n", updated.Slug, strings.Repeat("★", updated.Priority), updated.Priority)
+	}
+	return 0
+}
+
+func runStatusCLI(args []string) int {
+	if len(args) != 2 {
+		fmt.Fprintln(os.Stderr, "用法：hrun status <项目别名> <active|archived|deprecated>")
+		return 2
+	}
+	st := hrun.NormalizeProjectStatus(args[1])
+	if st == "" {
+		fmt.Fprintln(os.Stderr, "状态必须是 active、archived 或 deprecated")
+		return 2
+	}
+	store, err := openDefaultStore()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	defer store.Close()
+	proj, err := store.FindProjectBySlug(args[0])
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	updated, err := store.PatchProjectMeta(proj.ID, nil, &st)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	fmt.Printf("已将 %s 状态设为 %s。\n", updated.Slug, updated.Status)
+	return 0
+}
+
 func main() {
 	if filepath.Base(os.Args[0]) == "hrun-web" {
 		os.Exit(hrun.RunWeb(os.Args[1:]))
@@ -484,6 +557,10 @@ func main() {
 			os.Exit(runTagCLI(args[1:]))
 		case "enrich":
 			os.Exit(runEnrichCLI(args[1:]))
+		case "star":
+			os.Exit(runStarCLI(args[1:]))
+		case "status":
+			os.Exit(runStatusCLI(args[1:]))
 		case "version", "-v", "--version":
 			fmt.Println("hrun " + hrun.Version)
 			return

@@ -26,6 +26,10 @@ const (
 	ProxyModeAuto    = "auto"
 	ProxyModeProfile = "profile"
 	ProxyModeNone    = "none"
+
+	ProjectStatusActive     = "active"
+	ProjectStatusArchived   = "archived"
+	ProjectStatusDeprecated = "deprecated"
 )
 
 type APIError struct {
@@ -124,6 +128,8 @@ type Project struct {
 	DefaultHostID  *int64            `json:"defaultHostId"`
 	Description    string            `json:"description"`
 	Notes          string            `json:"notes"`
+	Priority       int               `json:"priority"` // 0 (unset) .. 5 (highest)
+	Status         string            `json:"status"`   // "active" | "archived" | "deprecated"
 	SortOrder      int               `json:"sortOrder"`
 	Locations      []ProjectLocation `json:"locations"`
 	Tags           []string          `json:"tags"`
@@ -450,6 +456,8 @@ func (s *Store) initSchema() error {
 			default_host_id INTEGER REFERENCES hosts(id) ON DELETE SET NULL,
 			description TEXT NOT NULL DEFAULT '',
 			notes TEXT NOT NULL DEFAULT '',
+			priority INTEGER NOT NULL DEFAULT 0,
+			status TEXT NOT NULL DEFAULT 'active',
 			sort_order INTEGER NOT NULL DEFAULT 0,
 			created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
 			updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -542,6 +550,16 @@ func (s *Store) initSchema() error {
 	}
 	if !projCols["description"] {
 		if _, err := s.db.Exec("ALTER TABLE projects ADD COLUMN description TEXT NOT NULL DEFAULT ''"); err != nil {
+			return err
+		}
+	}
+	if !projCols["priority"] {
+		if _, err := s.db.Exec("ALTER TABLE projects ADD COLUMN priority INTEGER NOT NULL DEFAULT 0"); err != nil {
+			return err
+		}
+	}
+	if !projCols["status"] {
+		if _, err := s.db.Exec("ALTER TABLE projects ADD COLUMN status TEXT NOT NULL DEFAULT 'active'"); err != nil {
 			return err
 		}
 	}
@@ -1403,14 +1421,40 @@ func ValidateProject(project Project) (Project, error) {
 	project.Tags = NormalizeTagList(project.Tags)
 	project.GitKey = NormalizeGitURL(project.GitURL)
 	project.GitWebURL = GitWebURL(project.GitURL)
+	if project.Priority < 0 || project.Priority > 5 {
+		return project, NewAPIError(http.StatusBadRequest, "重要度星级必须在 0 到 5 之间")
+	}
+	project.Status = NormalizeProjectStatus(project.Status)
+	if project.Status == "" {
+		return project, NewAPIError(http.StatusBadRequest, "项目状态必须是 active、archived 或 deprecated")
+	}
 	return project, nil
+}
+
+func NormalizeProjectStatus(raw string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "", ProjectStatusActive:
+		return ProjectStatusActive
+	case ProjectStatusArchived:
+		return ProjectStatusArchived
+	case ProjectStatusDeprecated:
+		return ProjectStatusDeprecated
+	default:
+		return ""
+	}
 }
 
 func (s *Store) ListProjects() ([]Project, error) {
 	rows, err := s.db.Query(`
-		SELECT id, slug, name, group_id, parent_id, git_url, git_key, default_harness, default_host_id, description, notes, sort_order
+		SELECT id, slug, name, group_id, parent_id, git_url, git_key, default_harness, default_host_id, description, notes, priority, status, sort_order
 		FROM projects
-		ORDER BY CASE WHEN parent_id IS NULL THEN 0 ELSE 1 END, sort_order, name COLLATE NOCASE, id
+		ORDER BY
+			CASE WHEN parent_id IS NULL THEN 0 ELSE 1 END,
+			CASE status WHEN 'active' THEN 0 WHEN 'archived' THEN 1 ELSE 2 END,
+			priority DESC,
+			sort_order,
+			name COLLATE NOCASE,
+			id
 	`)
 	if err != nil {
 		return nil, err
@@ -1423,9 +1467,12 @@ func (s *Store) ListProjects() ([]Project, error) {
 		var groupID, parentID, defaultHostID sql.NullInt64
 		if err := rows.Scan(
 			&p.ID, &p.Slug, &p.Name, &groupID, &parentID,
-			&p.GitURL, &p.GitKey, &p.DefaultHarness, &defaultHostID, &p.Description, &p.Notes, &p.SortOrder,
+			&p.GitURL, &p.GitKey, &p.DefaultHarness, &defaultHostID, &p.Description, &p.Notes, &p.Priority, &p.Status, &p.SortOrder,
 		); err != nil {
 			return nil, err
+		}
+		if p.Status == "" {
+			p.Status = ProjectStatusActive
 		}
 		if groupID.Valid {
 			v := groupID.Int64
@@ -1595,11 +1642,11 @@ func (s *Store) CreateProject(project Project) (Project, error) {
 	}
 	defer tx.Rollback()
 	res, err := tx.Exec(`
-		INSERT INTO projects (slug, name, group_id, parent_id, git_url, git_key, default_harness, default_host_id, description, notes, sort_order)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		INSERT INTO projects (slug, name, group_id, parent_id, git_url, git_key, default_harness, default_host_id, description, notes, priority, status, sort_order)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`, project.Slug, project.Name, nullableInt64(project.GroupID), nullableInt64(project.ParentID),
 		project.GitURL, project.GitKey, project.DefaultHarness, nullableInt64(project.DefaultHostID),
-		project.Description, project.Notes, project.SortOrder)
+		project.Description, project.Notes, project.Priority, project.Status, project.SortOrder)
 	if isUniqueConstraintErr(err) {
 		return project, NewAPIError(http.StatusConflict, "项目别名已存在："+project.Slug)
 	}
@@ -1661,11 +1708,11 @@ func (s *Store) UpdateProject(id int64, project Project) (Project, error) {
 	_, err = tx.Exec(`
 		UPDATE projects
 		SET slug = ?, name = ?, group_id = ?, parent_id = ?, git_url = ?, git_key = ?,
-		    default_harness = ?, default_host_id = ?, description = ?, notes = ?, sort_order = ?, updated_at = CURRENT_TIMESTAMP
+		    default_harness = ?, default_host_id = ?, description = ?, notes = ?, priority = ?, status = ?, sort_order = ?, updated_at = CURRENT_TIMESTAMP
 		WHERE id = ?
 	`, project.Slug, project.Name, nullableInt64(project.GroupID), nullableInt64(project.ParentID),
 		project.GitURL, project.GitKey, project.DefaultHarness, nullableInt64(project.DefaultHostID),
-		project.Description, project.Notes, project.SortOrder, id)
+		project.Description, project.Notes, project.Priority, project.Status, project.SortOrder, id)
 	if isUniqueConstraintErr(err) {
 		return project, NewAPIError(http.StatusConflict, "项目别名已存在："+project.Slug)
 	}
@@ -1703,6 +1750,37 @@ func (s *Store) UpdateProject(id int64, project Project) (Project, error) {
 	project.ID = id
 	project.Tags = finalTags
 	return project, nil
+}
+
+func (s *Store) PatchProjectMeta(id int64, priority *int, status *string) (Project, error) {
+	existing, err := s.GetProject(id)
+	if err != nil {
+		return Project{}, err
+	}
+	newPriority := existing.Priority
+	if priority != nil {
+		if *priority < 0 || *priority > 5 {
+			return Project{}, NewAPIError(http.StatusBadRequest, "重要度星级必须在 0 到 5 之间")
+		}
+		newPriority = *priority
+	}
+	newStatus := existing.Status
+	if status != nil {
+		norm := NormalizeProjectStatus(*status)
+		if norm == "" {
+			return Project{}, NewAPIError(http.StatusBadRequest, "项目状态必须是 active、archived 或 deprecated")
+		}
+		newStatus = norm
+	}
+	if _, err := s.db.Exec(
+		"UPDATE projects SET priority = ?, status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+		newPriority, newStatus, id,
+	); err != nil {
+		return Project{}, err
+	}
+	existing.Priority = newPriority
+	existing.Status = newStatus
+	return existing, nil
 }
 
 func (s *Store) AddProjectLocation(projectID, hostID int64, path, harnessOverride string) error {

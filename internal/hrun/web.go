@@ -736,6 +736,23 @@ func (a *WebApp) handleProject(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]Project{"project": updated})
+	case http.MethodPatch:
+		var req struct {
+			Priority *int    `json:"priority"`
+			Status   *string `json:"status"`
+		}
+		if err := decodeJSON(w, r, &req); err != nil {
+			writeError(w, err)
+			return
+		}
+		a.mu.Lock()
+		updated, err := a.store.PatchProjectMeta(id, req.Priority, req.Status)
+		a.mu.Unlock()
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]Project{"project": updated})
 	case http.MethodDelete:
 		a.mu.Lock()
 		err := a.store.DeleteProject(id)

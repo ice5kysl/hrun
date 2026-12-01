@@ -20,6 +20,9 @@ type AnalyticsOverview struct {
 	WithDescCount      int `json:"withDescCount"`
 	MissingDescCount   int `json:"missingDescCount"`
 	TaggedCount        int `json:"taggedCount"`
+	StarredCount       int `json:"starredCount"`
+	ArchivedCount      int `json:"archivedCount"`
+	DeprecatedCount    int `json:"deprecatedCount"`
 	UngroupedCount     int `json:"ungroupedCount"`
 	TotalLaunches      int `json:"totalLaunches"`
 	LaunchesLast7d     int `json:"launchesLast7d"`
@@ -101,6 +104,7 @@ type AnalyticsReport struct {
 	MultiHostList   []ProjectAuditItem  `json:"multiHostList"`
 	MissingGitList  []ProjectAuditItem  `json:"missingGitList"`
 	MissingDescList []ProjectAuditItem  `json:"missingDescList"`
+	DeprecatedList  []ProjectAuditItem  `json:"deprecatedList"`
 	TopLaunched     []ProjectAuditItem  `json:"topLaunched"`
 	DailyTrend      []DailyLaunchPoint  `json:"dailyTrend"`
 	RecentLaunches  []RecentLaunchEvent `json:"recentLaunches"`
@@ -165,6 +169,7 @@ func (s *Store) ComputeAnalytics() (AnalyticsReport, error) {
 	multiHostList := []ProjectAuditItem{}
 	missingGitList := []ProjectAuditItem{}
 	missingDescList := []ProjectAuditItem{}
+	deprecatedList := []ProjectAuditItem{}
 	gitProviderMap := map[string]int{}
 
 	// Track which parent projects have children with Git URLs so composite workspace folders aren't falsely flagged as missing Git.
@@ -283,6 +288,22 @@ func (s *Store) ComputeAnalytics() (AnalyticsReport, error) {
 					HostNames: hostNames,
 				})
 			}
+		}
+
+		if p.Priority > 0 {
+			overview.StarredCount++
+		}
+		if p.Status == ProjectStatusArchived {
+			overview.ArchivedCount++
+		} else if p.Status == ProjectStatusDeprecated {
+			overview.DeprecatedCount++
+			deprecatedList = append(deprecatedList, ProjectAuditItem{
+				ID:        p.ID,
+				Slug:      p.Slug,
+				Name:      p.Name,
+				IsSub:     isSub,
+				HostNames: hostNames,
+			})
 		}
 
 		if strings.TrimSpace(p.Description) != "" {
@@ -446,6 +467,7 @@ func (s *Store) ComputeAnalytics() (AnalyticsReport, error) {
 		MultiHostList:   multiHostList,
 		MissingGitList:  missingGitList,
 		MissingDescList: missingDescList,
+		DeprecatedList:  deprecatedList,
 		TopLaunched:     topLaunched,
 		DailyTrend:      dailyTrend,
 		RecentLaunches:  recentLaunches,

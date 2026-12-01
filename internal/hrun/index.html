@@ -171,6 +171,7 @@
     }
 
     * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
     html, body {
       margin: 0;
       min-height: 100dvh;
@@ -1009,7 +1010,7 @@
     .project-row {
       position: relative;
       display: grid;
-      grid-template-columns: minmax(210px, 1.35fr) minmax(200px, 1.45fr) auto;
+      grid-template-columns: minmax(260px, 1.75fr) minmax(180px, 1.05fr) auto;
       align-items: center;
       gap: 14px;
       min-height: 50px;
@@ -1052,6 +1053,7 @@
       align-items: center;
       gap: 7px;
       min-width: 0;
+      overflow: hidden;
     }
     .chevron-btn {
       width: 20px;
@@ -1077,11 +1079,14 @@
       align-items: center;
       gap: 7px;
       min-width: 0;
+      overflow: hidden;
     }
     .proj-name {
       font-size: 13.5px;
       font-weight: 560;
       color: var(--text-primary);
+      flex-shrink: 0;
+      max-width: 240px;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -1090,6 +1095,101 @@
       padding: 0;
       text-align: left;
       cursor: pointer;
+    }
+    .project-row.is-archived { opacity: 0.72; }
+    .project-row.is-deprecated { opacity: 0.56; }
+    .project-row.is-deprecated .proj-name {
+      text-decoration: line-through;
+      color: var(--text-tertiary);
+    }
+    .star-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 1px;
+      font-size: 11px;
+      line-height: 1;
+      color: #f59e0b;
+      letter-spacing: -0.02em;
+      flex-shrink: 0;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      height: 18px;
+      padding: 0 6px;
+      border-radius: 5px;
+      font-size: 10.5px;
+      font-weight: 540;
+      flex-shrink: 0;
+    }
+    .status-pill.is-deprecated {
+      background: var(--danger-bg);
+      border: 1px solid var(--danger-bd);
+      color: var(--danger);
+    }
+    .status-pill.is-archived {
+      background: var(--bg-surface-head);
+      border: 1px solid var(--border-default);
+      color: var(--text-quaternary);
+    }
+    .detail-status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 10px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface-head);
+      margin-bottom: 14px;
+    }
+    .star-picker {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+    }
+    .star-btn {
+      width: 24px;
+      height: 24px;
+      border-radius: 5px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      color: var(--border-strong);
+      cursor: pointer;
+      transition: transform 0.1s ease, color 0.12s ease, background 0.12s ease;
+    }
+    .star-btn:hover { background: var(--bg-hover); transform: scale(1.12); color: #f59e0b; }
+    .star-btn.filled { color: #f59e0b; }
+    .status-seg {
+      display: inline-flex;
+      padding: 2px;
+      border-radius: 7px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+      gap: 2px;
+    }
+    .status-seg-btn {
+      height: 23px;
+      padding: 0 9px;
+      border-radius: 5px;
+      font-size: 11.5px;
+      color: var(--text-tertiary);
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+    .status-seg-btn:hover { color: var(--text-primary); }
+    .status-seg-btn.active {
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      font-weight: 540;
+      box-shadow: var(--shadow-surface);
+    }
+    .status-seg-btn.active[data-status="deprecated"] {
+      background: var(--danger-bg);
+      color: var(--danger);
     }
     .proj-name:hover {
       color: var(--accent-bright);
@@ -2126,10 +2226,6 @@
         </div>
 
         <div class="sidebar-footer">
-          <button class="config-btn" id="copy-db" type="button" data-i18n-title="sidebar.dbTitle" title="点击复制 SQLite 数据库路径">
-            <span class="config-label" data-i18n="sidebar.dbLabel">SQLite 数据库（点击复制）</span>
-            <span class="config-val" id="db-file-sidebar">…</span>
-          </button>
           <div class="hints">
             <span><kbd class="kbd">/</kbd> <span data-i18n="hint.search">搜索</span></span>
             <span><kbd class="kbd">↵</kbd> <span data-i18n="hint.launch">连接</span></span>
@@ -2332,6 +2428,27 @@
           <div class="field">
             <label for="p-parent" data-i18n="projForm.parent">所属父项目（子项目可选）</label>
             <select id="p-parent"></select>
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="p-priority" data-i18n="projForm.priority">重要度（星级）</label>
+            <select id="p-priority">
+              <option value="0" data-i18n="priority.0">未标星</option>
+              <option value="5" data-i18n="priority.5">★★★★★（极重要）</option>
+              <option value="4" data-i18n="priority.4">★★★★（重要）</option>
+              <option value="3" data-i18n="priority.3">★★★（常规）</option>
+              <option value="2" data-i18n="priority.2">★★（较低）</option>
+              <option value="1" data-i18n="priority.1">★（低）</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="p-status" data-i18n="projForm.status">项目状态</label>
+            <select id="p-status">
+              <option value="active" data-i18n="status.active">正常</option>
+              <option value="archived" data-i18n="status.archived">已归档</option>
+              <option value="deprecated" data-i18n="status.deprecated">已废弃（待清理）</option>
+            </select>
           </div>
         </div>
         <div class="field">
@@ -3098,6 +3215,37 @@
         "filter.clearDim": "清空",
         "filter.done": "完成",
         "filter.noMatch": "无匹配项",
+        "hostDetail.harnesses": "已装 Harness",
+        "hostDetail.proxy": "代理配置",
+        "hostDetail.proxyLive": "活跃代理",
+        "hostDetail.env": "运行环境",
+        "hostDetail.sshKey": "认证私钥",
+        "hostDetail.projects": "挂载项目",
+        "hostDetail.probing": "正在探测本机/远端环境…",
+        "hostDetail.notProbed": "点击「连接体检」探测",
+        "hostDetail.screenOk": "screen 可用",
+        "hostDetail.screenMissing": "未装 screen",
+        "hostDetail.noActiveProxy": "未检测到监听端口",
+        "hostDetail.directMode": "直连（不注入代理）",
+        "projForm.priority": "重要度（星级）",
+        "projForm.status": "项目状态",
+        "priority.0": "未标星",
+        "priority.1": "★（1 星）",
+        "priority.2": "★★（2 星）",
+        "priority.3": "★★★（3 星）",
+        "priority.4": "★★★★（4 星）",
+        "priority.5": "★★★★★（5 星）",
+        "status.active": "正常",
+        "status.archived": "已归档",
+        "status.deprecated": "已废弃",
+        "status.deprecatedFull": "已废弃（待清理）",
+        "filter.dimPriority": "重要度",
+        "filter.dimStatus": "状态",
+        "detail.starClearHint": "点击当前星级可取消标星",
+        "an.tabDeprecated": "已废弃 ({count})",
+        "an.auditDeprecatedOk": "✓ 当前没有标记为已废弃待清理的项目。",
+        "toast.priorityUpdated": "已更新「{name}」重要度",
+        "toast.statusUpdated": "已将「{name}」状态更新为 {status}",
         "groupsPage.subtitle": "按业务域整理顶层项目（一个项目归属一个分组，子项目自动继承父分组）",
         "groupsPage.count": "{count} 个分组",
         "groupsPage.newBtn": "+ 新建分组",
@@ -3579,6 +3727,37 @@
         "filter.clearDim": "Clear",
         "filter.done": "Done",
         "filter.noMatch": "No matches",
+        "hostDetail.harnesses": "Harnesses",
+        "hostDetail.proxy": "Proxy Policy",
+        "hostDetail.proxyLive": "Live Proxies",
+        "hostDetail.env": "Environment",
+        "hostDetail.sshKey": "SSH Key",
+        "hostDetail.projects": "Projects",
+        "hostDetail.probing": "Probing machine environment…",
+        "hostDetail.notProbed": "Click Test to probe",
+        "hostDetail.screenOk": "screen ready",
+        "hostDetail.screenMissing": "no screen",
+        "hostDetail.noActiveProxy": "No listening proxy detected",
+        "hostDetail.directMode": "Direct (no proxy env)",
+        "projForm.priority": "Importance (Stars)",
+        "projForm.status": "Project Status",
+        "priority.0": "Unrated",
+        "priority.1": "★ (1 Star)",
+        "priority.2": "★★ (2 Stars)",
+        "priority.3": "★★★ (3 Stars)",
+        "priority.4": "★★★★ (4 Stars)",
+        "priority.5": "★★★★★ (5 Stars)",
+        "status.active": "Active",
+        "status.archived": "Archived",
+        "status.deprecated": "Deprecated",
+        "status.deprecatedFull": "Deprecated (cleanup)",
+        "filter.dimPriority": "Stars",
+        "filter.dimStatus": "Status",
+        "detail.starClearHint": "Click active star to clear",
+        "an.tabDeprecated": "Deprecated ({count})",
+        "an.auditDeprecatedOk": "✓ No deprecated projects pending cleanup.",
+        "toast.priorityUpdated": "Updated priority for \"{name}\"",
+        "toast.statusUpdated": "Marked \"{name}\" as {status}",
         "groupsPage.subtitle": "Organize top-level projects by business domain (each project belongs to one group; subprojects inherit automatically)",
         "groupsPage.count": "{count} groups",
         "groupsPage.newBtn": "+ New Group",
@@ -3652,11 +3831,13 @@
       version: "v2.0.0",
       view: "projects", // "projects" | "groups" | "tags" | "hosts" | "harnesses" | "analytics" | "about"
       query: "",
-      filterGroups: new Set(),    // Set<string> ("<groupId>" | "ungrouped")
-      filterTags: new Set(),      // Set<string> (tag names)
-      filterHostIds: new Set(),   // Set<number>
-      filterHarnesses: new Set(), // Set<string> ("agy" | "kimi" | "claude")
-      activeFilterPopover: "",    // "" | "group" | "tag" | "host" | "harness"
+      filterGroups: new Set(),     // Set<string> ("<groupId>" | "ungrouped")
+      filterTags: new Set(),       // Set<string> (tag names)
+      filterHostIds: new Set(),    // Set<number>
+      filterHarnesses: new Set(),  // Set<string> ("agy" | "kimi" | "claude")
+      filterPriorities: new Set(), // Set<number> (0..5)
+      filterStatuses: new Set(),   // Set<string> ("active" | "archived" | "deprecated")
+      activeFilterPopover: "",     // "" | "group" | "tag" | "host" | "harness" | "priority" | "status"
       filterPopoverQuery: "",
       groupView: true,
       expandedParents: new Set(),
@@ -3831,6 +4012,8 @@
       state.filterTags = new Set();
       state.filterHostIds = new Set();
       state.filterHarnesses = new Set();
+      state.filterPriorities = new Set();
+      state.filterStatuses = new Set();
       state.query = "";
 
       const parts = rawPath.split("/").filter(Boolean);
@@ -3889,6 +4072,14 @@
         if (tagParam) {
           tagParam.split(",").map(s => s.trim()).filter(Boolean).forEach(tg => state.filterTags.add(tg));
         }
+        const prioParam = params.get("priority") || "";
+        if (prioParam) {
+          prioParam.split(",").map(s => Number(s.trim())).filter(n => Number.isInteger(n) && n >= 0 && n <= 5).forEach(n => state.filterPriorities.add(n));
+        }
+        const statusParam = params.get("status") || "";
+        if (statusParam) {
+          statusParam.split(",").map(s => s.trim()).filter(s => ["active", "archived", "deprecated"].includes(s)).forEach(s => state.filterStatuses.add(s));
+        }
         const qParam = params.get("q") || "";
         if (qParam) state.query = qParam;
       }
@@ -3922,6 +4113,8 @@
         if (state.filterTags.size > 0) params.set("tag", Array.from(state.filterTags).join(","));
         if (state.filterHostIds.size > 0) params.set("host", Array.from(state.filterHostIds).join(","));
         if (state.filterHarnesses.size > 0) params.set("harness", Array.from(state.filterHarnesses).join(","));
+        if (state.filterPriorities.size > 0) params.set("priority", Array.from(state.filterPriorities).join(","));
+        if (state.filterStatuses.size > 0) params.set("status", Array.from(state.filterStatuses).join(","));
         if (state.query.trim()) params.set("q", state.query.trim());
       }
       const qs = params.toString();
@@ -4269,6 +4462,8 @@
     function projectMatchesFilter(project, query) {
       if (state.filterHostIds.size > 0 && !project.locations.some(l => state.filterHostIds.has(l.hostId))) return false;
       if (state.filterHarnesses.size > 0 && !state.filterHarnesses.has(project.defaultHarness)) return false;
+      if (state.filterPriorities.size > 0 && !state.filterPriorities.has(project.priority || 0)) return false;
+      if (state.filterStatuses.size > 0 && !state.filterStatuses.has(project.status || "active")) return false;
       if (state.filterTags.size > 0) {
         const wanted = new Set(Array.from(state.filterTags).map(s => s.toLowerCase()));
         if (!(project.tags || []).some(tg => wanted.has(tg.toLowerCase()))) return false;
@@ -4279,7 +4474,7 @@
         return h ? `${h.name} ${h.destination} ${l.path}` : l.path;
       }).join(" ");
       const tagsStr = (project.tags || []).map(tg => `#${tg} ${tg}`).join(" ");
-      const haystack = `${project.name} ${project.slug} ${project.description || ""} ${project.gitUrl} ${project.defaultHarness} ${tagsStr} ${hostNames}`.toLowerCase();
+      const haystack = `${project.name} ${project.slug} ${project.description || ""} ${project.gitUrl} ${project.defaultHarness} ${project.status || ""} ${tagsStr} ${hostNames}`.toLowerCase();
       return haystack.includes(query);
     }
 
@@ -4297,7 +4492,7 @@
         const parentMatch = projectMatchesFilter(parent, q);
         if (!parentMatch && matchingKids.length === 0) continue;
         // When filtering/searching, show matching kids; otherwise show all kids if expanded.
-        const hasSubFilter = Boolean(q || state.filterHostIds.size > 0 || state.filterHarnesses.size > 0 || state.filterTags.size > 0);
+        const hasSubFilter = Boolean(q || state.filterHostIds.size > 0 || state.filterHarnesses.size > 0 || state.filterTags.size > 0 || state.filterPriorities.size > 0 || state.filterStatuses.size > 0);
         const forceExpand = hasSubFilter && matchingKids.length > 0;
         const expanded = forceExpand || state.expandedParents.has(parent.id);
         const visibleKids = hasSubFilter ? matchingKids : allKids;
@@ -4440,20 +4635,26 @@
       }
     }
 
-    async function testHostConnection(hostId) {
+    async function testHostConnection(hostId, silent = false) {
       if (state.testingHostIds.has(hostId)) return;
       state.testingHostIds.add(hostId);
       renderHostsView();
+      if (state.activeDrawer === "host" && state.drawerEntityId === hostId) {
+        const h = hostById(hostId);
+        if (h) renderHostDrawerSummary(h);
+      }
       try {
         const res = await api(`/api/hosts/${hostId}/test`, { method: "POST" });
         state.hostHealth[hostId] = res;
-        if (res.sshOk) {
-          showToast(t("toast.connOk", { host: res.hostName, ms: res.latencyMs }));
-        } else {
-          showToast(t("toast.connFail", { host: res.hostName, err: res.error || t("toast.connFailDefault") }), true);
+        if (!silent) {
+          if (res.sshOk) {
+            showToast(t("toast.connOk", { host: res.hostName, ms: res.latencyMs }));
+          } else {
+            showToast(t("toast.connFail", { host: res.hostName, err: res.error || t("toast.connFailDefault") }), true);
+          }
         }
       } catch (error) {
-        showToast(error.message, true);
+        if (!silent) showToast(error.message, true);
       } finally {
         state.testingHostIds.delete(hostId);
         renderHostsView();
@@ -4695,15 +4896,30 @@
         </div>
       ` : "");
 
+      const prio = project.priority || 0;
+      const st = project.status || "active";
+      const starButtons = [1, 2, 3, 4, 5].map(n => `
+        <button class="star-btn${n <= prio ? " filled" : ""}" type="button" data-quick-star="${project.id}" data-star="${n}" title="${escapeHTML(t("detail.starClearHint"))}">★</button>
+      `).join("");
+      const statusBtns = ["active", "archived", "deprecated"].map(sv => `
+        <button class="status-seg-btn${st === sv ? " active" : ""}" type="button" data-quick-status="${project.id}" data-status="${sv}">${escapeHTML(t("status." + sv))}</button>
+      `).join("");
+
       body.innerHTML = `
+        <div class="detail-status-bar">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span style="font-size:11.5px;color:var(--text-quaternary);font-weight:520;">${escapeHTML(t("filter.dimPriority"))}</span>
+            <div class="star-picker">${starButtons}</div>
+          </div>
+          <div class="status-seg">${statusBtns}</div>
+        </div>
+
         <div class="detail-section">
           <div class="detail-section-head">
             <span>${escapeHTML(t("detail.descTitle"))}</span>
             <button class="btn btn-ghost btn-xs" type="button" data-enrich-project="${project.id}">${escapeHTML(t("detail.extractOne"))}</button>
           </div>
-          <div class="detail-desc-box${project.description ? "" : " is-empty"}">
-            ${escapeHTML(project.description || t("detail.descEmpty"))}
-          </div>
+          <div class="detail-desc-box${project.description ? "" : " is-empty"}">${escapeHTML(project.description || t("detail.descEmpty"))}</div>
         </div>
 
         <div class="detail-section">
@@ -4791,6 +5007,25 @@
       }
     }
 
+    async function patchProjectMeta(projectId, patch) {
+      const prev = projectById(projectId);
+      try {
+        await api(`/api/projects/${projectId}`, {
+          method: "PATCH",
+          body: JSON.stringify(patch)
+        });
+        await loadWorkspace(true);
+        const updated = projectById(projectId) || prev;
+        if (patch.priority !== undefined) {
+          showToast(t("toast.priorityUpdated", { name: updated?.name || projectId }));
+        } else if (patch.status !== undefined) {
+          showToast(t("toast.statusUpdated", { name: updated?.name || projectId, status: t("status." + patch.status) }));
+        }
+      } catch (error) {
+        showToast(error.message, true);
+      }
+    }
+
     function renderProjectDrawerSummary(project) {
       const el = document.querySelector("#project-drawer-summary");
       if (!project) {
@@ -4875,6 +5110,8 @@
       document.querySelector("#p-slug").value = project?.slug || "";
       document.querySelector("#p-git").value = project?.gitUrl || "";
       document.querySelector("#p-desc").value = project?.description || "";
+      document.querySelector("#p-priority").value = String(project?.priority || 0);
+      document.querySelector("#p-status").value = project?.status || "active";
       state.editorTags = [...(project?.tags || [])];
       if (!project && state.filterTags.size > 0) state.editorTags = Array.from(state.filterTags);
       document.querySelector("#p-tag-input").value = "";
@@ -4938,29 +5175,113 @@
         return;
       }
       const isLocal = host.kind === "local";
-      const count = countHostProjects(host.id);
+      const linkedProjects = state.projects.filter(p => (p.locations || []).some(l => l.hostId === host.id));
+      const count = linkedProjects.length;
       const testing = state.testingHostIds.has(host.id);
       const health = state.hostHealth[host.id];
       const connText = isLocal
         ? t("hosts.localDesc")
         : `${host.sshUser ? host.sshUser + "@" : ""}${host.sshHost || host.destination}${host.sshPort && host.sshPort !== 22 ? ":" + host.sshPort : ""}`;
       let healthBadge = "";
-      if (health) {
+      if (testing && !health) {
+        healthBadge = `<span class="tag-pill">${escapeHTML(t("hosts.testing"))}</span>`;
+      } else if (health) {
         healthBadge = health.sshOk
           ? `<span class="tag-pill tag-create">✓ ${escapeHTML(isLocal ? t("hosts.localReady") : t("hosts.connOk"))} · ${health.latencyMs}ms</span>`
           : `<span class="tag-pill" style="background:var(--danger-bg);border-color:var(--danger-bd);color:var(--danger);">✕ ${escapeHTML(health.error || t("hosts.connFail"))}</span>`;
       }
+
+      // Harnesses probe detail
+      let harnessesHTML = `<span style="color:var(--text-quaternary);font-size:12px;">${escapeHTML(testing ? t("hostDetail.probing") : t("hostDetail.notProbed"))}</span>`;
+      if (health && health.sshOk) {
+        const installedSet = new Set(health.harnesses || []);
+        harnessesHTML = Object.keys(HARNESS_META).map(hn => {
+          const ok = installedSet.has(hn);
+          return `<span class="tag-pill${ok ? " tag-create" : ""}" style="${ok ? "" : "opacity:0.45;"}"><span class="h-dot" data-h="${hn}"></span><span class="mono">${hn}</span>${ok ? " ✓" : ""}</span>`;
+        }).join("");
+      }
+
+      // Proxy policy + resolved profile URLs + live detected proxies
+      let proxyPolicyHTML = `<span class="tag-pill">${escapeHTML(hostProxySummary(host))}</span>`;
+      if (host.proxyMode === "none") {
+        proxyPolicyHTML = `<span style="color:var(--text-tertiary);font-size:12px;">${escapeHTML(t("hostDetail.directMode"))}</span>`;
+      } else if (host.proxyMode === "profile" && host.proxyProfileId) {
+        const prof = proxyById(host.proxyProfileId);
+        if (prof) {
+          const addr = prof.httpsProxy || prof.httpProxy || prof.allProxy || "";
+          proxyPolicyHTML = `<span class="tag-pill">${escapeHTML(prof.name)}</span>${addr ? `<span class="mono" style="font-size:11px;color:var(--text-quaternary);">${escapeHTML(addr)}</span>` : ""}`;
+        }
+      } else if (isLocal && state.activeLocalProxyId) {
+        const activeP = proxyById(state.activeLocalProxyId);
+        if (activeP) {
+          const addr = activeP.httpsProxy || activeP.httpProxy || activeP.allProxy || "";
+          proxyPolicyHTML = `<span class="tag-pill tag-create">${escapeHTML(activeP.name)}</span>${addr ? `<span class="mono" style="font-size:11px;color:var(--text-quaternary);">${escapeHTML(addr)}</span>` : ""}`;
+        }
+      }
+
+      let liveProxyHTML = `<span style="color:var(--text-quaternary);font-size:12px;">${escapeHTML(testing ? t("hostDetail.probing") : t("hostDetail.notProbed"))}</span>`;
+      if (health && health.sshOk) {
+        const actives = health.activeProxies || [];
+        liveProxyHTML = actives.length > 0
+          ? actives.map(name => {
+              const prof = state.proxyProfiles.find(p => p.name.toLowerCase() === name.toLowerCase());
+              const addr = prof ? (prof.httpsProxy || prof.httpProxy || prof.allProxy || "") : "";
+              return `<span class="tag-pill tag-create" title="${escapeHTML(addr)}">● ${escapeHTML(name)}</span>`;
+            }).join("")
+          : `<span style="color:var(--text-quaternary);font-size:12px;">${escapeHTML(t("hostDetail.noActiveProxy"))}</span>`;
+      }
+
+      // Environment row (screen + ssh key)
+      let envHTML = "";
+      if (health && health.sshOk) {
+        envHTML = health.hasScreen
+          ? `<span class="tag-pill tag-create">✓ ${escapeHTML(t("hostDetail.screenOk"))}</span>`
+          : `<span class="tag-pill" style="color:var(--warning);">${escapeHTML(t("hostDetail.screenMissing"))}</span>`;
+      } else {
+        envHTML = `<span style="color:var(--text-quaternary);font-size:12px;">–</span>`;
+      }
+
+      const sampleProjs = linkedProjects.slice(0, 6);
+
       el.hidden = false;
       el.innerHTML = `
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-            <span class="mono" style="font-size:12px;color:var(--text-secondary);">${escapeHTML(connText)}</span>
-            <span class="tag-pill">${escapeHTML(hostProxySummary(host))}</span>
-            <span class="tag-pill">${escapeHTML(t("hosts.projCount", { count }))}</span>
+            <span class="mono" style="font-size:12px;color:var(--text-secondary);font-weight:520;">${escapeHTML(connText)}</span>
             ${healthBadge}
           </div>
           <button class="btn btn-xs" type="button" data-copy-current-url>${escapeHTML(t("common.copyLink"))}</button>
         </div>
+
+        <div class="detail-meta-list" style="margin:6px 0;">
+          <div class="detail-meta-row" style="grid-template-columns:88px 1fr;padding:7px 10px;">
+            <div class="detail-meta-key">${escapeHTML(t("hostDetail.harnesses"))}</div>
+            <div class="detail-meta-val">${harnessesHTML}</div>
+          </div>
+          <div class="detail-meta-row" style="grid-template-columns:88px 1fr;padding:7px 10px;">
+            <div class="detail-meta-key">${escapeHTML(t("hostDetail.proxy"))}</div>
+            <div class="detail-meta-val">${proxyPolicyHTML}</div>
+          </div>
+          <div class="detail-meta-row" style="grid-template-columns:88px 1fr;padding:7px 10px;">
+            <div class="detail-meta-key">${escapeHTML(t("hostDetail.proxyLive"))}</div>
+            <div class="detail-meta-val">${liveProxyHTML}</div>
+          </div>
+          <div class="detail-meta-row" style="grid-template-columns:88px 1fr;padding:7px 10px;">
+            <div class="detail-meta-key">${escapeHTML(t("hostDetail.env"))}</div>
+            <div class="detail-meta-val">
+              ${envHTML}
+              ${!isLocal ? `<span class="tag-pill mono" style="font-size:11px;">${escapeHTML(host.identityFile || "~/.ssh/config")}</span>` : ""}
+            </div>
+          </div>
+          <div class="detail-meta-row" style="grid-template-columns:88px 1fr;padding:7px 10px;">
+            <div class="detail-meta-key">${escapeHTML(t("hostDetail.projects"))}</div>
+            <div class="detail-meta-val">
+              <span class="tag-pill mono">${count}</span>
+              ${sampleProjs.map(p => `<button class="tag-pill" type="button" data-audit-detail="${p.id}" style="cursor:pointer;">${escapeHTML(p.name)}</button>`).join("")}
+            </div>
+          </div>
+        </div>
+
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
           <button class="btn btn-xs" type="button" data-host-test="${host.id}" ${testing ? "disabled" : ""}>${escapeHTML(testing ? t("hosts.testing") : t("hosts.test"))}</button>
           ${!isLocal ? `<button class="btn btn-xs" type="button" data-host-bootstrap="${host.id}">${escapeHTML(t("hosts.bootstrap"))}</button>` : ""}
@@ -5024,7 +5345,11 @@
         entityId: host ? host.id : 0,
         skipUrlSync: isCreate || Boolean(opts.skipUrlSync)
       });
-      if (isCreate) document.querySelector("#edit-host-name").focus();
+      if (isCreate) {
+        document.querySelector("#edit-host-name").focus();
+      } else if (!state.hostHealth[host.id] && !state.testingHostIds.has(host.id)) {
+        testHostConnection(host.id, true);
+      }
     }
 
     function openProxyEditor(profile = null) {
@@ -5233,6 +5558,26 @@
           selected: state.filterHarnesses.has(h)
         }));
       }
+      if (dim === "priority") {
+        return [5, 4, 3, 2, 1, 0].map(n => ({
+          val: String(n),
+          label: n > 0 ? "★".repeat(n) : t("priority.0"),
+          count: state.projects.filter(p => (p.priority || 0) === n).length,
+          dot: n >= 4 ? "#f59e0b" : (n > 0 ? "#fbbf24" : "#94a3b8"),
+          selected: state.filterPriorities.has(n)
+        }));
+      }
+      if (dim === "status") {
+        return [
+          { val: "active", label: t("status.active"), dot: "#10b981" },
+          { val: "archived", label: t("status.archived"), dot: "#94a3b8" },
+          { val: "deprecated", label: t("status.deprecatedFull"), dot: "#ef4444" }
+        ].map(it => ({
+          ...it,
+          count: state.projects.filter(p => (p.status || "active") === it.val).length,
+          selected: state.filterStatuses.has(it.val)
+        }));
+      }
       return [];
     }
 
@@ -5257,6 +5602,13 @@
       } else if (dim === "harness") {
         if (state.filterHarnesses.has(rawVal)) state.filterHarnesses.delete(rawVal);
         else state.filterHarnesses.add(rawVal);
+      } else if (dim === "priority") {
+        const n = Number(rawVal);
+        if (state.filterPriorities.has(n)) state.filterPriorities.delete(n);
+        else state.filterPriorities.add(n);
+      } else if (dim === "status") {
+        if (state.filterStatuses.has(rawVal)) state.filterStatuses.delete(rawVal);
+        else state.filterStatuses.add(rawVal);
       }
       syncURL();
       render();
@@ -5268,6 +5620,8 @@
       else if (dim === "tag") state.filterTags.clear();
       else if (dim === "host") state.filterHostIds.clear();
       else if (dim === "harness") state.filterHarnesses.clear();
+      else if (dim === "priority") state.filterPriorities.clear();
+      else if (dim === "status") state.filterStatuses.clear();
       syncURL();
       render();
       if (state.activeFilterPopover === dim) renderFilterPopover();
@@ -5312,6 +5666,21 @@
         </div>
       `;
       filterPopover.hidden = false;
+      positionFilterPopover(dim);
+    }
+
+    function positionFilterPopover(dim) {
+      const liveAnchor = document.querySelector(`[data-open-filter="${dim}"]`) || filterPopoverAnchor;
+      if (!liveAnchor || !liveAnchor.isConnected) return;
+      filterPopoverAnchor = liveAnchor;
+      const rect = liveAnchor.getBoundingClientRect();
+      const popRect = filterPopover.getBoundingClientRect();
+      const left = Math.min(window.innerWidth - popRect.width - 12, Math.max(12, rect.left));
+      const top = (rect.bottom + popRect.height + 12 > window.innerHeight)
+        ? Math.max(12, rect.top - popRect.height - 6)
+        : rect.bottom + 6;
+      filterPopover.style.left = `${left}px`;
+      filterPopover.style.top = `${top}px`;
     }
 
     function openFilterPopover(dim, anchorBtn) {
@@ -5325,14 +5694,7 @@
       filterPopoverAnchor = anchorBtn;
       renderFilterTriggers();
       renderFilterPopover();
-      const rect = anchorBtn.getBoundingClientRect();
-      const popRect = filterPopover.getBoundingClientRect();
-      const left = Math.min(window.innerWidth - popRect.width - 12, Math.max(12, rect.left));
-      const top = (rect.bottom + popRect.height + 12 > window.innerHeight)
-        ? Math.max(12, rect.top - popRect.height - 6)
-        : rect.bottom + 6;
-      filterPopover.style.left = `${left}px`;
-      filterPopover.style.top = `${top}px`;
+      positionFilterPopover(dim);
       const sInput = filterPopover.querySelector("#fp-search-input");
       if (sInput) sInput.focus();
     }
@@ -5354,6 +5716,8 @@
       const tagLabels = Array.from(state.filterTags).map(s => `#${s}`);
       const hostLabels = Array.from(state.filterHostIds).map(id => hostById(id)?.name || `#${id}`);
       const harnessLabels = Array.from(state.filterHarnesses);
+      const priorityLabels = Array.from(state.filterPriorities).sort((a, b) => b - a).map(n => n > 0 ? `${n}★` : t("priority.0"));
+      const statusLabels = Array.from(state.filterStatuses).map(s => t("status." + s));
 
       const dims = [
         {
@@ -5379,10 +5743,22 @@
           label: t("filter.dimHarness"),
           values: harnessLabels,
           ico: `<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><rect x="2.2" y="2.8" width="11.6" height="10.4" rx="1.8" stroke="currentColor" stroke-width="1.3"/><path d="M5 6.4 7.3 8 5 9.6M8.3 9.8h2.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+        },
+        {
+          dim: "priority",
+          label: t("filter.dimPriority"),
+          values: priorityLabels,
+          ico: `<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M8 2.2 9.7 5.8l3.9.5-2.8 2.7.7 3.9L8 11l-3.5 1.9.7-3.9-2.8-2.7 3.9-.5L8 2.2Z" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/></svg>`
+        },
+        {
+          dim: "status",
+          label: t("filter.dimStatus"),
+          values: statusLabels,
+          ico: `<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="5.5" stroke="currentColor" stroke-width="1.3"/><circle cx="8" cy="8" r="2" fill="currentColor"/></svg>`
         }
       ];
 
-      const hasAny = groupLabels.length + tagLabels.length + hostLabels.length + harnessLabels.length > 0 || Boolean(state.query.trim());
+      const hasAny = groupLabels.length + tagLabels.length + hostLabels.length + harnessLabels.length + priorityLabels.length + statusLabels.length > 0 || Boolean(state.query.trim());
       wrap.innerHTML = dims.map(d => {
         const active = d.values.length > 0;
         const open = state.activeFilterPopover === d.dim;
@@ -5529,14 +5905,26 @@
              </button>`
           : `<span class="chevron-spacer"></span>`);
 
+      const prio = project.priority || 0;
+      const st = project.status || "active";
+      const statusClass = st === "deprecated" ? " is-deprecated" : (st === "archived" ? " is-archived" : "");
+      const starBadgeHTML = prio > 0
+        ? `<span class="star-badge" title="${escapeHTML(t("priority." + prio))}">${"★".repeat(prio)}</span>`
+        : "";
+      const statusBadgeHTML = (st === "deprecated" || st === "archived")
+        ? `<span class="status-pill" data-st="${escapeHTML(st)}">${escapeHTML(t("status." + st))}</span>`
+        : "";
+
       return `
-        <div class="project-row${isChild ? " is-child" : ""}${isSel ? " selected" : ""}" data-row-id="${project.id}">
+        <div class="project-row${isChild ? " is-child" : ""}${isSel ? " selected" : ""}${statusClass}" data-row-id="${project.id}">
           <div class="col-name">
             ${chevronHTML}
             <span class="h-dot" data-h="${escapeHTML(project.defaultHarness)}"></span>
             <div class="proj-name-wrap">
               <div class="proj-name-line">
                 <button class="proj-name" type="button" data-action="detail" data-id="${project.id}" title="${escapeHTML(t("projects.viewEdit", { name: project.name }))}">${escapeHTML(project.name)}</button>
+                ${starBadgeHTML}
+                ${statusBadgeHTML}
                 <span class="h-pill" data-h="${escapeHTML(project.defaultHarness)}">${escapeHTML(project.defaultHarness)}</span>
                 ${allKidsCount > 0 ? `<button class="tag-pill" type="button" data-toggle-parent="${project.id}" title="${escapeHTML(t("projects.toggleSub"))}">${escapeHTML(t("projects.subTag", { count: allKidsCount }))}${childGitCount > 0 ? ` · ${childGitCount} Git` : ""}</button>` : ""}
                 ${gitBtn}
@@ -5872,8 +6260,10 @@
 
       const tagsList = data.byTag || [];
       const maxTag = Math.max(1, ...tagsList.map(x => x.projectCount));
-      const auditTab = state.auditTab === "desc" ? "desc" : "git";
-      const auditItems = auditTab === "desc" ? (data.missingDescList || []) : (data.missingGitList || []);
+      const auditTab = state.auditTab === "desc" ? "desc" : (state.auditTab === "deprecated" ? "deprecated" : "git");
+      const auditItems = auditTab === "desc"
+        ? (data.missingDescList || [])
+        : (auditTab === "deprecated" ? (data.deprecatedList || []) : (data.missingGitList || []));
 
       container.innerHTML = `
         <div class="kpi-grid">
@@ -6119,20 +6509,22 @@
               <div class="audit-tabs">
                 <button class="audit-tab${auditTab === "git" ? " active" : ""}" type="button" data-audit-tab="git">${escapeHTML(t("an.tabMissingGit", { count: ov.missingGitCount }))}</button>
                 <button class="audit-tab${auditTab === "desc" ? " active" : ""}" type="button" data-audit-tab="desc">${escapeHTML(t("an.tabMissingDesc", { count: ov.missingDescCount }))}</button>
+                <button class="audit-tab${auditTab === "deprecated" ? " active" : ""}" type="button" data-audit-tab="deprecated">${escapeHTML(t("an.tabDeprecated", { count: ov.deprecatedCount || 0 }))}</button>
               </div>
             </div>
             <div class="an-card-body top-align">
               <div class="audit-list">
                 ${auditItems.length === 0
-                  ? `<div style="font-size:12.5px;color:var(--success);padding:12px 0;">${escapeHTML(auditTab === "desc" ? t("an.auditDescOk") : t("analytics.auditAllOk"))}</div>`
+                  ? `<div style="font-size:12.5px;color:var(--success);padding:12px 0;">${escapeHTML(auditTab === "desc" ? t("an.auditDescOk") : (auditTab === "deprecated" ? t("an.auditDeprecatedOk") : t("analytics.auditAllOk")))}</div>`
                   : auditItems.map(item => `
                     <div class="audit-item" data-audit-detail="${item.id}">
                       <div style="min-width:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                         <span style="font-weight:520;color:var(--text-primary);">${escapeHTML(item.name)}</span>
                         <span class="mono" style="font-size:11px;color:var(--text-quaternary);">${escapeHTML(item.slug)}</span>
+                        ${auditTab === "deprecated" ? `<span class="status-pill" data-st="deprecated">${escapeHTML(t("status.deprecated"))}</span>` : ""}
                         ${(item.hostNames || []).map(n => `<span class="tag-pill">${escapeHTML(n)}</span>`).join("")}
                       </div>
-                      <button class="btn btn-ghost btn-xs hover-actions" type="button" data-action="edit" data-id="${item.id}">${escapeHTML(auditTab === "desc" ? t("an.addDesc") : t("analytics.addGit"))}</button>
+                      <button class="btn btn-ghost btn-xs hover-actions" type="button" data-action="edit" data-id="${item.id}">${escapeHTML(auditTab === "desc" ? t("an.addDesc") : (auditTab === "deprecated" ? t("common.edit") : t("analytics.addGit")))}</button>
                     </div>
                   `).join("")}
               </div>
@@ -6662,7 +7054,6 @@
       document.querySelector("#count-groups").textContent = state.groups.length;
       document.querySelector("#count-tags").textContent = state.tags.length;
       document.querySelector("#count-hosts").textContent = state.hosts.length;
-      document.querySelector("#db-file-sidebar").textContent = state.databaseFile || "–";
 
       const isProjects = state.view === "projects";
       const isGroups = state.view === "groups";
@@ -6747,14 +7138,15 @@
         state.selectedId = flat[0].id;
       }
 
-      if (state.filterGroups.size === 1 && state.filterTags.size === 0 && state.filterHostIds.size === 0 && state.filterHarnesses.size === 0) {
+      const noPrioStatus = state.filterPriorities.size === 0 && state.filterStatuses.size === 0;
+      if (noPrioStatus && state.filterGroups.size === 1 && state.filterTags.size === 0 && state.filterHostIds.size === 0 && state.filterHarnesses.size === 0) {
         const onlyG = Array.from(state.filterGroups)[0];
         titleEl.textContent = onlyG === "ungrouped" ? t("common.ungrouped") : (state.groups.find(g => String(g.id) === onlyG)?.name || t("common.group"));
-      } else if (state.filterTags.size === 1 && state.filterGroups.size === 0 && state.filterHostIds.size === 0 && state.filterHarnesses.size === 0) {
+      } else if (noPrioStatus && state.filterTags.size === 1 && state.filterGroups.size === 0 && state.filterHostIds.size === 0 && state.filterHarnesses.size === 0) {
         titleEl.textContent = `#${Array.from(state.filterTags)[0]}`;
-      } else if (state.filterHostIds.size === 1 && state.filterGroups.size === 0 && state.filterTags.size === 0 && state.filterHarnesses.size === 0) {
+      } else if (noPrioStatus && state.filterHostIds.size === 1 && state.filterGroups.size === 0 && state.filterTags.size === 0 && state.filterHarnesses.size === 0) {
         titleEl.textContent = hostById(Array.from(state.filterHostIds)[0])?.name || t("common.byHost");
-      } else if (state.filterHarnesses.size === 1 && state.filterGroups.size === 0 && state.filterTags.size === 0 && state.filterHostIds.size === 0) {
+      } else if (noPrioStatus && state.filterHarnesses.size === 1 && state.filterGroups.size === 0 && state.filterTags.size === 0 && state.filterHostIds.size === 0) {
         titleEl.textContent = `Harness · ${Array.from(state.filterHarnesses)[0]}`;
       } else {
         titleEl.textContent = t("nav.projects");
@@ -6774,6 +7166,13 @@
       }
       for (const hn of state.filterHarnesses) {
         chips.push(`<button class="chip active" type="button" data-remove-filter="harness" data-val="${escapeHTML(hn)}"><span class="h-dot" data-h="${escapeHTML(hn)}"></span>${escapeHTML(hn)} ×</button>`);
+      }
+      for (const pr of Array.from(state.filterPriorities).sort((a, b) => b - a)) {
+        const prLabel = pr > 0 ? "★".repeat(pr) : t("priority.0");
+        chips.push(`<button class="chip active" type="button" data-remove-filter="priority" data-val="${pr}">${escapeHTML(t("filter.dimPriority"))}：${escapeHTML(prLabel)} ×</button>`);
+      }
+      for (const st of state.filterStatuses) {
+        chips.push(`<button class="chip active" type="button" data-remove-filter="status" data-val="${escapeHTML(st)}">${escapeHTML(t("filter.dimStatus"))}：${escapeHTML(t("status." + st))} ×</button>`);
       }
       if (state.query.trim()) {
         chips.push(`<button class="chip active" type="button" data-clear-filter="query">${escapeHTML(t("projects.filterQuery", { q: state.query.trim() }))}</button>`);
@@ -6943,6 +7342,8 @@
         if (k === "tag" || k === "all") state.filterTags.clear();
         if (k === "host" || k === "all") state.filterHostIds.clear();
         if (k === "harness" || k === "all") state.filterHarnesses.clear();
+        if (k === "priority" || k === "all") state.filterPriorities.clear();
+        if (k === "status" || k === "all") state.filterStatuses.clear();
         if (k === "query" || k === "all") state.query = "";
         syncURL();
         render();
@@ -6997,6 +7398,27 @@
       const enrichOneBtn = event.target.closest("[data-enrich-project]");
       if (enrichOneBtn) {
         enrichDescriptions(Number(enrichOneBtn.dataset.enrichProject), true, enrichOneBtn);
+        return;
+      }
+
+      const quickStarBtn = event.target.closest("[data-quick-star]");
+      if (quickStarBtn) {
+        const pid = Number(quickStarBtn.dataset.quickStar);
+        const star = Number(quickStarBtn.dataset.star || "0");
+        const cur = projectById(pid);
+        const nextPrio = (cur && (cur.priority || 0) === star) ? 0 : star;
+        patchProjectMeta(pid, { priority: nextPrio });
+        return;
+      }
+
+      const quickStatusBtn = event.target.closest("[data-quick-status]");
+      if (quickStatusBtn) {
+        const pid = Number(quickStatusBtn.dataset.quickStatus);
+        const nextStatus = quickStatusBtn.dataset.status || "active";
+        const cur = projectById(pid);
+        if (!cur || (cur.status || "active") !== nextStatus) {
+          patchProjectMeta(pid, { status: nextStatus });
+        }
         return;
       }
 
@@ -7318,6 +7740,8 @@
         state.filterTags.clear();
         state.filterHostIds.clear();
         state.filterHarnesses.clear();
+        state.filterPriorities.clear();
+        state.filterStatuses.clear();
       }
       syncURL();
       render();
@@ -7424,9 +7848,6 @@
     document.querySelector("#btn-add-proxy").addEventListener("click", () => openProxyEditor());
     document.querySelector("#btn-gen-ssh-key").addEventListener("click", openSSHKeyDrawer);
     document.querySelector("#edit-host-proxy-mode").addEventListener("change", syncHostProxySelectVisibility);
-    document.querySelector("#copy-db").addEventListener("click", () => {
-      if (state.databaseFile) copyText(state.databaseFile, t("toast.copiedDb"));
-    });
     document.querySelector("#refresh").addEventListener("click", async () => { await loadWorkspace(); showToast(t("toast.refreshed")); });
     document.querySelector("#new-project").addEventListener("click", () => openProjectEditor());
     document.querySelector("#search").addEventListener("input", e => {
@@ -7511,6 +7932,8 @@
         parentId: parentVal || null,
         gitUrl: document.querySelector("#p-git").value,
         description: document.querySelector("#p-desc").value,
+        priority: Number(document.querySelector("#p-priority").value || "0"),
+        status: document.querySelector("#p-status").value || "active",
         defaultHarness: document.querySelector("#p-harness").value,
         defaultHostId: state.editorDefaultHostId || state.editorLocations[0]?.hostId || null,
         locations: state.editorLocations,

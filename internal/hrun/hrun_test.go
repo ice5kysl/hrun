@@ -758,3 +758,77 @@ func TestHarnessesAPIAndSSHBootstrapHelpers(t *testing.T) {
 		t.Fatalf("自动生成的 Key 信息异常：priv=%q pub=%q generated=%v", priv, pub, generated)
 	}
 }
+
+func TestProjectPrioritySortingAndStatusPatch(t *testing.T) {
+	store := newTestStore(t, "")
+	app, err := NewWebApp(store, "/opt/hrun/bin/hrun")
+	if err != nil {
+		t.Fatal(err)
+	}
+	hosts, _ := store.ListHosts()
+	localID := hosts[0].ID
+
+	// Create 3 projects: 0-star active ("alpha"), 5-star deprecated ("beta"), 5-star active ("gamma")
+	pAlpha, err := store.CreateProject(Project{
+		Slug: "alpha", Name: "Alpha", Priority: 0, Status: ProjectStatusActive,
+		Locations: []ProjectLocation{{HostID: localID, Path: "/tmp/alpha"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pBeta, err := store.CreateProject(Project{
+		Slug: "beta", Name: "Beta", Priority: 5, Status: ProjectStatusDeprecated,
+		Locations: []ProjectLocation{{HostID: localID, Path: "/tmp/beta"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pGamma, err := store.CreateProject(Project{
+		Slug: "gamma", Name: "Gamma", Priority: 5, Status: ProjectStatusActive,
+		Locations: []ProjectLocation{{HostID: localID, Path: "/tmp/gamma"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Verify ordering: active 5-star ("gamma") -> active 0-star ("alpha") -> deprecated 5-star ("beta")
+	list, err := store.ListProjects()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list) != 3 || list[0].ID != pGamma.ID || list[1].ID != pAlpha.ID || list[2].ID != pBeta.ID {
+		t.Fatalf("项目按状态与星级排序不符预期：got [%s(%d,%s), %s(%d,%s), %s(%d,%s)]",
+			list[0].Slug, list[0].Priority, list[0].Status,
+			list[1].Slug, list[1].Priority, list[1].Status,
+			list[2].Slug, list[2].Priority, list[2].Status)
+	}
+
+	// PATCH /api/projects/:id to set Alpha to 4 stars and archived
+	resp := performAPI(t, app, http.MethodPatch, fmt.Sprintf("/api/projects/%d", pAlpha.ID), app.Token(), `{"priority":4,"status":"archived"}`)
+	if resp.Code != http.StatusOK {
+		t.Fatalf("PATCH 项目星级与状态失败：%d %s", resp.Code, resp.Body.String())
+	}
+	afterAlpha, err := store.GetProject(pAlpha.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if afterAlpha.Priority != 4 || afterAlpha.Status != ProjectStatusArchived {
+		t.Fatalf("PATCH 更新后字段异常：priority=%d status=%q", afterAlpha.Priority, afterAlpha.Status)
+	}
+
+	// Verify /api/analytics reports starredCount, archivedCount, deprecatedCount, deprecatedList
+	anResp := performAPI(t, app, http.MethodGet, "/api/analytics", app.Token(), "")
+	if anResp.Code != http.StatusOK {
+		t.Fatalf("GET /api/analytics 失败：%d %s", anResp.Code, anResp.Body.String())
+	}
+	var report AnalyticsReport
+	if err := json.Unmarshal(anResp.Body.Bytes(), &report); err != nil {
+		t.Fatal(err)
+	}
+	if report.Overview.StarredCount != 3 || report.Overview.ArchivedCount != 1 || report.Overview.DeprecatedCount != 1 {
+		t.Fatalf("Analytics 概览统计异常：%+v", report.Overview)
+	}
+	if len(report.DeprecatedList) != 1 || report.DeprecatedList[0].ID != pBeta.ID {
+		t.Fatalf("Analytics DeprecatedList 异常：%+v", report.DeprecatedList)
+	}
+}

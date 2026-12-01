@@ -2,12 +2,19 @@
 
 > **Harness Run** — A single-binary Go CLI & local Linear-style Web workspace for multi-machine AI coding (`agy`, `kimi`, `claude`) across your Local Mac and remote SSH hosts.
 
-[English](./README.md) · [简体中文](./README.zh-CN.md)
+[English](./README.md) · [简体中文](./README.zh-CN.md) · [Website & Screenshots](https://ice5kysl.github.io/hrun/)
 
 [![CI](https://github.com/ice5kysl/hrun/actions/workflows/ci.yml/badge.svg)](https://github.com/ice5kysl/hrun/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/ice5kysl/hrun)](https://github.com/ice5kysl/hrun/releases)
 [![Go Version](https://img.shields.io/badge/Go-1.22+-00ADD8?logo=go&logoColor=white)](https://go.dev/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-6366f1.svg)](./LICENSE)
+
+<p align="center">
+  <img src="./docs/assets/projects-dark.png" alt="HRun Projects & Multi-Select Filters" width="92%">
+</p>
+<p align="center">
+  <img src="./docs/assets/analytics-dark.png" alt="HRun Visual Analytics Dashboard" width="92%">
+</p>
 
 ---
 
