@@ -148,6 +148,8 @@
       color: var(--text-2);
       font-size: 13px;
       font-weight: 500;
+      white-space: nowrap;
+      flex-shrink: 0;
       cursor: pointer;
       transition: all 0.14s ease;
     }
@@ -196,7 +198,7 @@
       line-height: 1.65;
     }
     .install-box {
-      max-width: 660px;
+      max-width: 780px;
       margin: 0 auto 18px;
       display: flex;
       align-items: center;
@@ -211,7 +213,7 @@
       font-size: 13px;
       color: var(--text);
     }
-    .install-cmd { overflow-x: auto; white-space: nowrap; text-align: left; }
+    .install-cmd { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; text-align: left; }
     .install-cmd .prompt { color: var(--accent-2); margin-right: 8px; user-select: none; font-weight: 600; }
     .hero-actions {
       display: flex;
@@ -251,6 +253,8 @@
       color: var(--text-2);
       font-size: 13px;
       font-weight: 500;
+      white-space: nowrap;
+      flex-shrink: 0;
       cursor: pointer;
       transition: all 0.14s ease;
     }
@@ -342,7 +346,7 @@
       border-bottom-color: rgba(255, 255, 255, 0.08);
       color: #8b93ab;
     }
-    .terminal-body { padding: 18px 20px; overflow-x: auto; line-height: 1.85; color: var(--code-text); }
+    .terminal-body { padding: 18px 20px; overflow-x: auto; white-space: nowrap; font-size: 12.5px; line-height: 1.85; color: var(--code-text); }
     .terminal-body .c { color: #7c859e; }
     .terminal-body .p { color: #28cc18; }
 
@@ -552,19 +556,19 @@
             <span>zsh</span>
           </div>
           <div class="terminal-body">
-            <div><span class="c"># Install via one-line script or go install</span></div>
-            <div><span class="p">$</span> go install github.com/ice5kysl/hrun/cmd/hrun@latest</div>
+            <div><span class="c"># Install the single binary in one command</span></div>
+            <div><span class="p">$</span> curl -fsSL https://raw.githubusercontent.com/ice5kysl/hrun/main/install.sh | bash</div>
             <br>
-            <div><span class="c"># Open the local Linear-style Web workspace</span></div>
+            <div><span class="c"># Open the local Web workspace</span></div>
             <div><span class="p">$</span> hrun web</div>
             <br>
-            <div><span class="c"># Launch projects directly from any terminal</span></div>
+            <div><span class="c"># Launch &amp; organize projects directly from any terminal</span></div>
             <div><span class="p">$</span> hrun agentflow                 <span class="c"># default endpoint</span></div>
             <div><span class="p">$</span> hrun agentflow@local           <span class="c"># force Local Mac</span></div>
             <div><span class="p">$</span> hrun -a claude novacloud/gateway</div>
+            <div><span class="p">$</span> hrun star agentflow 5          <span class="c"># pin with 5 stars</span></div>
             <div><span class="p">$</span> hrun -l --tag go               <span class="c"># filter by tag</span></div>
             <div><span class="p">$</span> hrun scan --import             <span class="c"># scan &amp; merge</span></div>
-            <div><span class="p">$</span> hrun enrich                    <span class="c"># extract READMEs</span></div>
           </div>
         </div>
         <div style="display:flex;flex-direction:column;gap:14px;">
