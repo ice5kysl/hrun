@@ -1,0 +1,130 @@
+# HRun
+
+> **Harness Run** — 面向多机 AI 编程工作流的单二进制 Go CLI 与 Linear 风格本机 Web 工作台，在本机 Mac 与远端 SSH 机器间无缝管理项目并启动 AI Harness（`agy`、`kimi`、`claude`）。
+
+[English](./README.md) · [简体中文](./README.zh-CN.md)
+
+[![CI](https://github.com/ice5kysl/hrun/actions/workflows/ci.yml/badge.svg)](https://github.com/ice5kysl/hrun/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/ice5kysl/hrun)](https://github.com/ice5kysl/hrun/releases)
+[![Go Version](https://img.shields.io/badge/Go-1.22+-00ADD8?logo=go&logoColor=white)](https://go.dev/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-6366f1.svg)](./LICENSE)
+
+---
+
+## 核心特性
+
+- **单二进制 `hrun` + 零 CGO SQLite**：CLI 与内嵌 Web 工作台（`hrun web`）完全合二为一，共用 `~/.hrun/hrun.db`（权限 `0600`），无外部服务与 CDN 依赖。
+- **本机 + 远端多端协同**：
+  - **本机端（`local`）**：直接在 Ghostty 中打开项目目录启动 Harness，不经 SSH、不套 `screen`。
+  - **远端 SSH 端（`ssh`）**：通过 `screen -xRR` 保持会话，本机合盖或断网后重连自动恢复。
+- **新建 SSH 端一键密码免密初始化**：
+  - 首次接入新服务器时填写一次 SSH 登录密码，HRun 会自动选用本机密钥（或自动生成 `~/.ssh/id_ed25519`）、写入远端 `~/.ssh/authorized_keys` 并立即验证免密连通；**密码绝不写入数据库或日志**，后续全程走 SSH Key 免密登录。
+- **独立业务页 + 顶部多维筛选**：
+  - 侧边栏聚焦一级业务页面：全部项目（`/projects`）、项目分组（`/groups`）、标签（`/tags`）、端与机器（`/hosts`）、Harness 工具链（`/harnesses`）、数据分析（`/analytics`）、关于（`/about`），所有页面与详情抽屉均拥有独立可分享 URL。
+  - `/projects` 顶部支持按分组、标签、端、Harness 及关键词组合筛选，目录扫描以宽版右侧拉抽屉形式按需呼出。
+- **父子项目树 · 单归属分组 · 多对多标签 · 自动简介提取**：
+  - 支持一项目多机目录、2 级父/子项目结构、智能语义分组、多对多彩色标签与本地技术栈自动打标，并在扫描或 `hrun enrich` 时自动从 `README.md` / `package.json` / `pyproject.toml` / `Cargo.toml` 提取项目简介。
+- **多 VPN 代理自动探测**：
+  - 维护可复用代理方案库（默认预置 Clash / V2Ray 等），支持自动探测当前活跃端口并自动注入环境变量。
+- **可视化分析看板 + 中英双语 + 三态主题**：
+  - 纯内置 SVG 多图看板（分组环形图、4 项健康度径向环、多维堆叠占比条、14 天启动趋势面积图、分组明细表、配置健康审计），支持中文 / English 与浅色 / 跟随系统 / 深色无缝切换。
+
+---
+
+## 快速安装
+
+### 方式一：一键安装脚本（推荐）
+
+自动识别 macOS / Linux（`arm64` / `amd64`），优先下载 GitHub Releases 预编译单二进制，若未发布则自动回退 `go install`：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ice5kysl/hrun/main/install.sh | bash
+```
+
+### 方式二：`go install`（需 Go 1.22+）
+
+```bash
+go install github.com/ice5kysl/hrun/cmd/hrun@latest
+```
+
+### 方式三：源码编译安装
+
+```bash
+git clone https://github.com/ice5kysl/hrun.git
+cd hrun
+./install.sh
+```
+
+> 请确保 `~/.local/bin`（或 `$(go env GOPATH)/bin`）已加入 `PATH`。
+
+---
+
+## 30 秒上手
+
+```bash
+hrun web
+```
+
+1. 打开终端输出的地址 `http://127.0.0.1:8765/?token=...`。
+2. 进入 **端与机器（`/hosts`）**，为本机设置代码根目录（如 `~/Codes`），按需点击「+ 新建 SSH 端」并填入一次性密码自动完成免密初始化。
+3. 点击「扫描目录」拉出右侧抽屉，勾选扫描到的项目一键导入（跨机器相同 Git 仓库会自动合并为多端项目，并自动提取简介）。
+4. 点击项目行内端按钮或按 `Enter` 直接在 Ghostty 中启动，或在任意终端执行 `hrun <别名>`。
+
+---
+
+## CLI 常用命令
+
+```bash
+hrun                                             # 交互选择项目与端并启动
+hrun -l                                          # 列出全部项目、分组、标签与多端路径
+hrun -l --tag go                                 # 按标签筛选项目列表
+hrun myapp                                       # 使用默认端启动 myapp
+hrun myapp@local                                 # 在本机 Mac 直接启动（不套 screen）
+hrun myapp/client@dev-server                     # 启动指定端上的子项目
+hrun -a claude myapp                             # 临时改用 Claude Code
+hrun -p Clash myapp                              # 临时指定代理方案（auto / none / 方案名）
+hrun -H local /path/to/your/project              # 本机直启任意绝对路径
+hrun web [--port 8765] [--no-browser]            # 启动本机 Web 工作台
+hrun scan [--import] [--host 端名]               # 扫描代码目录并可选自动归并导入
+hrun group [--strategy smart|root|git] [--apply] # 生成并应用智能项目分组
+hrun tag [--auto] [--apply]                      # 查看全部标签或自动识别技术栈标签
+hrun tag myapp active,go                         # 为指定项目追加标签
+hrun enrich [--all]                              # 从本机/远端 README 与清单自动提取项目简介
+hrun --version                                   # 查看版本号
+```
+
+### 环境变量
+
+| 变量 | 说明 | 默认值 |
+| --- | --- | --- |
+| `HRUN_HOME` | 数据目录路径 | `~/.hrun` |
+| `HRUN_DB_FILE` | 直接指定 SQLite 数据库路径 | `~/.hrun/hrun.db` |
+| `HRUN_HOST` | CLI 默认目标端 | `user@dev-server` |
+| `HRUN_HARNESS` | CLI 默认 Harness（`agy` / `kimi` / `claude`） | `agy` |
+| `HRUN_PROXY` | 临时覆盖代理策略（`auto` / `none` / 方案名） | 按端配置 |
+| `HRUN_TAB_TITLE` | 设为 `0` 可关闭自动 Tab 标题 | 开启 |
+
+---
+
+## 安全设计
+
+- **仅限本机访问**：Web 服务严格监听 `127.0.0.1`，每次启动生成随机 256-bit 管理令牌，通过 `HttpOnly` Cookie 与 `X-HRun-Token` 双重校验。
+- **密钥与密码零落盘泄露**：SSH 私钥始终保留在本机 `~/.ssh/`（`0600`），一次性免密初始化密码仅在内存中短暂用于推送公钥，绝不写入数据库、参数或日志。
+- **权限隔离**：SQLite 数据库 `~/.hrun/hrun.db` 与运行态文件均默认设为 `0600` 权限。
+
+---
+
+## 开发与测试
+
+```bash
+go vet ./...
+go test -race -v ./...
+bash tests/web_e2e.sh
+```
+
+---
+
+## 作者与开源协议
+
+作者：**[ice5kysl](https://github.com/ice5kysl)**  
+基于 [MIT License](./LICENSE) 开源。

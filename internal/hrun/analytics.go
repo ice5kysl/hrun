@@ -1,0 +1,453 @@
+package hrun
+
+import (
+	"sort"
+	"strings"
+	"time"
+)
+
+type AnalyticsOverview struct {
+	TotalProjects      int `json:"totalProjects"`
+	TopProjects        int `json:"topProjects"`
+	SubProjects        int `json:"subProjects"`
+	TotalHosts         int `json:"totalHosts"`
+	TotalGroups        int `json:"totalGroups"`
+	TotalTags          int `json:"totalTags"`
+	MultiHostProjects  int `json:"multiHostProjects"`
+	SingleHostProjects int `json:"singleHostProjects"`
+	WithGitCount       int `json:"withGitCount"`
+	MissingGitCount    int `json:"missingGitCount"`
+	WithDescCount      int `json:"withDescCount"`
+	MissingDescCount   int `json:"missingDescCount"`
+	TaggedCount        int `json:"taggedCount"`
+	UngroupedCount     int `json:"ungroupedCount"`
+	TotalLaunches      int `json:"totalLaunches"`
+	LaunchesLast7d     int `json:"launchesLast7d"`
+}
+
+type HostStat struct {
+	HostID       int64  `json:"hostId"`
+	HostName     string `json:"hostName"`
+	Kind         string `json:"kind"`
+	ProjectCount int    `json:"projectCount"`
+	TopCount     int    `json:"topCount"`
+	SubCount     int    `json:"subCount"`
+	LaunchCount  int    `json:"launchCount"`
+}
+
+type GroupStat struct {
+	GroupID       *int64 `json:"groupId"`
+	GroupName     string `json:"groupName"`
+	TopCount      int    `json:"topCount"`
+	SubCount      int    `json:"subCount"`
+	TotalCount    int    `json:"totalCount"`
+	MultiHostCnt  int    `json:"multiHostCount"`
+	WithGitCount  int    `json:"withGitCount"`
+	WithDescCount int    `json:"withDescCount"`
+}
+
+type HarnessStat struct {
+	Harness      string `json:"harness"`
+	ProjectCount int    `json:"projectCount"`
+	LaunchCount  int    `json:"launchCount"`
+}
+
+type TagStat struct {
+	TagID        int64  `json:"tagId"`
+	TagName      string `json:"tagName"`
+	Color        string `json:"color"`
+	ProjectCount int    `json:"projectCount"`
+}
+
+type GitProviderStat struct {
+	Provider     string `json:"provider"`
+	ProjectCount int    `json:"projectCount"`
+}
+
+type ProjectAuditItem struct {
+	ID         int64    `json:"id"`
+	Slug       string   `json:"slug"`
+	Name       string   `json:"name"`
+	IsSub      bool     `json:"isSub"`
+	HostNames  []string `json:"hostNames"`
+	GitURL     string   `json:"gitUrl"`
+	LaunchCnt  int      `json:"launchCount"`
+	LastLaunch string   `json:"lastLaunch,omitempty"`
+}
+
+type DailyLaunchPoint struct {
+	Date  string `json:"date"`
+	Count int    `json:"count"`
+}
+
+type RecentLaunchEvent struct {
+	ID          int64  `json:"id"`
+	ProjectID   int64  `json:"projectId"`
+	ProjectSlug string `json:"projectSlug"`
+	ProjectName string `json:"projectName"`
+	HostName    string `json:"hostName"`
+	Harness     string `json:"harness"`
+	Source      string `json:"source"`
+	LaunchedAt  string `json:"launchedAt"`
+}
+
+type AnalyticsReport struct {
+	Overview        AnalyticsOverview   `json:"overview"`
+	ByHost          []HostStat          `json:"byHost"`
+	ByGroup         []GroupStat         `json:"byGroup"`
+	ByHarness       []HarnessStat       `json:"byHarness"`
+	ByTag           []TagStat           `json:"byTag"`
+	ByGitProvider   []GitProviderStat   `json:"byGitProvider"`
+	MultiHostList   []ProjectAuditItem  `json:"multiHostList"`
+	MissingGitList  []ProjectAuditItem  `json:"missingGitList"`
+	MissingDescList []ProjectAuditItem  `json:"missingDescList"`
+	TopLaunched     []ProjectAuditItem  `json:"topLaunched"`
+	DailyTrend      []DailyLaunchPoint  `json:"dailyTrend"`
+	RecentLaunches  []RecentLaunchEvent `json:"recentLaunches"`
+}
+
+func (s *Store) RecordLaunch(projectID, hostID int64, harness, source string) {
+	if projectID <= 0 {
+		return
+	}
+	if source == "" {
+		source = "web"
+	}
+	var hostVal any
+	if hostID > 0 {
+		hostVal = hostID
+	}
+	_, _ = s.db.Exec(
+		"INSERT INTO launch_logs (project_id, host_id, harness, source) VALUES (?, ?, ?, ?)",
+		projectID, hostVal, harness, source,
+	)
+}
+
+func (s *Store) ComputeAnalytics() (AnalyticsReport, error) {
+	snap, err := s.Snapshot()
+	if err != nil {
+		return AnalyticsReport{}, err
+	}
+
+	hostByID := map[int64]Host{}
+	hostStatMap := map[int64]*HostStat{}
+	for _, h := range snap.Hosts {
+		hostByID[h.ID] = h
+		hostStatMap[h.ID] = &HostStat{HostID: h.ID, HostName: h.Name, Kind: h.Kind}
+	}
+
+	groupStatMap := map[int64]*GroupStat{}
+	for _, g := range snap.Groups {
+		gid := g.ID
+		groupStatMap[g.ID] = &GroupStat{GroupID: &gid, GroupName: g.Name}
+	}
+	ungroupedStat := &GroupStat{GroupID: nil, GroupName: "未分组"}
+
+	harnessStatMap := map[string]*HarnessStat{
+		"agy":    {Harness: "agy"},
+		"kimi":   {Harness: "kimi"},
+		"claude": {Harness: "claude"},
+	}
+
+	projectByID := map[int64]Project{}
+	overview := AnalyticsOverview{
+		TotalProjects: len(snap.Projects),
+		TotalHosts:    len(snap.Hosts),
+		TotalGroups:   len(snap.Groups),
+		TotalTags:     len(snap.Tags),
+	}
+
+	tagStatMap := map[string]*TagStat{}
+	for _, tg := range snap.Tags {
+		tagStatMap[tg.Name] = &TagStat{TagID: tg.ID, TagName: tg.Name, Color: tg.Color}
+	}
+
+	multiHostList := []ProjectAuditItem{}
+	missingGitList := []ProjectAuditItem{}
+	missingDescList := []ProjectAuditItem{}
+	gitProviderMap := map[string]int{}
+
+	// Track which parent projects have children with Git URLs so composite workspace folders aren't falsely flagged as missing Git.
+	parentHasChildGit := map[int64]bool{}
+	parentHasChildren := map[int64]bool{}
+	for _, p := range snap.Projects {
+		projectByID[p.ID] = p
+		if p.ParentID != nil {
+			parentHasChildren[*p.ParentID] = true
+			if p.GitURL != "" {
+				parentHasChildGit[*p.ParentID] = true
+			}
+		}
+	}
+
+	for _, p := range snap.Projects {
+		isSub := p.ParentID != nil
+		if isSub {
+			overview.SubProjects++
+		} else {
+			overview.TopProjects++
+			if p.GroupID == nil {
+				overview.UngroupedCount++
+			}
+		}
+
+		// Group stats pointer
+		var gs *GroupStat
+		if p.GroupID != nil {
+			gs = groupStatMap[*p.GroupID]
+		} else {
+			gs = ungroupedStat
+		}
+		if gs != nil {
+			gs.TotalCount++
+			if isSub {
+				gs.SubCount++
+			} else {
+				gs.TopCount++
+			}
+		}
+
+		// Harness stats
+		if hs, ok := harnessStatMap[p.DefaultHarness]; ok {
+			hs.ProjectCount++
+		}
+
+		// Tag stats
+		if len(p.Tags) > 0 {
+			overview.TaggedCount++
+		}
+		for _, tagName := range p.Tags {
+			if ts, ok := tagStatMap[tagName]; ok {
+				ts.ProjectCount++
+			}
+		}
+
+		// Host coverage
+		seenHost := map[int64]bool{}
+		hostNames := []string{}
+		for _, loc := range p.Locations {
+			if seenHost[loc.HostID] {
+				continue
+			}
+			seenHost[loc.HostID] = true
+			if hs, ok := hostStatMap[loc.HostID]; ok {
+				hs.ProjectCount++
+				if isSub {
+					hs.SubCount++
+				} else {
+					hs.TopCount++
+				}
+				hostNames = append(hostNames, hs.HostName)
+			}
+		}
+
+		if len(seenHost) >= 2 {
+			overview.MultiHostProjects++
+			if gs != nil {
+				gs.MultiHostCnt++
+			}
+			multiHostList = append(multiHostList, ProjectAuditItem{
+				ID:        p.ID,
+				Slug:      p.Slug,
+				Name:      p.Name,
+				IsSub:     isSub,
+				HostNames: hostNames,
+				GitURL:    p.GitURL,
+			})
+		} else {
+			overview.SingleHostProjects++
+		}
+
+		if p.GitURL != "" {
+			overview.WithGitCount++
+			if gs != nil {
+				gs.WithGitCount++
+			}
+			provider := "other"
+			if p.GitKey != "" {
+				if idx := strings.Index(p.GitKey, "/"); idx > 0 {
+					provider = p.GitKey[:idx]
+				} else {
+					provider = p.GitKey
+				}
+			}
+			gitProviderMap[provider]++
+		} else if !parentHasChildGit[p.ID] {
+			overview.MissingGitCount++
+			if len(missingGitList) < 30 {
+				missingGitList = append(missingGitList, ProjectAuditItem{
+					ID:        p.ID,
+					Slug:      p.Slug,
+					Name:      p.Name,
+					IsSub:     isSub,
+					HostNames: hostNames,
+				})
+			}
+		}
+
+		if strings.TrimSpace(p.Description) != "" {
+			overview.WithDescCount++
+			if gs != nil {
+				gs.WithDescCount++
+			}
+		} else {
+			overview.MissingDescCount++
+			if len(missingDescList) < 30 {
+				missingDescList = append(missingDescList, ProjectAuditItem{
+					ID:        p.ID,
+					Slug:      p.Slug,
+					Name:      p.Name,
+					IsSub:     isSub,
+					HostNames: hostNames,
+				})
+			}
+		}
+	}
+
+	// Launch log aggregations
+	launchByProject := map[int64]int{}
+	lastLaunchByProject := map[int64]string{}
+	dailyMap := map[string]int{}
+	recentLaunches := []RecentLaunchEvent{}
+
+	cutoff7d := time.Now().UTC().AddDate(0, 0, -7).Format("2006-01-02 15:04:05")
+	rows, err := s.db.Query(`
+		SELECT id, COALESCE(project_id, 0), COALESCE(host_id, 0), harness, source, launched_at
+		FROM launch_logs
+		ORDER BY id DESC
+	`)
+	if err == nil {
+		defer rows.Close()
+		for rows.Next() {
+			var id, pid, hid int64
+			var harness, source, launchedAt string
+			if err := rows.Scan(&id, &pid, &hid, &harness, &source, &launchedAt); err != nil {
+				continue
+			}
+			overview.TotalLaunches++
+			if launchedAt >= cutoff7d {
+				overview.LaunchesLast7d++
+			}
+			if len(launchedAt) >= 10 {
+				dailyMap[launchedAt[:10]]++
+			}
+			if hs, ok := hostStatMap[hid]; ok {
+				hs.LaunchCount++
+			}
+			if hst, ok := harnessStatMap[harness]; ok {
+				hst.LaunchCount++
+			}
+			if pid > 0 {
+				launchByProject[pid]++
+				if _, ok := lastLaunchByProject[pid]; !ok {
+					lastLaunchByProject[pid] = launchedAt
+				}
+			}
+			if len(recentLaunches) < 15 {
+				p := projectByID[pid]
+				h := hostByID[hid]
+				recentLaunches = append(recentLaunches, RecentLaunchEvent{
+					ID:          id,
+					ProjectID:   pid,
+					ProjectSlug: p.Slug,
+					ProjectName: p.Name,
+					HostName:    h.Name,
+					Harness:     harness,
+					Source:      source,
+					LaunchedAt:  launchedAt,
+				})
+			}
+		}
+	}
+
+	// Build 14-day trend
+	now := time.Now().UTC()
+	dailyTrend := make([]DailyLaunchPoint, 0, 14)
+	for i := 13; i >= 0; i-- {
+		d := now.AddDate(0, 0, -i).Format("2006-01-02")
+		dailyTrend = append(dailyTrend, DailyLaunchPoint{Date: d, Count: dailyMap[d]})
+	}
+
+	// Top launched projects
+	topLaunched := []ProjectAuditItem{}
+	for pid, cnt := range launchByProject {
+		p, ok := projectByID[pid]
+		if !ok {
+			continue
+		}
+		topLaunched = append(topLaunched, ProjectAuditItem{
+			ID:         p.ID,
+			Slug:       p.Slug,
+			Name:       p.Name,
+			IsSub:      p.ParentID != nil,
+			GitURL:     p.GitURL,
+			LaunchCnt:  cnt,
+			LastLaunch: lastLaunchByProject[pid],
+		})
+	}
+	sort.Slice(topLaunched, func(i, j int) bool {
+		if topLaunched[i].LaunchCnt != topLaunched[j].LaunchCnt {
+			return topLaunched[i].LaunchCnt > topLaunched[j].LaunchCnt
+		}
+		return topLaunched[i].LastLaunch > topLaunched[j].LastLaunch
+	})
+	if len(topLaunched) > 10 {
+		topLaunched = topLaunched[:10]
+	}
+
+	// Ordered slices
+	byHost := make([]HostStat, 0, len(snap.Hosts))
+	for _, h := range snap.Hosts {
+		byHost = append(byHost, *hostStatMap[h.ID])
+	}
+	byGroup := make([]GroupStat, 0, len(snap.Groups)+1)
+	for _, g := range snap.Groups {
+		byGroup = append(byGroup, *groupStatMap[g.ID])
+	}
+	if ungroupedStat.TotalCount > 0 {
+		byGroup = append(byGroup, *ungroupedStat)
+	}
+	byHarness := []HarnessStat{
+		*harnessStatMap["agy"],
+		*harnessStatMap["kimi"],
+		*harnessStatMap["claude"],
+	}
+	byTag := make([]TagStat, 0, len(snap.Tags))
+	for _, tg := range snap.Tags {
+		if ts, ok := tagStatMap[tg.Name]; ok {
+			byTag = append(byTag, *ts)
+		}
+	}
+	sort.Slice(byTag, func(i, j int) bool {
+		if byTag[i].ProjectCount != byTag[j].ProjectCount {
+			return byTag[i].ProjectCount > byTag[j].ProjectCount
+		}
+		return byTag[i].TagName < byTag[j].TagName
+	})
+
+	byGitProvider := make([]GitProviderStat, 0, len(gitProviderMap))
+	for prov, cnt := range gitProviderMap {
+		byGitProvider = append(byGitProvider, GitProviderStat{Provider: prov, ProjectCount: cnt})
+	}
+	sort.Slice(byGitProvider, func(i, j int) bool {
+		if byGitProvider[i].ProjectCount != byGitProvider[j].ProjectCount {
+			return byGitProvider[i].ProjectCount > byGitProvider[j].ProjectCount
+		}
+		return byGitProvider[i].Provider < byGitProvider[j].Provider
+	})
+
+	return AnalyticsReport{
+		Overview:        overview,
+		ByHost:          byHost,
+		ByGroup:         byGroup,
+		ByHarness:       byHarness,
+		ByTag:           byTag,
+		ByGitProvider:   byGitProvider,
+		MultiHostList:   multiHostList,
+		MissingGitList:  missingGitList,
+		MissingDescList: missingDescList,
+		TopLaunched:     topLaunched,
+		DailyTrend:      dailyTrend,
+		RecentLaunches:  recentLaunches,
+	}, nil
+}

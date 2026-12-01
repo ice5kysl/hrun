@@ -1,0 +1,760 @@
+package hrun
+
+import (
+	"encoding/json"
+	"fmt"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func newTestStore(t *testing.T, legacyContent string) *Store {
+	t.Helper()
+	dir := t.TempDir()
+	dbFile := filepath.Join(dir, "hrun.db")
+	legacyFile := filepath.Join(dir, "projects.conf")
+	if legacyContent != "" {
+		if err := os.WriteFile(legacyFile, []byte(legacyContent), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	store, err := OpenStore(dbFile, legacyFile, "default@example.com", "agy")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(store.Close)
+	return store
+}
+
+func performAPI(t *testing.T, app *WebApp, method, target, token, body string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest(method, target, strings.NewReader(body))
+	if body != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	if token != "" {
+		req.Header.Set("X-HRun-Token", token)
+	}
+	rec := httptest.NewRecorder()
+	app.Routes().ServeHTTP(rec, req)
+	return rec
+}
+
+func TestNormalizeAndWebGitURL(t *testing.T) {
+	cases := []struct {
+		raw    string
+		key    string
+		webURL string
+	}{
+		{
+			raw:    "git@git.example.com:acme/acme_api.git",
+			key:    "git.example.com/acme/acme_api",
+			webURL: "https://git.example.com/acme/acme_api",
+		},
+		{
+			raw:    "https://git.example.com/acme/acme_api",
+			key:    "git.example.com/acme/acme_api",
+			webURL: "https://git.example.com/acme/acme_api",
+		},
+		{
+			raw:    "https://github.com/ice5kysl/hrun.git",
+			key:    "github.com/ice5kysl/hrun",
+			webURL: "https://github.com/ice5kysl/hrun",
+		},
+	}
+	for _, tc := range cases {
+		if got := NormalizeGitURL(tc.raw); got != tc.key {
+			t.Fatalf("NormalizeGitURL(%q) = %q, want %q", tc.raw, got, tc.key)
+		}
+		if got := GitWebURL(tc.raw); got != tc.webURL {
+			t.Fatalf("GitWebURL(%q) = %q, want %q", tc.raw, got, tc.webURL)
+		}
+	}
+}
+
+func TestLegacyMigrationAndLocalHostSeed(t *testing.T) {
+	store := newTestStore(t, "# 注释\nacme|dev@build-box|/srv/codes/Acme|agy\nnotify|dev@build-box|/srv/codes/Notify|kimi\n")
+	snap, err := store.Snapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(snap.Hosts) != 2 {
+		t.Fatalf("应包含本机端 + 迁移的 SSH 端，得到 %+v", snap.Hosts)
+	}
+	if snap.Hosts[0].Kind != HostKindLocal {
+		t.Fatalf("第一个端应为本机端，得到 %+v", snap.Hosts[0])
+	}
+	if len(snap.Projects) != 2 {
+		t.Fatalf("应迁移 2 个项目，得到 %+v", snap.Projects)
+	}
+	if len(snap.Hosts[1].ScanRoots) != 1 || snap.Hosts[1].ScanRoots[0] != "/srv/codes" {
+		t.Fatalf("应从迁移路径自动推导远端扫描根目录，得到 %+v", snap.Hosts[1].ScanRoots)
+	}
+}
+
+func TestGroupsSubprojectsAndMultiLocationsAPI(t *testing.T) {
+	store := newTestStore(t, "")
+	app, err := NewWebApp(store, "/opt/hrun/bin/hrun")
+	if err != nil {
+		t.Fatal(err)
+	}
+	localHost, err := store.GetLocalHost()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Create SSH host
+	resp := performAPI(t, app, http.MethodPost, "/api/hosts", app.Token(),
+		`{"name":"Dev Server","kind":"ssh","destination":"dev@build-box","scanRoots":["/srv/codes"]}`)
+	if resp.Code != http.StatusCreated {
+		t.Fatalf("创建 SSH 端失败：%d %s", resp.Code, resp.Body.String())
+	}
+	var hostResp struct{ Host Host }
+	_ = json.Unmarshal(resp.Body.Bytes(), &hostResp)
+
+	// Create Group
+	resp = performAPI(t, app, http.MethodPost, "/api/groups", app.Token(), `{"name":"核心产品"}`)
+	if resp.Code != http.StatusCreated {
+		t.Fatalf("创建分组失败：%d %s", resp.Code, resp.Body.String())
+	}
+	var groupResp struct{ Group ProjectGroup }
+	_ = json.Unmarshal(resp.Body.Bytes(), &groupResp)
+
+	// Create parent project with TWO endpoints (Local + SSH)
+	body := fmt.Sprintf(`{
+		"name":"Acme",
+		"slug":"acme",
+		"groupId":%d,
+		"gitUrl":"",
+		"defaultHarness":"agy",
+		"defaultHostId":%d,
+		"locations":[
+			{"hostId":%d,"path":"/Users/dev/Codes/Acme"},
+			{"hostId":%d,"path":"/srv/codes/Acme"}
+		]
+	}`, groupResp.Group.ID, localHost.ID, localHost.ID, hostResp.Host.ID)
+	resp = performAPI(t, app, http.MethodPost, "/api/projects", app.Token(), body)
+	if resp.Code != http.StatusCreated {
+		t.Fatalf("创建父项目失败：%d %s", resp.Code, resp.Body.String())
+	}
+	var parentResp struct{ Project Project }
+	_ = json.Unmarshal(resp.Body.Bytes(), &parentResp)
+	if len(parentResp.Project.Locations) != 2 {
+		t.Fatalf("父项目应有 2 个端位置，得到 %+v", parentResp.Project.Locations)
+	}
+
+	// Create child subproject under parent
+	childBody := fmt.Sprintf(`{
+		"name":"acme_client",
+		"slug":"acme/acme_client",
+		"parentId":%d,
+		"gitUrl":"git@git.example.com:acme/acme_client.git",
+		"defaultHarness":"claude",
+		"locations":[
+			{"hostId":%d,"path":"/Users/dev/Codes/Acme/acme_client"}
+		]
+	}`, parentResp.Project.ID, localHost.ID)
+	resp = performAPI(t, app, http.MethodPost, "/api/projects", app.Token(), childBody)
+	if resp.Code != http.StatusCreated {
+		t.Fatalf("创建子项目失败：%d %s", resp.Code, resp.Body.String())
+	}
+	var childResp struct{ Project Project }
+	_ = json.Unmarshal(resp.Body.Bytes(), &childResp)
+	if childResp.Project.GroupID == nil || *childResp.Project.GroupID != groupResp.Group.ID {
+		t.Fatalf("子项目应继承父项目分组，得到 %+v", childResp.Project.GroupID)
+	}
+	if childResp.Project.GitKey != "git.example.com/acme/acme_client" {
+		t.Fatalf("GitKey 未规范化：%q", childResp.Project.GitKey)
+	}
+
+	// Deleting local host must fail
+	resp = performAPI(t, app, http.MethodDelete, fmt.Sprintf("/api/hosts/%d", localHost.ID), app.Token(), "")
+	if resp.Code != http.StatusConflict {
+		t.Fatalf("删除本机端应被拒绝，得到 %d", resp.Code)
+	}
+}
+
+func TestScanPlanMergesCrossMachineGitReposAndSubprojects(t *testing.T) {
+	store := newTestStore(t, "acme|dev@build-box|/srv/codes/Acme|agy\n")
+	snap, err := store.Snapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	localHost := snap.Hosts[0]
+	remoteHost := snap.Hosts[1]
+
+	discovered := []DiscoveredDir{
+		// Local Acme workspace + 2 sub-repos (note folder name 'acme' vs remote 'acme_api')
+		{HostID: localHost.ID, HostName: localHost.Name, Path: "/Users/dev/Codes/Acme", Name: "Acme"},
+		{HostID: localHost.ID, HostName: localHost.Name, Path: "/Users/dev/Codes/Acme/acme", Name: "acme", ParentPath: "/Users/dev/Codes/Acme", ParentName: "Acme", IsGit: true, GitURL: "git@git.example.com:acme/acme_api.git", GitKey: "git.example.com/acme/acme_api"},
+		{HostID: localHost.ID, HostName: localHost.Name, Path: "/Users/dev/Codes/Acme/acme_client", Name: "acme_client", ParentPath: "/Users/dev/Codes/Acme", ParentName: "Acme", IsGit: true, GitURL: "git@git.example.com:acme/acme_client.git", GitKey: "git.example.com/acme/acme_client"},
+		// Remote Acme workspace + 2 sub-repos
+		{HostID: remoteHost.ID, HostName: remoteHost.Name, Path: "/srv/codes/Acme", Name: "Acme"},
+		{HostID: remoteHost.ID, HostName: remoteHost.Name, Path: "/srv/codes/Acme/acme_api", Name: "acme_api", ParentPath: "/srv/codes/Acme", ParentName: "Acme", IsGit: true, GitURL: "git@git.example.com:acme/acme_api.git", GitKey: "git.example.com/acme/acme_api"},
+		{HostID: remoteHost.ID, HostName: remoteHost.Name, Path: "/srv/codes/Acme/acme_client", Name: "acme_client", ParentPath: "/srv/codes/Acme", ParentName: "Acme", IsGit: true, GitURL: "git@git.example.com:acme/acme_client.git", GitKey: "git.example.com/acme/acme_client"},
+	}
+
+	items := BuildScanPlan(snap.Projects, discovered)
+	if len(items) != 3 {
+		t.Fatalf("应归并为 1 父项目 + 2 子项目（共 3 项），实际得到 %d: %+v", len(items), items)
+	}
+	if items[0].Action != "merge" || len(items[0].Locations) != 2 {
+		t.Fatalf("父项目 Acme 应识别为 merge 且含 2 个端，得到 %+v", items[0])
+	}
+	// Verify acme_api merged across local 'acme' and remote 'acme_api'
+	var ioItem *ScanItem
+	for i := range items {
+		if items[i].GitKey == "git.example.com/acme/acme_api" {
+			ioItem = &items[i]
+		}
+	}
+	if ioItem == nil || len(ioItem.Locations) != 2 || ioItem.ParentKey == "" {
+		t.Fatalf("acme_api 应按 GitKey 跨机归并为同一子项目（2 端），得到 %+v", ioItem)
+	}
+
+	summary, err := ApplyScanImport(store, ImportRequest{Items: items})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if summary.MergedProjects != 1 || summary.CreatedProjects != 2 {
+		t.Fatalf("导入统计不符：%+v", summary)
+	}
+
+	after, err := store.Snapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(after.Projects) != 3 {
+		t.Fatalf("导入后应有 3 个项目，得到 %d", len(after.Projects))
+	}
+	for _, p := range after.Projects {
+		if len(p.Locations) != 2 {
+			t.Fatalf("项目 %s 应同时关联本机与远端 2 个端，得到 %+v", p.Slug, p.Locations)
+		}
+	}
+}
+
+func TestLaunchInGhosttyLocalAndRemote(t *testing.T) {
+	store := newTestStore(t, "")
+	app, err := NewWebApp(store, "/opt/hrun/bin/hrun")
+	if err != nil {
+		t.Fatal(err)
+	}
+	localHost, _ := store.GetLocalHost()
+	sshHost, err := store.CreateHost(Host{Name: "Dev Server", Kind: HostKindSSH, Destination: "dev@build-box"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	proj, err := store.CreateProject(Project{
+		Name:           "HRun",
+		Slug:           "hrun",
+		DefaultHarness: "agy",
+		DefaultHostID:  &localHost.ID,
+		Locations: []ProjectLocation{
+			{HostID: localHost.ID, Path: "/Users/test/Codes/HRun"},
+			{HostID: sshHost.ID, Path: "/srv/HRun"},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	tmpDir := t.TempDir()
+	captureDir := filepath.Join(tmpDir, "cap")
+	_ = os.Mkdir(captureDir, 0o755)
+	fakeOSA := filepath.Join(tmpDir, "osascript")
+	_ = os.WriteFile(fakeOSA, []byte("#!/bin/bash\nprintf '%s\\n' \"$@\" > \"$CAPTURE_DIR/args\"\ncat > \"$CAPTURE_DIR/stdin\"\n"), 0o755)
+	t.Setenv("PATH", tmpDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("CAPTURE_DIR", captureDir)
+	t.Setenv("HOME", "/Users/test")
+
+	// 1. Local launch: should cd directly via Ghostty initial working directory and run agy directly (no ssh/screen)
+	resp := performAPI(t, app, http.MethodPost, "/api/launch", app.Token(),
+		fmt.Sprintf(`{"projectId":%d,"hostId":%d}`, proj.ID, localHost.ID))
+	if resp.Code != http.StatusOK {
+		t.Fatalf("本机启动失败：%d %s", resp.Code, resp.Body.String())
+	}
+	argsBytes, _ := os.ReadFile(filepath.Join(captureDir, "args"))
+	argsStr := string(argsBytes)
+	if !strings.Contains(argsStr, "'agy' '--dangerously-skip-permissions'") || !strings.Contains(argsStr, "/Users/test/Codes/HRun") {
+		t.Fatalf("本机启动参数不符合直接启动预期：%q", argsStr)
+	}
+
+	// 2. Remote launch with claude override
+	resp = performAPI(t, app, http.MethodPost, "/api/launch", app.Token(),
+		fmt.Sprintf(`{"projectId":%d,"hostId":%d,"harness":"claude"}`, proj.ID, sshHost.ID))
+	if resp.Code != http.StatusOK {
+		t.Fatalf("远端启动失败：%d %s", resp.Code, resp.Body.String())
+	}
+	argsBytes, _ = os.ReadFile(filepath.Join(captureDir, "args"))
+	argsStr = string(argsBytes)
+	if !strings.Contains(argsStr, "'/opt/hrun/bin/hrun' '-H' 'dev@build-box' '-a' 'claude' '--path' '/srv/HRun' 'hrun'") {
+		t.Fatalf("远端启动参数不符：%q", argsStr)
+	}
+}
+
+func TestProxyProfilesAutoDetectAndRemoteCommand(t *testing.T) {
+	store := newTestStore(t, "")
+	app, err := NewWebApp(store, "/opt/hrun/bin/hrun")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	profiles, err := store.ListProxyProfiles()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(profiles) != 2 || profiles[0].Name != "Clash" || profiles[1].Name != "V2Ray" {
+		t.Fatalf("默认应预置 Clash 与 V2Ray 两个代理方案，得到 %+v", profiles)
+	}
+
+	// Create custom profile via API
+	resp := performAPI(t, app, http.MethodPost, "/api/proxies", app.Token(),
+		`{"name":"Surge","httpProxy":"http://127.0.0.1:6152","httpsProxy":"http://127.0.0.1:6152","allProxy":"socks5://127.0.0.1:6153","sortOrder":30}`)
+	if resp.Code != http.StatusCreated {
+		t.Fatalf("创建代理方案失败：%d %s", resp.Code, resp.Body.String())
+	}
+	var created struct {
+		ProxyProfile ProxyProfile `json:"proxyProfile"`
+	}
+	_ = json.Unmarshal(resp.Body.Bytes(), &created)
+
+	// Bind local host to Surge and verify deletion is rejected with 409
+	localHost, _ := store.GetLocalHost()
+	bindBody := fmt.Sprintf(`{"name":"本机 Mac","kind":"local","destination":"local","proxyMode":"profile","proxyProfileId":%d}`, created.ProxyProfile.ID)
+	resp = performAPI(t, app, http.MethodPut, fmt.Sprintf("/api/hosts/%d", localHost.ID), app.Token(), bindBody)
+	if resp.Code != http.StatusOK {
+		t.Fatalf("绑定端代理失败：%d %s", resp.Code, resp.Body.String())
+	}
+	resp = performAPI(t, app, http.MethodDelete, fmt.Sprintf("/api/proxies/%d", created.ProxyProfile.ID), app.Token(), "")
+	if resp.Code != http.StatusConflict {
+		t.Fatalf("删除已被绑定的代理方案应返回 409，得到 %d", resp.Code)
+	}
+
+	// Verify BuildRemoteCommand for auto / profile / none
+	remoteTarget := LaunchTarget{
+		ProjectSlug:       "demo",
+		Host:              Host{Kind: HostKindSSH, Destination: "user@remote", ProxyMode: ProxyModeAuto},
+		Path:              "/srv/demo",
+		Harness:           "agy",
+		ProxyMode:         ProxyModeAuto,
+		AutoProxyProfiles: profiles,
+	}
+	cmdAuto, err := BuildRemoteCommand(remoteTarget)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(cmdAuto, "nc -z -w 1") || !strings.Contains(cmdAuto, "7890") || !strings.Contains(cmdAuto, "10809") {
+		t.Fatalf("远端 auto 探测命令不符合预期：%s", cmdAuto)
+	}
+
+	remoteTarget.ProxyMode = ProxyModeProfile
+	remoteTarget.ProxyProfile = &profiles[1] // V2Ray
+	cmdFixed, err := BuildRemoteCommand(remoteTarget)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(cmdFixed, "10809") || strings.Contains(cmdFixed, "nc -z") {
+		t.Fatalf("远端固定代理命令不符合预期：%s", cmdFixed)
+	}
+
+	remoteTarget.ProxyMode = ProxyModeNone
+	cmdNone, err := BuildRemoteCommand(remoteTarget)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(cmdNone, "http_proxy=") {
+		t.Fatalf("直连模式不应导出代理：%s", cmdNone)
+	}
+
+	// Verify DetectLocalProxy picks an active listening TCP port
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err == nil {
+		defer ln.Close()
+		addr := ln.Addr().String()
+		detected := DetectLocalProxy([]ProxyProfile{
+			{ID: 101, Name: "Dead", HTTPSProxy: "http://127.0.0.1:1"},
+			{ID: 102, Name: "Live", HTTPSProxy: "http://" + addr},
+		})
+		if detected == nil || detected.ID != 102 {
+			t.Fatalf("应探测到活跃代理 102，实际得到 %+v", detected)
+		}
+	}
+}
+
+func TestStructuredSSHFieldsKeysAndAnalytics(t *testing.T) {
+	tmpHome := t.TempDir()
+	t.Setenv("HOME", tmpHome)
+
+	store := newTestStore(t, "")
+	app, err := NewWebApp(store, "/opt/hrun/bin/hrun")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Generate SSH Key via API into temp HOME/.ssh
+	resp := performAPI(t, app, http.MethodPost, "/api/ssh-keys", app.Token(), `{"name":"id_ed25519_test","comment":"test@hrun"}`)
+	if resp.Code != http.StatusCreated {
+		t.Fatalf("生成 SSH Key 失败：%d %s", resp.Code, resp.Body.String())
+	}
+	keys, err := ListLocalSSHKeys()
+	if err != nil || len(keys) != 1 || keys[0].Name != "id_ed25519_test" {
+		t.Fatalf("读取 SSH Key 失败：%v %+v", err, keys)
+	}
+
+	// Create SSH host with IP, non-22 port, user, and identityFile
+	resp = performAPI(t, app, http.MethodPost, "/api/hosts", app.Token(),
+		`{"name":"GPU Box","kind":"ssh","sshUser":"ubuntu","sshHost":"192.0.2.50","sshPort":2222,"identityFile":"~/.ssh/id_ed25519_test"}`)
+	if resp.Code != http.StatusCreated {
+		t.Fatalf("创建结构化 SSH 端失败：%d %s", resp.Code, resp.Body.String())
+	}
+	var hostResp struct{ Host Host }
+	_ = json.Unmarshal(resp.Body.Bytes(), &hostResp)
+	if hostResp.Host.SSHTarget() != "ubuntu@192.0.2.50" {
+		t.Fatalf("SSHTarget 不符：%q", hostResp.Host.SSHTarget())
+	}
+	args := strings.Join(hostResp.Host.SSHCommonArgs(), " ")
+	if !strings.Contains(args, "-p 2222") || !strings.Contains(args, "id_ed25519_test") {
+		t.Fatalf("SSHCommonArgs 不符：%q", args)
+	}
+
+	// Create project + record launches + verify analytics API
+	localHost, _ := store.GetLocalHost()
+	p, err := store.CreateProject(Project{
+		Name:           "Alpha",
+		Slug:           "alpha",
+		GitURL:         "git@github.com:org/alpha.git",
+		DefaultHarness: "claude",
+		Locations: []ProjectLocation{
+			{HostID: localHost.ID, Path: "/tmp/alpha"},
+			{HostID: hostResp.Host.ID, Path: "/srv/alpha"},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	store.RecordLaunch(p.ID, localHost.ID, "claude", "web")
+	store.RecordLaunch(p.ID, hostResp.Host.ID, "agy", "cli")
+
+	resp = performAPI(t, app, http.MethodGet, "/api/analytics", app.Token(), "")
+	if resp.Code != http.StatusOK {
+		t.Fatalf("获取数据分析失败：%d %s", resp.Code, resp.Body.String())
+	}
+	var report AnalyticsReport
+	if err := json.Unmarshal(resp.Body.Bytes(), &report); err != nil {
+		t.Fatal(err)
+	}
+	if report.Overview.TotalProjects != 1 || report.Overview.MultiHostProjects != 1 || report.Overview.WithGitCount != 1 || report.Overview.TotalLaunches != 2 {
+		t.Fatalf("数据分析指标不符：%+v", report.Overview)
+	}
+	if len(report.DailyTrend) != 14 || len(report.TopLaunched) != 1 || report.TopLaunched[0].LaunchCnt != 2 {
+		t.Fatalf("启动趋势或排行不符：trend=%d top=%+v", len(report.DailyTrend), report.TopLaunched)
+	}
+}
+
+func TestSmartGroupingSuggestAndApply(t *testing.T) {
+	store := newTestStore(t, "")
+	app, err := NewWebApp(store, "/opt/hrun/bin/hrun")
+	if err != nil {
+		t.Fatal(err)
+	}
+	localHost, _ := store.GetLocalHost()
+
+	p1, err := store.CreateProject(Project{
+		Name: "AgentHub", Slug: "agenthub", DefaultHarness: "agy",
+		Locations: []ProjectLocation{{HostID: localHost.ID, Path: "/Users/dev/Codes/AgentHub"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = store.CreateProject(Project{
+		Name: "agenthub_client", Slug: "agenthub/client", ParentID: &p1.ID, DefaultHarness: "agy",
+		Locations: []ProjectLocation{{HostID: localHost.ID, Path: "/Users/dev/Codes/AgentHub/client"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p2, err := store.CreateProject(Project{
+		Name: "SideTool", Slug: "sidetool", DefaultHarness: "agy",
+		Locations: []ProjectLocation{{HostID: localHost.ID, Path: "/Users/dev/Codes/personal/SideTool"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	resp := performAPI(t, app, http.MethodPost, "/api/groups/suggest", app.Token(), `{"strategy":"smart","onlyUngrouped":true}`)
+	if resp.Code != http.StatusOK {
+		t.Fatalf("智能分组建议失败：%d %s", resp.Code, resp.Body.String())
+	}
+	var suggested GroupSuggestResult
+	_ = json.Unmarshal(resp.Body.Bytes(), &suggested)
+	if len(suggested.Suggestions) != 2 {
+		t.Fatalf("应返回 2 个顶层项目建议，得到 %+v", suggested.Suggestions)
+	}
+
+	// Apply suggestions via API
+	assignments := make([]GroupAssignment, 0, len(suggested.Suggestions))
+	for _, s := range suggested.Suggestions {
+		assignments = append(assignments, GroupAssignment{ProjectID: s.ProjectID, GroupName: s.SuggestedGroup})
+	}
+	payloadBytes, _ := json.Marshal(map[string]any{"assignments": assignments})
+	resp = performAPI(t, app, http.MethodPost, "/api/groups/apply", app.Token(), string(payloadBytes))
+	if resp.Code != http.StatusOK {
+		t.Fatalf("应用智能分组失败：%d %s", resp.Code, resp.Body.String())
+	}
+
+	// Verify both parent & child inherited the group
+	afterParent, _ := store.GetProject(p1.ID)
+	afterChild, _ := store.FindProjectBySlug("agenthub/client")
+	afterSide, _ := store.GetProject(p2.ID)
+	if afterParent.GroupID == nil || afterChild.GroupID == nil || *afterParent.GroupID != *afterChild.GroupID {
+		t.Fatalf("子项目未继承父项目智能分组：parent=%v child=%v", afterParent.GroupID, afterChild.GroupID)
+	}
+	if afterSide.GroupID == nil {
+		t.Fatalf("个人项目未写入分组")
+	}
+}
+
+func TestSPARoutesReturnIndexWithAuth(t *testing.T) {
+	store := newTestStore(t, "")
+	app, err := NewWebApp(store, "/opt/hrun/bin/hrun")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// First authenticate via query token to obtain cookie
+	initResp := performAPI(t, app, http.MethodGet, "/?token="+app.Token(), "", "")
+	if initResp.Code != http.StatusOK {
+		t.Fatalf("首页鉴权失败：%d", initResp.Code)
+	}
+	cookies := initResp.Result().Cookies()
+	if len(cookies) == 0 {
+		t.Fatal("未设置 hrun_token Cookie")
+	}
+
+	for _, path := range []string{"/projects", "/projects/1", "/groups", "/groups/2", "/groups/ungrouped", "/tags", "/hosts", "/hosts/1", "/harnesses", "/scan", "/analytics", "/about"} {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req.AddCookie(cookies[0])
+		rec := httptest.NewRecorder()
+		app.Routes().ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "HRun · 项目管理") {
+			t.Fatalf("SPA 路由 %s 应返回管理页面，得到 %d", path, rec.Code)
+		}
+	}
+
+	// Unknown route should still 404
+	req := httptest.NewRequest(http.MethodGet, "/unknown/deep/path", nil)
+	req.AddCookie(cookies[0])
+	rec := httptest.NewRecorder()
+	app.Routes().ServeHTTP(rec, req)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("未知路径应返回 404，得到 %d", rec.Code)
+	}
+}
+
+func TestDefaultConfigDirUsesDotHrun(t *testing.T) {
+	t.Setenv("HRUN_HOME", "")
+	t.Setenv("HRUN_DB_FILE", "")
+	t.Setenv("HRUN_PROJECTS_FILE", "")
+	t.Setenv("HOME", "/tmp/fakehome")
+
+	dir := DefaultConfigDir()
+	if dir != "/tmp/fakehome/.hrun" {
+		t.Fatalf("DefaultConfigDir 应为 /tmp/fakehome/.hrun，实际得到 %s", dir)
+	}
+	if db := ResolveDBFile(dir); db != "/tmp/fakehome/.hrun/hrun.db" {
+		t.Fatalf("ResolveDBFile 应为 /tmp/fakehome/.hrun/hrun.db，实际得到 %s", db)
+	}
+
+	t.Setenv("HRUN_HOME", "/tmp/custom-hrun")
+	if got := DefaultConfigDir(); got != "/tmp/custom-hrun" {
+		t.Fatalf("HRUN_HOME 应生效，实际得到 %s", got)
+	}
+}
+
+func TestManyToManyTagsCRUDAndAutoTag(t *testing.T) {
+	store := newTestStore(t, "")
+	app, err := NewWebApp(store, "/opt/hrun/bin/hrun")
+	if err != nil {
+		t.Fatal(err)
+	}
+	hosts, _ := store.ListHosts()
+	localID := hosts[0].ID
+
+	// Create temp local dirs with go.mod + Dockerfile and pyproject.toml
+	goDir := filepath.Join(t.TempDir(), "svc-go")
+	pyDir := filepath.Join(t.TempDir(), "svc-py")
+	if err := os.MkdirAll(goDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(pyDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	_ = os.WriteFile(filepath.Join(goDir, "go.mod"), []byte("module test\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(goDir, "Dockerfile"), []byte("FROM scratch\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(pyDir, "pyproject.toml"), []byte("[project]\nname='x'\n"), 0o644)
+
+	// Create 2 projects with overlapping M:N tags
+	resp := performAPI(t, app, http.MethodPost, "/api/projects", app.Token(), fmt.Sprintf(
+		`{"name":"GoSvc","slug":"gosvc","locations":[{"hostId":%d,"path":%q}],"tags":["active","backend"]}`, localID, goDir))
+	if resp.Code != http.StatusCreated {
+		t.Fatalf("创建带标签项目失败：%d %s", resp.Code, resp.Body.String())
+	}
+	resp = performAPI(t, app, http.MethodPost, "/api/projects", app.Token(), fmt.Sprintf(
+		`{"name":"PySvc","slug":"pysvc","locations":[{"hostId":%d,"path":%q}],"tags":["active","ai"]}`, localID, pyDir))
+	if resp.Code != http.StatusCreated {
+		t.Fatalf("创建第二个带标签项目失败：%d %s", resp.Code, resp.Body.String())
+	}
+
+	// Run auto-tag
+	autoResp := performAPI(t, app, http.MethodPost, "/api/tags/auto", app.Token(), `{"apply":true}`)
+	if autoResp.Code != http.StatusOK {
+		t.Fatalf("自动打标失败：%d %s", autoResp.Code, autoResp.Body.String())
+	}
+	var report AutoTagReport
+	if err := json.Unmarshal(autoResp.Body.Bytes(), &report); err != nil {
+		t.Fatal(err)
+	}
+	if report.UpdatedProjects != 2 || report.AddedLinks < 3 {
+		t.Fatalf("自动打标结果不符预期：%+v", report)
+	}
+
+	// Verify analytics includes tag counts
+	an, err := store.ComputeAnalytics()
+	if err != nil {
+		t.Fatal(err)
+	}
+	tagMap := map[string]int{}
+	for _, ts := range an.ByTag {
+		tagMap[ts.TagName] = ts.ProjectCount
+	}
+	if tagMap["active"] != 2 || tagMap["go"] != 1 || tagMap["docker"] != 1 || tagMap["python"] != 1 {
+		t.Fatalf("标签统计异常：%+v", tagMap)
+	}
+
+	// Rename & delete tag via API (projects remain untouched)
+	tags, _ := store.ListTags()
+	var activeTag Tag
+	for _, tg := range tags {
+		if tg.Name == "active" {
+			activeTag = tg
+			break
+		}
+	}
+	updResp := performAPI(t, app, http.MethodPut, fmt.Sprintf("/api/tags/%d", activeTag.ID), app.Token(), `{"name":"core-active","color":"#10b981"}`)
+	if updResp.Code != http.StatusOK {
+		t.Fatalf("更新标签失败：%d %s", updResp.Code, updResp.Body.String())
+	}
+	delResp := performAPI(t, app, http.MethodDelete, fmt.Sprintf("/api/tags/%d", activeTag.ID), app.Token(), "")
+	if delResp.Code != http.StatusOK {
+		t.Fatalf("删除标签失败：%d %s", delResp.Code, delResp.Body.String())
+	}
+	projs, _ := store.ListProjects()
+	if len(projs) != 2 {
+		t.Fatalf("删除标签不应删除项目，当前项目数=%d", len(projs))
+	}
+}
+
+func TestDescriptionExtractionAndEnrich(t *testing.T) {
+	store := newTestStore(t, "")
+	app, err := NewWebApp(store, "/opt/hrun/bin/hrun")
+	if err != nil {
+		t.Fatal(err)
+	}
+	hosts, _ := store.ListHosts()
+	localID := hosts[0].ID
+
+	readmeDir := filepath.Join(t.TempDir(), "notify")
+	pkgDir := filepath.Join(t.TempDir(), "webtool")
+	_ = os.MkdirAll(readmeDir, 0o755)
+	_ = os.MkdirAll(pkgDir, 0o755)
+	_ = os.WriteFile(filepath.Join(readmeDir, "README.md"), []byte("---\ntitle: Notify\n---\n# Notify\n\n[![CI](https://example.com/ci.svg)](https://example.com)\n\n> 多渠道消息聚合与通知网关服务，支持 Webhook 与邮件推送。\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(pkgDir, "package.json"), []byte(`{"name":"webtool","description":"Lightweight CLI dashboard for managing workspaces"}`), 0o644)
+
+	if got := ExtractLocalDescription(readmeDir, "notify"); !strings.Contains(got, "多渠道消息聚合") {
+		t.Fatalf("README 简介提取异常：%q", got)
+	}
+	if got := ExtractLocalDescription(pkgDir, "webtool"); !strings.Contains(got, "Lightweight CLI dashboard") {
+		t.Fatalf("package.json 简介提取异常：%q", got)
+	}
+
+	p1, err := store.CreateProject(Project{
+		Slug: "notify", Name: "Notify",
+		Locations: []ProjectLocation{{HostID: localID, Path: readmeDir}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p2, err := store.CreateProject(Project{
+		Slug: "webtool", Name: "WebTool", Description: "Manual custom summary",
+		Locations: []ProjectLocation{{HostID: localID, Path: pkgDir}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Enrich missing descriptions only (should update p1, keep p2 manual description)
+	resp := performAPI(t, app, http.MethodPost, "/api/projects/enrich", app.Token(), `{"overwrite":false}`)
+	if resp.Code != http.StatusOK {
+		t.Fatalf("enrich API 失败：%d %s", resp.Code, resp.Body.String())
+	}
+	after1, _ := store.GetProject(p1.ID)
+	after2, _ := store.GetProject(p2.ID)
+	if !strings.Contains(after1.Description, "多渠道消息聚合") {
+		t.Fatalf("p1 简介未自动回填：%q", after1.Description)
+	}
+	if after2.Description != "Manual custom summary" {
+		t.Fatalf("p2 手动简介不应被覆盖：%q", after2.Description)
+	}
+}
+
+func TestHarnessesAPIAndSSHBootstrapHelpers(t *testing.T) {
+	store := newTestStore(t, "")
+	app, err := NewWebApp(store, "/opt/hrun/bin/hrun")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	resp := performAPI(t, app, http.MethodGet, "/api/harnesses", app.Token(), "")
+	if resp.Code != http.StatusOK {
+		t.Fatalf("GET /api/harnesses 失败：%d %s", resp.Code, resp.Body.String())
+	}
+	var payload struct {
+		Harnesses      []HarnessInfo `json:"harnesses"`
+		DefaultHarness string        `json:"defaultHarness"`
+	}
+	if err := json.Unmarshal(resp.Body.Bytes(), &payload); err != nil {
+		t.Fatal(err)
+	}
+	if len(payload.Harnesses) != 3 {
+		t.Fatalf("应返回 3 个 Harness，得到 %d", len(payload.Harnesses))
+	}
+
+	upd := performAPI(t, app, http.MethodPut, "/api/harnesses/default", app.Token(), `{"harness":"claude"}`)
+	if upd.Code != http.StatusOK {
+		t.Fatalf("设置默认 Harness 失败：%d %s", upd.Code, upd.Body.String())
+	}
+	if store.DefaultHarness() != "claude" {
+		t.Fatalf("默认 Harness 应更新为 claude，得到 %q", store.DefaultHarness())
+	}
+
+	// Verify SSH remote key install command is idempotent and cross-platform (GNU/BSD base64)
+	cmd := buildRemoteInstallKeyCommand("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAITest test@hrun")
+	if !strings.Contains(cmd, "authorized_keys") || !strings.Contains(cmd, "base64 -d") || !strings.Contains(cmd, "base64 -D") || !strings.Contains(cmd, "__HRUN_KEY_INSTALLED__") {
+		t.Fatalf("远端写入公钥脚本异常：%s", cmd)
+	}
+
+	// Verify resolveOrCreateBootstrapKey auto-generates id_ed25519 in an empty HOME/.ssh
+	tmpHome := t.TempDir()
+	t.Setenv("HOME", tmpHome)
+	priv, pub, content, generated, err := resolveOrCreateBootstrapKey(Host{Kind: HostKindSSH}, "")
+	if err != nil {
+		t.Fatalf("自动生成 bootstrap SSH key 失败：%v", err)
+	}
+	if !generated || priv != "~/.ssh/id_ed25519" || pub != "~/.ssh/id_ed25519.pub" || !strings.HasPrefix(content, "ssh-ed25519 ") {
+		t.Fatalf("自动生成的 Key 信息异常：priv=%q pub=%q generated=%v", priv, pub, generated)
+	}
+}

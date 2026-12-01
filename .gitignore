@@ -1,0 +1,23 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Build artifacts
+/hrun
+/bin/
+/dist/
+*.test
+*.out
+coverage.txt
+
+# Local SQLite databases & runtime state
+*.db
+*.db-shm
+*.db-wal
+*.web.json
+.env
+.env.*

@@ -1,0 +1,144 @@
+# HRun
+
+> **Harness Run** — A single-binary Go CLI & local Linear-style Web workspace for multi-machine AI coding (`agy`, `kimi`, `claude`) across your Local Mac and remote SSH hosts.
+
+[English](./README.md) · [简体中文](./README.zh-CN.md)
+
+[![CI](https://github.com/ice5kysl/hrun/actions/workflows/ci.yml/badge.svg)](https://github.com/ice5kysl/hrun/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/ice5kysl/hrun)](https://github.com/ice5kysl/hrun/releases)
+[![Go Version](https://img.shields.io/badge/Go-1.22+-00ADD8?logo=go&logoColor=white)](https://go.dev/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-6366f1.svg)](./LICENSE)
+
+---
+
+## Why HRun?
+
+When you develop with AI coding harnesses (`agy`, `kimi`, `claude`) across a laptop and one or more remote dev/GPU servers, jumping into the right directory, keeping remote sessions alive over disconnects, managing SSH keys, and switching active VPN proxies quickly gets repetitive.
+
+**HRun** unifies your multi-machine project inventory into **one zero-CGO Go binary** backed by a local SQLite database (`~/.hrun/hrun.db`):
+
+- **Single Binary (`hrun`)**: CLI + embedded Web workspace (`hrun web`), zero external runtime dependencies, zero CDN assets.
+- **Local + Remote Multi-Endpoint**:
+  - **Local Mac (`local`)**: Launches Ghostty directly in the project directory (no SSH, no `screen`).
+  - **Remote SSH (`ssh`)**: Wraps the harness in `screen -xRR` so closing your laptop or losing Wi-Fi never kills your agent session.
+- **One-Time Password SSH Key Bootstrap**: Adding a brand-new SSH host? Enter the SSH password once — HRun automatically picks or generates an Ed25519 key in `~/.ssh/`, pushes the public key to `~/.ssh/authorized_keys`, verifies passwordless key login, and discards the password immediately (never saved to disk or SQLite).
+- **Groups, 2-Level Subprojects & M:N Tags**: Organize repos with single-owner groups, parent/child subprojects, many-to-many colored tags, semantic smart grouping, and local tech-stack auto-tagging (`go`, `python`, `typescript`, `docker`, `multi-host`, etc.).
+- **Slide-Over Directory Scan & Auto-Describe**: Scan local and remote code roots, automatically merge cross-machine Git clones by normalized remote URL, and extract concise project summaries from `README.md` / manifests (`package.json`, `pyproject.toml`, `Cargo.toml`, etc.).
+- **Auto VPN Proxy Detection**: Configure reusable proxy profiles (e.g. Clash, V2Ray) and let HRun automatically inject whichever local or remote proxy port is listening at launch time.
+- **Rich Visual Analytics & Bilingual UI**: Built-in SVG charts (group donut, 4-KPI health rings, stacked breakdowns, 14-day launch trend), deep-linked SPA URLs (`/projects`, `/groups`, `/tags`, `/hosts`, `/harnesses`, `/analytics`, `/about`), Light/Auto/Dark themes, and instant English / 中文 switching.
+
+---
+
+## Quick Install
+
+### Option 1: One-Line Installer (Recommended)
+
+Downloads the prebuilt binary for macOS/Linux (`arm64` / `amd64`), or automatically falls back to `go install`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ice5kysl/hrun/main/install.sh | bash
+```
+
+### Option 2: `go install` (Go 1.22+)
+
+```bash
+go install github.com/ice5kysl/hrun/cmd/hrun@latest
+```
+
+### Option 3: Build from Source
+
+```bash
+git clone https://github.com/ice5kysl/hrun.git
+cd hrun
+./install.sh
+```
+
+> Ensure `~/.local/bin` (or `$(go env GOPATH)/bin`) is in your `PATH`.
+
+---
+
+## 30-Second Quick Start
+
+```bash
+hrun web
+```
+
+1. Open the printed `http://127.0.0.1:8765/?token=...` URL in your browser.
+2. Go to **Endpoints (`/hosts`)** to configure your local scan root (e.g. `~/Codes`) and optionally add a remote SSH host (enter a one-time password to set up keyless Ed25519 login automatically).
+3. Click **Scan Dirs** (slide-over drawer) to discover your projects, auto-merge cross-machine Git repos, and import them with auto-extracted descriptions.
+4. Click any endpoint pill or press `Enter` to launch Ghostty + your AI harness immediately — or launch from any terminal with `hrun <slug>`.
+
+---
+
+## CLI Reference
+
+```bash
+hrun                                             # Interactive project & endpoint picker
+hrun -l                                          # List all projects, groups, tags & endpoints
+hrun -l --tag go                                 # Filter project list by tag
+hrun myapp                                       # Launch myapp on its default endpoint
+hrun myapp@local                                 # Launch myapp directly on Local Mac
+hrun myapp/client@dev-server                     # Launch a subproject on a specific SSH host
+hrun -a claude myapp                             # Override harness for this session (agy|kimi|claude)
+hrun -p Clash myapp                              # Override proxy policy (auto|none|<profile>)
+hrun -H local /path/to/project                   # Launch any local absolute path directly
+hrun web [--port 8765] [--no-browser]            # Start the local Web workspace
+hrun scan [--import] [--host <name>]             # Scan configured roots & optionally import
+hrun group [--strategy smart|root|git] [--apply] # Preview or apply smart grouping
+hrun tag [--auto] [--apply]                      # List tags or auto-detect tech stacks
+hrun tag myapp active,go                         # Attach tags to a project
+hrun enrich [--all]                              # Extract descriptions from README / manifests
+hrun --version                                   # Print version
+```
+
+### Environment Variables
+
+| Variable | Description | Default |
+| --- | --- | --- |
+| `HRUN_HOME` | Data directory | `~/.hrun` |
+| `HRUN_DB_FILE` | Explicit SQLite database file path | `~/.hrun/hrun.db` |
+| `HRUN_HOST` | Default CLI target host | `user@dev-server` |
+| `HRUN_HARNESS` | Default CLI harness (`agy` / `kimi` / `claude`) | `agy` |
+| `HRUN_PROXY` | Override proxy policy (`auto` / `none` / profile) | Per-host setting |
+| `HRUN_TAB_TITLE` | Set to `0` to disable automatic tab titles | Enabled |
+
+---
+
+## Harness Commands & Session Recovery
+
+| Harness | Command |
+| --- | --- |
+| `agy` | `agy --dangerously-skip-permissions` |
+| `kimi` | `kimi --auto` |
+| `claude` | `claude --dangerously-skip-permissions` |
+
+> These launch flags enable autonomous tool execution — only use them in trusted project directories.
+
+- **Detach from a remote `screen` session**: Press `Ctrl+A`, then `D`.
+- **Reattach after disconnect**: Re-run the same `hrun` command or click the endpoint button in Web UI.
+- **End session cleanly**: Run `/exit` inside the harness.
+
+---
+
+## Security Model
+
+- **Localhost-only Web server**: Binds strictly to `127.0.0.1` with a per-launch random 256-bit token verified via `HttpOnly` cookie and `X-HRun-Token` header.
+- **No private keys or passwords in SQLite**: SSH private keys remain exclusively in `~/.ssh/` (`0600`). One-time SSH bootstrap passwords are passed transiently in memory/environment to push your public key and are never logged or persisted.
+- **Database permissions**: `~/.hrun/hrun.db` and runtime state files are created with `0600` permissions.
+
+---
+
+## Development & Testing
+
+```bash
+go vet ./...
+go test -race -v ./...
+bash tests/web_e2e.sh
+```
+
+---
+
+## Author & License
+
+Created by **[ice5kysl](https://github.com/ice5kysl)**.  
+Licensed under the [MIT License](./LICENSE).
