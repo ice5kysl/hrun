@@ -6,23 +6,63 @@
   <title>HRun — Multi-Machine AI Coding Workspace & CLI</title>
   <meta name="description" content="Single-binary Go CLI & local Linear-style Web workspace for multi-machine AI coding (agy, kimi, claude) across Local Mac and remote SSH hosts.">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23636ef2'/%3E%3Cstop offset='100%25' stop-color='%233d46b8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Crect x='4.8' y='5.2' width='22.4' height='21.6' rx='4.2' fill='rgba(10,12,30,0.22)' stroke='%23ffffff' stroke-opacity='.92' stroke-width='1.5'/%3E%3Crect x='7.8' y='8.2' width='7.2' height='15.6' rx='1.8' fill='%23ffffff' fill-opacity='.95'/%3E%3Crect x='17' y='8.2' width='7.2' height='6.8' rx='1.8' fill='%23ffffff' fill-opacity='.72'/%3E%3Crect x='17' y='17' width='7.2' height='6.8' rx='1.8' fill='%23ffffff' fill-opacity='.44' stroke='%23ffffff' stroke-opacity='.75' stroke-width='.9'/%3E%3C/svg%3E">
+  <script>
+    (function () {
+      var p = localStorage.getItem("hrun_docs_theme") || "auto";
+      var dark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      document.documentElement.dataset.theme = (p === "light" || p === "dark") ? p : (dark ? "dark" : "light");
+    })();
+  </script>
   <style>
     :root {
+      color-scheme: dark;
       --bg: #0b0c10;
       --bg-elev: #12141b;
       --bg-card: #151821;
+      --bg-nav: rgba(11, 12, 16, 0.78);
+      --bg-bar: rgba(255, 255, 255, 0.03);
       --bg-code: #0e1016;
+      --code-text: #dbe2ff;
       --border: rgba(255, 255, 255, 0.085);
       --border-strong: rgba(255, 255, 255, 0.16);
       --text: #f3f4f8;
       --text-2: #b4b9c8;
       --text-3: #7c8398;
-      --accent: #6c77f0;
+      --accent: #636ef2;
       --accent-2: #8b95ff;
       --accent-tint: rgba(108, 119, 240, 0.14);
+      --hero-glow: rgba(108, 119, 240, 0.22);
+      --h1-grad: linear-gradient(180deg, #ffffff 10%, #aeb6d0 100%);
+      --shadow-install: 0 18px 48px rgba(0, 0, 0, 0.45);
+      --shadow-window: 0 32px 90px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255,255,255,0.03) inset;
+      --shadow-card: none;
       --green: #34d399;
       --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", "PingFang SC", sans-serif;
       --font-mono: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, monospace;
+    }
+    html[data-theme="light"] {
+      color-scheme: light;
+      --bg: #f7f8fa;
+      --bg-elev: #ffffff;
+      --bg-card: #ffffff;
+      --bg-nav: rgba(247, 248, 250, 0.86);
+      --bg-bar: #f1f3f7;
+      --bg-code: #12141c;
+      --code-text: #e2e8ff;
+      --border: rgba(15, 23, 42, 0.085);
+      --border-strong: rgba(15, 23, 42, 0.16);
+      --text: #0f172a;
+      --text-2: #475569;
+      --text-3: #64748b;
+      --accent: #525ed8;
+      --accent-2: #4f46e5;
+      --accent-tint: rgba(82, 94, 216, 0.10);
+      --hero-glow: rgba(99, 102, 241, 0.14);
+      --h1-grad: linear-gradient(180deg, #0f172a 15%, #475569 100%);
+      --shadow-install: 0 14px 36px rgba(15, 23, 42, 0.08);
+      --shadow-window: 0 24px 72px rgba(15, 23, 42, 0.14), 0 0 0 1px rgba(15, 23, 42, 0.04);
+      --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04);
+      --green: #059669;
     }
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; }
@@ -30,11 +70,12 @@
       margin: 0;
       font-family: var(--font-sans);
       background:
-        radial-gradient(900px 460px at 50% -80px, rgba(108, 119, 240, 0.22), transparent 68%),
+        radial-gradient(900px 460px at 50% -80px, var(--hero-glow), transparent 68%),
         var(--bg);
       color: var(--text);
       -webkit-font-smoothing: antialiased;
       line-height: 1.6;
+      transition: background-color 0.2s ease, color 0.2s ease;
     }
     a { color: inherit; text-decoration: none; }
     .container { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
@@ -45,7 +86,7 @@
       top: 0;
       z-index: 30;
       backdrop-filter: blur(14px);
-      background: rgba(11, 12, 16, 0.78);
+      background: var(--bg-nav);
       border-bottom: 1px solid var(--border);
     }
     .nav-inner {
@@ -59,7 +100,34 @@
     .brand svg { width: 28px; height: 28px; }
     .nav-links { display: flex; align-items: center; gap: 20px; font-size: 13.5px; color: var(--text-2); }
     .nav-links a:hover { color: var(--text); }
-    .nav-right { display: flex; align-items: center; gap: 10px; }
+    .nav-right { display: flex; align-items: center; gap: 8px; }
+    .theme-seg {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px;
+      height: 32px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+      gap: 2px;
+    }
+    .theme-seg-btn {
+      width: 26px;
+      height: 26px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--text-3);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+    .theme-seg-btn:hover { color: var(--text); }
+    .theme-seg-btn.active {
+      background: var(--accent-tint);
+      color: var(--accent-2);
+    }
     .pill-btn {
       display: inline-flex;
       align-items: center;
@@ -81,9 +149,9 @@
       border-color: transparent;
       color: #fff;
       font-weight: 560;
-      box-shadow: 0 1px 0 rgba(255,255,255,0.2) inset, 0 8px 24px rgba(108, 119, 240, 0.28);
+      box-shadow: 0 1px 0 rgba(255,255,255,0.2) inset, 0 8px 24px rgba(108, 119, 240, 0.24);
     }
-    .pill-btn.primary:hover { background: #5d68e6; color: #fff; }
+    .pill-btn.primary:hover { background: #525ed8; color: #fff; }
 
     /* Hero */
     .hero { padding: 84px 0 44px; text-align: center; }
@@ -93,7 +161,7 @@
       gap: 8px;
       padding: 5px 12px;
       border-radius: 999px;
-      border: 1px solid rgba(108, 119, 240, 0.35);
+      border: 1px solid rgba(108, 119, 240, 0.32);
       background: var(--accent-tint);
       color: var(--accent-2);
       font-size: 12.5px;
@@ -108,7 +176,7 @@
       font-weight: 700;
       line-height: 1.1;
       letter-spacing: -0.035em;
-      background: linear-gradient(180deg, #ffffff 10%, #aeb6d0 100%);
+      background: var(--h1-grad);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
     }
@@ -129,14 +197,14 @@
       padding: 10px 12px 10px 16px;
       border-radius: 12px;
       border: 1px solid var(--border-strong);
-      background: var(--bg-code);
-      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+      background: var(--bg-elev);
+      box-shadow: var(--shadow-install);
       font-family: var(--font-mono);
       font-size: 13px;
-      color: #dbe2ff;
+      color: var(--text);
     }
     .install-cmd { overflow-x: auto; white-space: nowrap; text-align: left; }
-    .install-cmd .prompt { color: var(--text-3); margin-right: 8px; user-select: none; }
+    .install-cmd .prompt { color: var(--accent-2); margin-right: 8px; user-select: none; font-weight: 600; }
     .hero-actions {
       display: flex;
       align-items: center;
@@ -182,14 +250,15 @@
     .tab-btn.active {
       background: var(--accent-tint);
       border-color: rgba(108, 119, 240, 0.5);
-      color: #fff;
+      color: var(--accent-2);
+      font-weight: 560;
     }
     .window-frame {
       border-radius: 14px;
       border: 1px solid var(--border-strong);
       background: var(--bg-card);
       overflow: hidden;
-      box-shadow: 0 32px 90px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255,255,255,0.03) inset;
+      box-shadow: var(--shadow-window);
     }
     .window-bar {
       height: 36px;
@@ -197,7 +266,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      background: rgba(255, 255, 255, 0.03);
+      background: var(--bg-bar);
       border-bottom: 1px solid var(--border);
       font-family: var(--font-mono);
       font-size: 12px;
@@ -233,6 +302,7 @@
       border-radius: 12px;
       border: 1px solid var(--border);
       background: var(--bg-card);
+      box-shadow: var(--shadow-card);
       transition: border-color 0.16s ease, transform 0.16s ease;
     }
     .card:hover { border-color: var(--border-strong); transform: translateY(-2px); }
@@ -257,10 +327,16 @@
       overflow: hidden;
       font-family: var(--font-mono);
       font-size: 13px;
+      box-shadow: var(--shadow-card);
     }
-    .terminal-body { padding: 18px 20px; overflow-x: auto; line-height: 1.85; color: #dbe2ff; }
-    .terminal-body .c { color: var(--text-3); }
-    .terminal-body .p { color: var(--accent-2); }
+    .terminal .window-bar {
+      background: rgba(255, 255, 255, 0.04);
+      border-bottom-color: rgba(255, 255, 255, 0.08);
+      color: #8b93ab;
+    }
+    .terminal-body { padding: 18px 20px; overflow-x: auto; line-height: 1.85; color: var(--code-text); }
+    .terminal-body .c { color: #7c859e; }
+    .terminal-body .p { color: #8b95ff; }
 
     /* Steps */
     .step-num {
@@ -328,6 +404,17 @@
         <a href="https://github.com/ice5kysl/hrun/releases" target="_blank" rel="noopener" data-t="nav.releases">Releases</a>
       </div>
       <div class="nav-right">
+        <div class="theme-seg" role="group" aria-label="Theme">
+          <button class="theme-seg-btn" type="button" data-theme-pref="light" title="Light">
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="3" stroke="currentColor" stroke-width="1.4"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg>
+          </button>
+          <button class="theme-seg-btn active" type="button" data-theme-pref="auto" title="System">
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><rect x="2" y="2.8" width="12" height="8.2" rx="1.4" stroke="currentColor" stroke-width="1.35"/><path d="M5.5 13.5h5M8 11v2.5" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg>
+          </button>
+          <button class="theme-seg-btn" type="button" data-theme-pref="dark" title="Dark">
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M13.2 9.9A5.4 5.4 0 0 1 6.1 2.8a5.6 5.6 0 1 0 7.1 7.1Z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
         <button class="pill-btn" id="lang-btn" type="button">中文</button>
         <a class="pill-btn primary" href="https://github.com/ice5kysl/hrun" target="_blank" rel="noopener">
           <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
@@ -571,8 +658,37 @@
       "hosts-light": { src: "./assets/hosts-light.png", url: "http://127.0.0.1:8765/hosts", cap: "shot.cap4" }
     };
 
-    let lang = (navigator.language || "").toLowerCase().startsWith("zh") ? "zh" : "en";
-    let currentShot = "projects-dark";
+    const systemDarkMedia = window.matchMedia("(prefers-color-scheme: dark)");
+    let themePref = localStorage.getItem("hrun_docs_theme") || "auto";
+    let lang = localStorage.getItem("hrun_docs_lang") || ((navigator.language || "").toLowerCase().startsWith("zh") ? "zh" : "en");
+    let currentShot = resolveTheme(themePref) === "light" ? "projects-detail-light" : "projects-dark";
+
+    function resolveTheme(pref) {
+      if (pref === "light" || pref === "dark") return pref;
+      return systemDarkMedia.matches ? "dark" : "light";
+    }
+
+    function applyTheme(pref, persist = true) {
+      themePref = (pref === "light" || pref === "dark" || pref === "auto") ? pref : "auto";
+      if (persist) localStorage.setItem("hrun_docs_theme", themePref);
+      document.documentElement.dataset.theme = resolveTheme(themePref);
+      document.querySelectorAll("[data-theme-pref]").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.themePref === themePref);
+      });
+    }
+
+    systemDarkMedia.addEventListener("change", () => {
+      if (themePref === "auto") applyTheme("auto", false);
+    });
+
+    function selectShot(key) {
+      if (!SHOTS[key]) return;
+      currentShot = key;
+      document.querySelectorAll("[data-shot]").forEach(b => b.classList.toggle("active", b.dataset.shot === key));
+      document.querySelector("#shot-img").src = SHOTS[key].src;
+      document.querySelector("#shot-url").textContent = SHOTS[key].url;
+      document.querySelector("#shot-caption").textContent = DICT[lang][SHOTS[key].cap];
+    }
 
     function applyLang() {
       const d = DICT[lang];
@@ -583,21 +699,26 @@
       });
       document.querySelector("#shot-caption").textContent = d[SHOTS[currentShot].cap];
       document.querySelector("#lang-btn").textContent = lang === "zh" ? "EN" : "中文";
+      const titles = lang === "zh"
+        ? { light: "浅色主题", auto: "跟随系统", dark: "深色主题" }
+        : { light: "Light theme", auto: "Follow system", dark: "Dark theme" };
+      document.querySelectorAll("[data-theme-pref]").forEach(btn => {
+        btn.title = titles[btn.dataset.themePref] || "";
+      });
     }
+
+    document.querySelectorAll("[data-theme-pref]").forEach(btn => {
+      btn.addEventListener("click", () => applyTheme(btn.dataset.themePref, true));
+    });
 
     document.querySelector("#lang-btn").addEventListener("click", () => {
       lang = lang === "zh" ? "en" : "zh";
+      localStorage.setItem("hrun_docs_lang", lang);
       applyLang();
     });
 
     document.querySelectorAll("[data-shot]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        currentShot = btn.dataset.shot;
-        document.querySelectorAll("[data-shot]").forEach(b => b.classList.toggle("active", b === btn));
-        document.querySelector("#shot-img").src = SHOTS[currentShot].src;
-        document.querySelector("#shot-url").textContent = SHOTS[currentShot].url;
-        document.querySelector("#shot-caption").textContent = DICT[lang][SHOTS[currentShot].cap];
-      });
+      btn.addEventListener("click", () => selectShot(btn.dataset.shot));
     });
 
     document.querySelector("#copy-install").addEventListener("click", async () => {
@@ -608,6 +729,8 @@
       setTimeout(() => { btn.textContent = DICT[lang]["hero.copy"]; }, 1800);
     });
 
+    applyTheme(themePref, false);
+    selectShot(currentShot);
     applyLang();
   </script>
 </body>

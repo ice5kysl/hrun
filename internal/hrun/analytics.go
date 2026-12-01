@@ -21,6 +21,8 @@ type AnalyticsOverview struct {
 	MissingDescCount   int `json:"missingDescCount"`
 	TaggedCount        int `json:"taggedCount"`
 	StarredCount       int `json:"starredCount"`
+	HighPriorityCount  int `json:"highPriorityCount"`
+	ActiveCount        int `json:"activeCount"`
 	ArchivedCount      int `json:"archivedCount"`
 	DeprecatedCount    int `json:"deprecatedCount"`
 	UngroupedCount     int `json:"ungroupedCount"`
@@ -39,14 +41,16 @@ type HostStat struct {
 }
 
 type GroupStat struct {
-	GroupID       *int64 `json:"groupId"`
-	GroupName     string `json:"groupName"`
-	TopCount      int    `json:"topCount"`
-	SubCount      int    `json:"subCount"`
-	TotalCount    int    `json:"totalCount"`
-	MultiHostCnt  int    `json:"multiHostCount"`
-	WithGitCount  int    `json:"withGitCount"`
-	WithDescCount int    `json:"withDescCount"`
+	GroupID         *int64 `json:"groupId"`
+	GroupName       string `json:"groupName"`
+	TopCount        int    `json:"topCount"`
+	SubCount        int    `json:"subCount"`
+	TotalCount      int    `json:"totalCount"`
+	MultiHostCnt    int    `json:"multiHostCount"`
+	WithGitCount    int    `json:"withGitCount"`
+	WithDescCount   int    `json:"withDescCount"`
+	StarredCount    int    `json:"starredCount"`
+	DeprecatedCount int    `json:"deprecatedCount"`
 }
 
 type HarnessStat struct {
@@ -67,11 +71,23 @@ type GitProviderStat struct {
 	ProjectCount int    `json:"projectCount"`
 }
 
+type PriorityStat struct {
+	Priority     int `json:"priority"`
+	ProjectCount int `json:"projectCount"`
+}
+
+type StatusStat struct {
+	Status       string `json:"status"`
+	ProjectCount int    `json:"projectCount"`
+}
+
 type ProjectAuditItem struct {
 	ID         int64    `json:"id"`
 	Slug       string   `json:"slug"`
 	Name       string   `json:"name"`
 	IsSub      bool     `json:"isSub"`
+	Priority   int      `json:"priority"`
+	Status     string   `json:"status"`
 	HostNames  []string `json:"hostNames"`
 	GitURL     string   `json:"gitUrl"`
 	LaunchCnt  int      `json:"launchCount"`
@@ -100,10 +116,14 @@ type AnalyticsReport struct {
 	ByGroup         []GroupStat         `json:"byGroup"`
 	ByHarness       []HarnessStat       `json:"byHarness"`
 	ByTag           []TagStat           `json:"byTag"`
+	ByPriority      []PriorityStat      `json:"byPriority"`
+	ByStatus        []StatusStat        `json:"byStatus"`
 	ByGitProvider   []GitProviderStat   `json:"byGitProvider"`
 	MultiHostList   []ProjectAuditItem  `json:"multiHostList"`
+	StarredList     []ProjectAuditItem  `json:"starredList"`
 	MissingGitList  []ProjectAuditItem  `json:"missingGitList"`
 	MissingDescList []ProjectAuditItem  `json:"missingDescList"`
+	ArchivedList    []ProjectAuditItem  `json:"archivedList"`
 	DeprecatedList  []ProjectAuditItem  `json:"deprecatedList"`
 	TopLaunched     []ProjectAuditItem  `json:"topLaunched"`
 	DailyTrend      []DailyLaunchPoint  `json:"dailyTrend"`
@@ -167,9 +187,12 @@ func (s *Store) ComputeAnalytics() (AnalyticsReport, error) {
 	}
 
 	multiHostList := []ProjectAuditItem{}
+	starredList := []ProjectAuditItem{}
 	missingGitList := []ProjectAuditItem{}
 	missingDescList := []ProjectAuditItem{}
+	archivedList := []ProjectAuditItem{}
 	deprecatedList := []ProjectAuditItem{}
+	priorityCounts := map[int]int{}
 	gitProviderMap := map[string]int{}
 
 	// Track which parent projects have children with Git URLs so composite workspace folders aren't falsely flagged as missing Git.
@@ -256,6 +279,8 @@ func (s *Store) ComputeAnalytics() (AnalyticsReport, error) {
 				Slug:      p.Slug,
 				Name:      p.Name,
 				IsSub:     isSub,
+				Priority:  p.Priority,
+				Status:    p.Status,
 				HostNames: hostNames,
 				GitURL:    p.GitURL,
 			})
@@ -290,20 +315,54 @@ func (s *Store) ComputeAnalytics() (AnalyticsReport, error) {
 			}
 		}
 
+		priorityCounts[p.Priority]++
 		if p.Priority > 0 {
 			overview.StarredCount++
+			if gs != nil {
+				gs.StarredCount++
+			}
+			if p.Priority >= 4 {
+				overview.HighPriorityCount++
+			}
+			starredList = append(starredList, ProjectAuditItem{
+				ID:        p.ID,
+				Slug:      p.Slug,
+				Name:      p.Name,
+				IsSub:     isSub,
+				Priority:  p.Priority,
+				Status:    p.Status,
+				HostNames: hostNames,
+				GitURL:    p.GitURL,
+			})
 		}
-		if p.Status == ProjectStatusArchived {
+		switch p.Status {
+		case ProjectStatusArchived:
 			overview.ArchivedCount++
-		} else if p.Status == ProjectStatusDeprecated {
+			archivedList = append(archivedList, ProjectAuditItem{
+				ID:        p.ID,
+				Slug:      p.Slug,
+				Name:      p.Name,
+				IsSub:     isSub,
+				Priority:  p.Priority,
+				Status:    p.Status,
+				HostNames: hostNames,
+			})
+		case ProjectStatusDeprecated:
 			overview.DeprecatedCount++
+			if gs != nil {
+				gs.DeprecatedCount++
+			}
 			deprecatedList = append(deprecatedList, ProjectAuditItem{
 				ID:        p.ID,
 				Slug:      p.Slug,
 				Name:      p.Name,
 				IsSub:     isSub,
+				Priority:  p.Priority,
+				Status:    p.Status,
 				HostNames: hostNames,
 			})
+		default:
+			overview.ActiveCount++
 		}
 
 		if strings.TrimSpace(p.Description) != "" {
@@ -457,16 +516,39 @@ func (s *Store) ComputeAnalytics() (AnalyticsReport, error) {
 		return byGitProvider[i].Provider < byGitProvider[j].Provider
 	})
 
+	byPriority := make([]PriorityStat, 0, 6)
+	for prio := 5; prio >= 0; prio-- {
+		byPriority = append(byPriority, PriorityStat{Priority: prio, ProjectCount: priorityCounts[prio]})
+	}
+	byStatus := []StatusStat{
+		{Status: ProjectStatusActive, ProjectCount: overview.ActiveCount},
+		{Status: ProjectStatusArchived, ProjectCount: overview.ArchivedCount},
+		{Status: ProjectStatusDeprecated, ProjectCount: overview.DeprecatedCount},
+	}
+	sort.Slice(starredList, func(i, j int) bool {
+		if starredList[i].Priority != starredList[j].Priority {
+			return starredList[i].Priority > starredList[j].Priority
+		}
+		return strings.ToLower(starredList[i].Name) < strings.ToLower(starredList[j].Name)
+	})
+	if len(starredList) > 12 {
+		starredList = starredList[:12]
+	}
+
 	return AnalyticsReport{
 		Overview:        overview,
 		ByHost:          byHost,
 		ByGroup:         byGroup,
 		ByHarness:       byHarness,
 		ByTag:           byTag,
+		ByPriority:      byPriority,
+		ByStatus:        byStatus,
 		ByGitProvider:   byGitProvider,
 		MultiHostList:   multiHostList,
+		StarredList:     starredList,
 		MissingGitList:  missingGitList,
 		MissingDescList: missingDescList,
+		ArchivedList:    archivedList,
 		DeprecatedList:  deprecatedList,
 		TopLaunched:     topLaunched,
 		DailyTrend:      dailyTrend,

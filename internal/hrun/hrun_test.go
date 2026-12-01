@@ -826,11 +826,12 @@ func TestProjectPrioritySortingAndStatusPatch(t *testing.T) {
 	if err := json.Unmarshal(anResp.Body.Bytes(), &report); err != nil {
 		t.Fatal(err)
 	}
-	if report.Overview.StarredCount != 3 || report.Overview.ArchivedCount != 1 || report.Overview.DeprecatedCount != 1 {
+	if report.Overview.StarredCount != 3 || report.Overview.HighPriorityCount != 3 || report.Overview.ActiveCount != 1 || report.Overview.ArchivedCount != 1 || report.Overview.DeprecatedCount != 1 {
 		t.Fatalf("Analytics 概览统计异常：%+v", report.Overview)
 	}
-	if len(report.DeprecatedList) != 1 || report.DeprecatedList[0].ID != pBeta.ID {
-		t.Fatalf("Analytics DeprecatedList 异常：%+v", report.DeprecatedList)
+	if len(report.ByPriority) != 6 || len(report.ByStatus) != 3 || len(report.StarredList) != 3 || len(report.ArchivedList) != 1 || len(report.DeprecatedList) != 1 || report.DeprecatedList[0].ID != pBeta.ID {
+		t.Fatalf("Analytics 星级/状态分布异常：prio=%+v status=%+v starred=%d archived=%d deprecated=%d",
+			report.ByPriority, report.ByStatus, len(report.StarredList), len(report.ArchivedList), len(report.DeprecatedList))
 	}
 }
 

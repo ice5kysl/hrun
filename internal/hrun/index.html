@@ -1426,10 +1426,34 @@
     /* Analytics View (Rich SVG Dashboard) */
     .kpi-grid {
       display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
+      grid-template-columns: repeat(6, minmax(0, 1fr));
       gap: 11px;
       margin-bottom: 14px;
     }
+    @media (max-width: 1220px) { .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 720px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .status-tiles-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 9px;
+      margin-top: 12px;
+    }
+    .status-tile {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 11px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface-head);
+      text-align: left;
+      cursor: pointer;
+      transition: border-color 0.12s ease, background 0.12s ease, transform 0.12s ease;
+    }
+    .status-tile:hover { border-color: var(--border-strong); background: var(--bg-hover); transform: translateY(-1px); }
+    .status-tile-head { display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; color: var(--text-tertiary); }
+    .status-tile-val { font-family: var(--font-mono); font-size: 20px; font-weight: 620; color: var(--text-primary); line-height: 1.15; }
+    .status-tile-pct { font-family: var(--font-mono); font-size: 11px; color: var(--text-quaternary); }
     .kpi-card {
       padding: 14px 15px;
       border-radius: 10px;
@@ -3356,7 +3380,20 @@
         "filter.dimStatus": "状态",
         "detail.starClearHint": "点击当前星级可取消标星",
         "an.tabDeprecated": "已废弃 ({count})",
+        "an.tabArchived": "已归档 ({count})",
         "an.auditDeprecatedOk": "✓ 当前没有标记为已废弃待清理的项目。",
+        "an.auditArchivedOk": "✓ 当前没有已归档的项目。",
+        "an.kpiStarred": "标星与状态",
+        "an.kpiStarredSub": "{high} 个 4–5★ · {archived} 归档 · {deprecated} 废弃",
+        "an.priorityTitle": "重要度星级分布",
+        "an.priorityCount": "{count} 个已标星",
+        "an.starredSpotlight": "重点项目精选",
+        "an.starredEmpty": "在项目详情抽屉顶部可一键打 1–5 星，重要项目会自动置顶并出现在这里。",
+        "an.lifecycleTitle": "生命周期状态",
+        "an.lifecycleSub": "点击状态直达筛选",
+        "an.lifecycleNote": "建议定期检视「已归档」与「已废弃」项目，保持多机目录整洁。",
+        "an.colStarred": "标星",
+        "an.colDeprecated": "废弃",
         "toast.priorityUpdated": "已更新「{name}」重要度",
         "toast.statusUpdated": "已将「{name}」状态更新为 {status}",
         "toast.defaultHostUpdated": "已将「{name}」默认端设为 {host}",
@@ -3890,7 +3927,20 @@
         "filter.dimStatus": "Status",
         "detail.starClearHint": "Click active star to clear",
         "an.tabDeprecated": "Deprecated ({count})",
+        "an.tabArchived": "Archived ({count})",
         "an.auditDeprecatedOk": "✓ No deprecated projects pending cleanup.",
+        "an.auditArchivedOk": "✓ No archived projects.",
+        "an.kpiStarred": "Starred & Status",
+        "an.kpiStarredSub": "{high} 4–5★ · {archived} archived · {deprecated} deprecated",
+        "an.priorityTitle": "Importance (Stars)",
+        "an.priorityCount": "{count} starred",
+        "an.starredSpotlight": "High-Priority Spotlight",
+        "an.starredEmpty": "Rate important projects 1–5 stars in the detail drawer to pin them to the top and track them here.",
+        "an.lifecycleTitle": "Lifecycle Status",
+        "an.lifecycleSub": "Click to filter",
+        "an.lifecycleNote": "Review archived and deprecated repositories periodically to keep your machines tidy.",
+        "an.colStarred": "Stars",
+        "an.colDeprecated": "Depr.",
         "toast.priorityUpdated": "Updated priority for \"{name}\"",
         "toast.statusUpdated": "Marked \"{name}\" as {status}",
         "toast.defaultHostUpdated": "Set default endpoint for \"{name}\" to {host}",
@@ -6750,10 +6800,26 @@
 
       const tagsList = data.byTag || [];
       const maxTag = Math.max(1, ...tagsList.map(x => x.projectCount));
-      const auditTab = state.auditTab === "desc" ? "desc" : (state.auditTab === "deprecated" ? "deprecated" : "git");
+      const prioList = data.byPriority || [5, 4, 3, 2, 1, 0].map(p => ({ priority: p, projectCount: 0 }));
+      const maxPrio = Math.max(1, ...prioList.map(x => x.projectCount));
+      const activeCnt = ov.activeCount ?? Math.max(0, ov.totalProjects - (ov.archivedCount || 0) - (ov.deprecatedCount || 0));
+      const archivedCnt = ov.archivedCount || 0;
+      const deprecatedCnt = ov.deprecatedCount || 0;
+      const activePct = ov.totalProjects > 0 ? Math.round((activeCnt / ov.totalProjects) * 100) : 0;
+      const archivedPct = ov.totalProjects > 0 ? Math.round((archivedCnt / ov.totalProjects) * 100) : 0;
+      const deprecatedPct = ov.totalProjects > 0 ? Math.round((deprecatedCnt / ov.totalProjects) * 100) : 0;
+      const statusStackItems = [
+        { name: t("status.active"), value: activeCnt, color: "#10b981", attr: `data-filter-status="active"` },
+        { name: t("status.archived"), value: archivedCnt, color: "#94a3b8", attr: `data-filter-status="archived"` },
+        { name: t("status.deprecated"), value: deprecatedCnt, color: "#ef4444", attr: `data-filter-status="deprecated"` }
+      ].filter(x => x.value > 0);
+
+      const auditTab = ["git", "desc", "archived", "deprecated"].includes(state.auditTab) ? state.auditTab : "git";
       const auditItems = auditTab === "desc"
         ? (data.missingDescList || [])
-        : (auditTab === "deprecated" ? (data.deprecatedList || []) : (data.missingGitList || []));
+        : (auditTab === "archived"
+          ? (data.archivedList || [])
+          : (auditTab === "deprecated" ? (data.deprecatedList || []) : (data.missingGitList || [])));
 
       container.innerHTML = `
         <div class="kpi-grid">
@@ -6764,6 +6830,19 @@
             <div class="kpi-mini-bar">
               <span style="width:${topPct}%;background:#6366f1;"></span>
               <span style="width:${100 - topPct}%;background:#0ea5e9;"></span>
+            </div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-top"><span class="kpi-label">${escapeHTML(t("an.kpiStarred"))}</span></div>
+            <div class="kpi-value" style="display:flex;align-items:baseline;gap:6px;">
+              <span>${ov.starredCount || 0}</span>
+              <span style="font-size:14px;color:#f59e0b;">★</span>
+            </div>
+            <div class="kpi-sub">${escapeHTML(t("an.kpiStarredSub", { high: ov.highPriorityCount || 0, archived: archivedCnt, deprecated: deprecatedCnt }))}</div>
+            <div class="kpi-mini-bar">
+              <span style="width:${activePct}%;background:#10b981;"></span>
+              ${archivedPct > 0 ? `<span style="width:${archivedPct}%;background:#94a3b8;"></span>` : ""}
+              ${deprecatedPct > 0 ? `<span style="width:${deprecatedPct}%;background:#ef4444;"></span>` : ""}
             </div>
           </div>
           <div class="kpi-card">
@@ -6919,6 +6998,71 @@
           </div>
         </div>
 
+        <div class="analytics-grid">
+          <div class="an-card">
+            <div class="an-card-head">
+              <span>${escapeHTML(t("an.priorityTitle"))}</span>
+              <span class="mono" style="font-size:11px;color:var(--text-quaternary);">${escapeHTML(t("an.priorityCount", { count: ov.starredCount || 0 }))}</span>
+            </div>
+            <div class="an-card-body top-align">
+              ${prioList.map(ps => {
+                const label = ps.priority > 0 ? "★".repeat(ps.priority) : t("priority.0");
+                const color = ps.priority >= 4 ? "#f59e0b" : (ps.priority > 0 ? "#fbbf24" : "#64748b");
+                const pct = ps.projectCount > 0 ? Math.max(4, Math.round((ps.projectCount / maxPrio) * 100)) : 0;
+                return `
+                  <div class="bar-row" data-filter-priority="${ps.priority}">
+                    <div class="bar-name" style="color:${ps.priority > 0 ? "#f59e0b" : "var(--text-tertiary)"};font-size:${ps.priority > 0 ? "12px" : "11.5px"};letter-spacing:${ps.priority > 0 ? "-0.02em" : "0"};">${escapeHTML(label)}</div>
+                    <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${color};opacity:${ps.priority > 0 ? ".9" : ".45"};"></div></div>
+                    <div class="bar-val">${ps.projectCount}</div>
+                  </div>
+                `;
+              }).join("")}
+              <div style="margin-top:10px;border-top:1px solid var(--border-subtle);padding-top:9px;">
+                <div style="font-size:11px;color:var(--text-quaternary);margin-bottom:5px;">${escapeHTML(t("an.starredSpotlight"))}</div>
+                ${(data.starredList || []).length > 0 ? data.starredList.slice(0, 5).map(item => `
+                  <div class="audit-item" data-audit-detail="${item.id}">
+                    <div style="min-width:0;display:flex;align-items:center;gap:7px;">
+                      <span style="font-weight:520;color:var(--text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHTML(item.name)}</span>
+                      <span class="star-badge">${"★".repeat(item.priority || 0)}</span>
+                    </div>
+                    <span class="mono" style="font-size:11px;color:var(--text-quaternary);">${escapeHTML(item.slug)}</span>
+                  </div>
+                `).join("") : `<div style="font-size:12px;color:var(--text-quaternary);padding:4px 0;">${escapeHTML(t("an.starredEmpty"))}</div>`}
+              </div>
+            </div>
+          </div>
+
+          <div class="an-card">
+            <div class="an-card-head">
+              <span>${escapeHTML(t("an.lifecycleTitle"))}</span>
+              <span class="mono" style="font-size:11px;color:var(--text-quaternary);">${escapeHTML(t("an.lifecycleSub"))}</span>
+            </div>
+            <div class="an-card-body top-align">
+              ${renderStackBlock(t("an.lifecycleTitle"), statusStackItems)}
+              <div class="status-tiles-grid">
+                <button class="status-tile" type="button" data-filter-status="active">
+                  <div class="status-tile-head"><span>${escapeHTML(t("status.active"))}</span><span class="tag-dot" style="background:#10b981;"></span></div>
+                  <div class="status-tile-val">${activeCnt}</div>
+                  <div class="status-tile-pct">${activePct}%</div>
+                </button>
+                <button class="status-tile" type="button" data-filter-status="archived">
+                  <div class="status-tile-head"><span>${escapeHTML(t("status.archived"))}</span><span class="tag-dot" style="background:#94a3b8;"></span></div>
+                  <div class="status-tile-val">${archivedCnt}</div>
+                  <div class="status-tile-pct">${archivedPct}%</div>
+                </button>
+                <button class="status-tile" type="button" data-filter-status="deprecated">
+                  <div class="status-tile-head"><span>${escapeHTML(t("status.deprecated"))}</span><span class="tag-dot" style="background:#ef4444;"></span></div>
+                  <div class="status-tile-val" style="${deprecatedCnt > 0 ? "color:var(--danger);" : ""}">${deprecatedCnt}</div>
+                  <div class="status-tile-pct">${deprecatedPct}%</div>
+                </button>
+              </div>
+              <div style="font-size:11.5px;color:var(--text-quaternary);margin-top:12px;line-height:1.55;">
+                ${escapeHTML(t("an.lifecycleNote"))}
+              </div>
+            </div>
+          </div>
+        </div>
+
         <div class="an-card" style="margin-bottom:14px;">
           <div class="an-card-head">
             <span>${escapeHTML(t("an.groupTableTitle"))}</span>
@@ -6931,10 +7075,12 @@
                   <th>${escapeHTML(t("an.colGroup"))}</th>
                   <th class="num">${escapeHTML(t("an.colTop"))}</th>
                   <th class="num">${escapeHTML(t("an.colSub"))}</th>
+                  <th class="num">${escapeHTML(t("an.colStarred"))}</th>
+                  <th class="num">${escapeHTML(t("an.colDeprecated"))}</th>
                   <th class="num">${escapeHTML(t("an.colMulti"))}</th>
                   <th class="num">${escapeHTML(t("an.colGit"))}</th>
                   <th class="num">${escapeHTML(t("an.colDesc"))}</th>
-                  <th style="width:160px;">${escapeHTML(t("an.colShare"))}</th>
+                  <th style="width:150px;">${escapeHTML(t("an.colShare"))}</th>
                 </tr>
               </thead>
               <tbody>
@@ -6953,6 +7099,8 @@
                       </td>
                       <td class="num">${g.topCount}</td>
                       <td class="num">${g.subCount}</td>
+                      <td class="num" style="${(g.starredCount || 0) > 0 ? "color:#f59e0b;" : ""}">${g.starredCount || 0}</td>
+                      <td class="num" style="${(g.deprecatedCount || 0) > 0 ? "color:var(--danger);" : ""}">${g.deprecatedCount || 0}</td>
                       <td class="num">${g.multiHostCount || 0}</td>
                       <td class="num">${gGitPct}%</td>
                       <td class="num">${gDescPct}%</td>
@@ -6983,7 +7131,11 @@
                   : data.multiHostList.map(item => `
                     <div class="audit-item" data-audit-detail="${item.id}">
                       <div style="min-width:0;">
-                        <div style="font-weight:520;color:var(--text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHTML(item.name)} <span class="mono" style="font-size:11px;color:var(--text-quaternary);font-weight:400;">${escapeHTML(item.slug)}</span></div>
+                        <div style="font-weight:520;color:var(--text-primary);display:flex;align-items:center;gap:6px;overflow:hidden;">
+                          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHTML(item.name)}</span>
+                          ${item.priority > 0 ? `<span class="star-badge">${"★".repeat(item.priority)}</span>` : ""}
+                          <span class="mono" style="font-size:11px;color:var(--text-quaternary);font-weight:400;">${escapeHTML(item.slug)}</span>
+                        </div>
                         <div style="display:flex;gap:4px;margin-top:3px;flex-wrap:wrap;">${(item.hostNames || []).map(n => `<span class="tag-pill">${escapeHTML(n)}</span>`).join("")}</div>
                       </div>
                       <button class="btn btn-ghost btn-xs hover-actions" type="button" data-action="edit" data-id="${item.id}">${escapeHTML(t("common.edit"))}</button>
@@ -6999,22 +7151,24 @@
               <div class="audit-tabs">
                 <button class="audit-tab${auditTab === "git" ? " active" : ""}" type="button" data-audit-tab="git">${escapeHTML(t("an.tabMissingGit", { count: ov.missingGitCount }))}</button>
                 <button class="audit-tab${auditTab === "desc" ? " active" : ""}" type="button" data-audit-tab="desc">${escapeHTML(t("an.tabMissingDesc", { count: ov.missingDescCount }))}</button>
-                <button class="audit-tab${auditTab === "deprecated" ? " active" : ""}" type="button" data-audit-tab="deprecated">${escapeHTML(t("an.tabDeprecated", { count: ov.deprecatedCount || 0 }))}</button>
+                <button class="audit-tab${auditTab === "archived" ? " active" : ""}" type="button" data-audit-tab="archived">${escapeHTML(t("an.tabArchived", { count: archivedCnt }))}</button>
+                <button class="audit-tab${auditTab === "deprecated" ? " active" : ""}" type="button" data-audit-tab="deprecated">${escapeHTML(t("an.tabDeprecated", { count: deprecatedCnt }))}</button>
               </div>
             </div>
             <div class="an-card-body top-align">
               <div class="audit-list">
                 ${auditItems.length === 0
-                  ? `<div style="font-size:12.5px;color:var(--success);padding:12px 0;">${escapeHTML(auditTab === "desc" ? t("an.auditDescOk") : (auditTab === "deprecated" ? t("an.auditDeprecatedOk") : t("analytics.auditAllOk")))}</div>`
+                  ? `<div style="font-size:12.5px;color:var(--success);padding:12px 0;">${escapeHTML(auditTab === "desc" ? t("an.auditDescOk") : (auditTab === "archived" ? t("an.auditArchivedOk") : (auditTab === "deprecated" ? t("an.auditDeprecatedOk") : t("analytics.auditAllOk"))))}</div>`
                   : auditItems.map(item => `
                     <div class="audit-item" data-audit-detail="${item.id}">
                       <div style="min-width:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                         <span style="font-weight:520;color:var(--text-primary);">${escapeHTML(item.name)}</span>
                         <span class="mono" style="font-size:11px;color:var(--text-quaternary);">${escapeHTML(item.slug)}</span>
+                        ${auditTab === "archived" ? `<span class="status-pill" data-st="archived">${escapeHTML(t("status.archived"))}</span>` : ""}
                         ${auditTab === "deprecated" ? `<span class="status-pill" data-st="deprecated">${escapeHTML(t("status.deprecated"))}</span>` : ""}
                         ${(item.hostNames || []).map(n => `<span class="tag-pill">${escapeHTML(n)}</span>`).join("")}
                       </div>
-                      <button class="btn btn-ghost btn-xs hover-actions" type="button" data-action="edit" data-id="${item.id}">${escapeHTML(auditTab === "desc" ? t("an.addDesc") : (auditTab === "deprecated" ? t("common.edit") : t("analytics.addGit")))}</button>
+                      <button class="btn btn-ghost btn-xs hover-actions" type="button" data-action="edit" data-id="${item.id}">${escapeHTML(auditTab === "desc" ? t("an.addDesc") : (auditTab === "git" ? t("analytics.addGit") : t("common.edit")))}</button>
                     </div>
                   `).join("")}
               </div>
@@ -8106,6 +8260,36 @@
           toggleFilterValue("harness", h);
         } else {
           state.filterHarnesses = new Set([h]);
+          syncURL();
+          render();
+        }
+        return;
+      }
+      const fPriority = event.target.closest("[data-filter-priority]");
+      if (fPriority) {
+        const fromProjects = state.view === "projects";
+        closeDrawer({ skipUrlSync: true });
+        state.view = "projects";
+        const pVal = Number(fPriority.dataset.filterPriority);
+        if (fromProjects) {
+          toggleFilterValue("priority", String(pVal));
+        } else {
+          state.filterPriorities = new Set([pVal]);
+          syncURL();
+          render();
+        }
+        return;
+      }
+      const fStatus = event.target.closest("[data-filter-status]");
+      if (fStatus) {
+        const fromProjects = state.view === "projects";
+        closeDrawer({ skipUrlSync: true });
+        state.view = "projects";
+        const sVal = fStatus.dataset.filterStatus;
+        if (fromProjects) {
+          toggleFilterValue("status", sVal);
+        } else {
+          state.filterStatuses = new Set([sVal]);
           syncURL();
           render();
         }
