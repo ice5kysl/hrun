@@ -9,6 +9,12 @@
 [![Go Version](https://img.shields.io/badge/Go-1.22+-00ADD8?logo=go&logoColor=white)](https://go.dev/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-6366f1.svg)](./LICENSE)
 
+<p>
+  <a href="https://www.producthunt.com/posts/hrun?embed=true&utm_source=badge-featured&utm_medium=badge&utm_campaign=badge-hrun" target="_blank" rel="noopener">
+    <img src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1338806&theme=neutral" alt="HRun - Launch AI coding sessions across Mac &amp; SSH hosts in 1 click | Product Hunt" width="220" height="48">
+  </a>
+</p>
+
 <p align="center">
   <img src="./docs/assets/projects-dark.png" alt="HRun Projects & Multi-Select Filters" width="92%">
 </p>

@@ -21,3 +21,6 @@ coverage.txt
 *.web.json
 .env
 .env.*
+
+# Local Product Hunt launch media & video exports
+docs/producthunt/

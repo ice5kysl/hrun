@@ -223,6 +223,14 @@
       flex-wrap: wrap;
       margin-top: 16px;
     }
+    .ph-badge-wrap {
+      margin-top: 20px;
+      display: flex;
+      justify-content: center;
+    }
+    .ph-badge-wrap img { display: block; height: 48px; width: auto; }
+    [data-theme="dark"] .ph-badge-light { display: none; }
+    [data-theme="light"] .ph-badge-dark { display: none; }
     .hero-meta {
       margin-top: 14px;
       font-size: 12.5px;
@@ -456,6 +464,12 @@
       <div class="hero-actions">
         <a class="pill-btn primary" href="https://github.com/ice5kysl/hrun" target="_blank" rel="noopener" data-t="hero.ctaGithub">View on GitHub →</a>
         <a class="pill-btn" href="#cli" data-t="hero.ctaStart">30s Quick Start</a>
+      </div>
+      <div class="ph-badge-wrap">
+        <a href="https://www.producthunt.com/posts/hrun?embed=true&amp;utm_source=badge-featured&amp;utm_medium=badge&amp;utm_campaign=badge-hrun" target="_blank" rel="noopener">
+          <img class="ph-badge-dark" src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1338806&amp;theme=dark" alt="HRun - Launch AI coding sessions across Mac &amp; SSH hosts in 1 click | Product Hunt" width="222" height="48">
+          <img class="ph-badge-light" src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1338806&amp;theme=light" alt="HRun - Launch AI coding sessions across Mac &amp; SSH hosts in 1 click | Product Hunt" width="222" height="48">
+        </a>
       </div>
       <div class="hero-meta">
         <span>macOS &amp; Linux (arm64 / amd64)</span>
