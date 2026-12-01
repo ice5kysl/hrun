@@ -754,17 +754,13 @@
       justify-content: space-between;
       gap: 10px;
       flex-wrap: wrap;
-      padding: 8px 10px;
-      margin-bottom: 10px;
-      border-radius: 10px;
-      border: 1px solid var(--border-subtle);
-      background: var(--bg-surface);
-      box-shadow: var(--shadow-surface);
+      padding: 0 2px 8px;
+      margin-bottom: 4px;
     }
     .filter-controls {
       display: flex;
       align-items: center;
-      gap: 7px;
+      gap: 4px;
       flex-wrap: wrap;
       min-width: 0;
     }
@@ -774,24 +770,163 @@
       gap: 4px;
       flex-wrap: wrap;
     }
-    .filter-select {
-      height: 27px;
-      padding: 0 24px 0 9px;
+    .f-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 28px;
+      padding: 0 9px;
       border-radius: 7px;
-      border: 1px solid var(--border-default);
-      background: var(--bg-surface-head);
-      color: var(--text-secondary);
-      font-size: 12px;
-      font-weight: 500;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-tertiary);
+      font-size: 12.5px;
+      font-weight: 480;
       cursor: pointer;
-      max-width: 170px;
-      transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
+      transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
     }
-    .filter-select:hover { border-color: var(--border-strong); color: var(--text-primary); }
-    .filter-select.is-filtered {
-      border-color: var(--accent-bright);
-      background: var(--accent-tint);
+    .f-pill:hover {
+      background: var(--bg-hover);
       color: var(--text-primary);
+    }
+    .f-pill.open {
+      background: var(--bg-surface);
+      border-color: var(--border-default);
+      color: var(--text-primary);
+      box-shadow: var(--shadow-surface);
+    }
+    .f-pill.active {
+      background: var(--accent-tint);
+      border-color: rgba(99, 102, 241, 0.34);
+      color: var(--text-primary);
+      font-weight: 520;
+    }
+    .f-pill-ico { opacity: 0.72; flex-shrink: 0; display: inline-flex; }
+    .f-pill.active .f-pill-ico { color: var(--accent-bright); opacity: 1; }
+    .f-pill-lbl { color: var(--text-tertiary); font-weight: 450; }
+    .f-pill-val { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .f-pill-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 17px;
+      height: 17px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: var(--accent-ink);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+    }
+    .f-pill-chev { opacity: 0.5; flex-shrink: 0; transition: transform 0.14s ease; }
+    .f-pill.open .f-pill-chev { transform: rotate(180deg); opacity: 0.85; }
+    .f-pill-x {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 16px;
+      height: 16px;
+      margin-left: 1px;
+      margin-right: -3px;
+      border-radius: 4px;
+      color: var(--text-tertiary);
+      font-size: 13px;
+      line-height: 1;
+    }
+    .f-pill-x:hover { background: var(--bg-btn-hover); color: var(--text-primary); }
+
+    .filter-popover {
+      position: fixed;
+      z-index: 65;
+      width: 248px;
+      border-radius: 10px;
+      border: 1px solid var(--border-default);
+      background: var(--bg-elevated);
+      box-shadow: var(--shadow-dialog);
+      overflow: hidden;
+      animation: fpIn 0.11s var(--ease-out);
+    }
+    @keyframes fpIn {
+      from { opacity: 0; transform: translateY(-4px) scale(0.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .fp-search-wrap {
+      padding: 7px 8px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .fp-search {
+      width: 100%;
+      height: 27px;
+      padding: 0 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-input);
+      color: var(--text-primary);
+      font-size: 12px;
+      outline: none;
+    }
+    .fp-search:focus { border-color: var(--accent-bright); }
+    .fp-list {
+      max-height: 260px;
+      overflow-y: auto;
+      padding: 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+    .fp-opt {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.1s ease, color 0.1s ease;
+    }
+    .fp-opt:hover { background: var(--bg-hover); color: var(--text-primary); }
+    .fp-opt.selected { color: var(--text-primary); font-weight: 520; }
+    .fp-opt-left { display: flex; align-items: center; gap: 7px; min-width: 0; flex: 1; }
+    .fp-opt-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .fp-opt-cnt { font-family: var(--font-mono); font-size: 11px; color: var(--text-quaternary); flex-shrink: 0; }
+    .fp-check {
+      width: 14px;
+      height: 14px;
+      border-radius: 4px;
+      border: 1.3px solid var(--border-strong);
+      background: transparent;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: all 0.1s ease;
+    }
+    .fp-opt.selected .fp-check {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-ink);
+    }
+    .fp-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 9px;
+      border-top: 1px solid var(--border-subtle);
+      background: var(--bg-surface-head);
+      font-size: 11px;
+      color: var(--text-quaternary);
+    }
+    .fp-empty {
+      padding: 18px 10px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-quaternary);
     }
     .domain-grid {
       display: grid;
@@ -2057,13 +2192,7 @@
         <!-- Projects View -->
         <section id="projects-view">
           <div class="projects-filter-bar">
-            <div class="filter-controls">
-              <select class="filter-select" id="filter-group" data-i18n-aria="filter.groupAria" aria-label="按分组筛选"></select>
-              <select class="filter-select" id="filter-tag" data-i18n-aria="filter.tagAria" aria-label="按标签筛选"></select>
-              <select class="filter-select" id="filter-host" data-i18n-aria="filter.hostAria" aria-label="按端筛选"></select>
-              <select class="filter-select" id="filter-harness" data-i18n-aria="filter.harnessAria" aria-label="按 Harness 筛选"></select>
-              <button class="btn btn-ghost btn-xs" id="filter-clear-all" type="button" hidden data-i18n="projects.clearFilters">清空筛选</button>
-            </div>
+            <div class="filter-controls" id="filter-triggers"></div>
             <div class="filter-actions">
               <button class="chip" id="btn-open-scan" type="button" data-i18n="projects.scanBtn">扫描目录</button>
               <button class="chip" id="btn-enrich-desc" type="button" data-i18n="projects.enrichDesc">✦ 提取简介</button>
@@ -2150,6 +2279,9 @@
 
   <!-- Quick Launch Matrix Popover (Endpoint x Harness) -->
   <div class="popover" id="launch-popover" hidden></div>
+
+  <!-- Multi-Select Filter Popover -->
+  <div class="filter-popover" id="filter-popover" hidden></div>
 
   <!-- Unified Right Slide-Over Drawer -->
   <div class="drawer-backdrop" id="drawer-backdrop"></div>
@@ -2956,6 +3088,16 @@
         "filter.allTags": "全部标签",
         "filter.allHosts": "全部端",
         "filter.allHarnesses": "全部 Harness",
+        "filter.dimGroup": "分组",
+        "filter.dimTag": "标签",
+        "filter.dimHost": "端",
+        "filter.dimHarness": "Harness",
+        "filter.searchPh": "搜索选项…",
+        "filter.multiHint": "支持多选",
+        "filter.selectedCnt": "已选 {count} 项",
+        "filter.clearDim": "清空",
+        "filter.done": "完成",
+        "filter.noMatch": "无匹配项",
         "groupsPage.subtitle": "按业务域整理顶层项目（一个项目归属一个分组，子项目自动继承父分组）",
         "groupsPage.count": "{count} 个分组",
         "groupsPage.newBtn": "+ 新建分组",
@@ -3427,6 +3569,16 @@
         "filter.allTags": "All Tags",
         "filter.allHosts": "All Endpoints",
         "filter.allHarnesses": "All Harnesses",
+        "filter.dimGroup": "Group",
+        "filter.dimTag": "Tag",
+        "filter.dimHost": "Endpoint",
+        "filter.dimHarness": "Harness",
+        "filter.searchPh": "Search options…",
+        "filter.multiHint": "Multi-select",
+        "filter.selectedCnt": "{count} selected",
+        "filter.clearDim": "Clear",
+        "filter.done": "Done",
+        "filter.noMatch": "No matches",
         "groupsPage.subtitle": "Organize top-level projects by business domain (each project belongs to one group; subprojects inherit automatically)",
         "groupsPage.count": "{count} groups",
         "groupsPage.newBtn": "+ New Group",
@@ -3500,10 +3652,12 @@
       version: "v2.0.0",
       view: "projects", // "projects" | "groups" | "tags" | "hosts" | "harnesses" | "analytics" | "about"
       query: "",
-      filterGroup: "all", // "all" | "ungrouped" | "<groupId>"
-      filterTag: "",
-      filterHostId: 0,
-      filterHarness: "",
+      filterGroups: new Set(),    // Set<string> ("<groupId>" | "ungrouped")
+      filterTags: new Set(),      // Set<string> (tag names)
+      filterHostIds: new Set(),   // Set<number>
+      filterHarnesses: new Set(), // Set<string> ("agy" | "kimi" | "claude")
+      activeFilterPopover: "",    // "" | "group" | "tag" | "host" | "harness"
+      filterPopoverQuery: "",
       groupView: true,
       expandedParents: new Set(),
       selectedId: 0,
@@ -3673,10 +3827,10 @@
       const params = new URLSearchParams(window.location.search);
 
       state.pendingDeepLink = null;
-      state.filterGroup = "all";
-      state.filterTag = "";
-      state.filterHostId = 0;
-      state.filterHarness = "";
+      state.filterGroups = new Set();
+      state.filterTags = new Set();
+      state.filterHostIds = new Set();
+      state.filterHarnesses = new Set();
       state.query = "";
 
       const parts = rawPath.split("/").filter(Boolean);
@@ -3691,7 +3845,7 @@
       } else if (parts[0] === "groups") {
         if (parts.length === 2) {
           state.view = "projects";
-          state.filterGroup = decodeURIComponent(parts[1]);
+          decodeURIComponent(parts[1]).split(",").map(s => s.trim()).filter(Boolean).forEach(g => state.filterGroups.add(g));
         } else {
           state.view = "groups";
         }
@@ -3720,13 +3874,21 @@
 
       if (state.view === "projects") {
         const groupParam = params.get("group") || "";
-        if (groupParam && state.filterGroup === "all") state.filterGroup = groupParam;
-        const hostParam = Number(params.get("host") || "0");
-        if (Number.isInteger(hostParam) && hostParam > 0) state.filterHostId = hostParam;
+        if (groupParam) {
+          groupParam.split(",").map(s => s.trim()).filter(Boolean).forEach(g => state.filterGroups.add(g));
+        }
+        const hostParam = params.get("host") || "";
+        if (hostParam) {
+          hostParam.split(",").map(s => Number(s.trim())).filter(n => Number.isInteger(n) && n > 0).forEach(n => state.filterHostIds.add(n));
+        }
         const harnessParam = params.get("harness") || "";
-        if (HARNESS_META[harnessParam]) state.filterHarness = harnessParam;
+        if (harnessParam) {
+          harnessParam.split(",").map(s => s.trim()).filter(h => Boolean(HARNESS_META[h])).forEach(h => state.filterHarnesses.add(h));
+        }
         const tagParam = params.get("tag") || "";
-        if (tagParam) state.filterTag = tagParam;
+        if (tagParam) {
+          tagParam.split(",").map(s => s.trim()).filter(Boolean).forEach(tg => state.filterTags.add(tg));
+        }
         const qParam = params.get("q") || "";
         if (qParam) state.query = qParam;
       }
@@ -3750,15 +3912,16 @@
         path = "/analytics";
       } else if (state.view === "about") {
         path = "/about";
-      } else if (state.filterGroup && state.filterGroup !== "all") {
-        path = `/groups/${encodeURIComponent(state.filterGroup)}`;
+      } else if (state.filterGroups.size === 1) {
+        path = `/groups/${encodeURIComponent(Array.from(state.filterGroups)[0])}`;
       }
 
       const params = new URLSearchParams();
       if (state.view === "projects") {
-        if (state.filterTag) params.set("tag", state.filterTag);
-        if (state.filterHostId) params.set("host", String(state.filterHostId));
-        if (state.filterHarness) params.set("harness", state.filterHarness);
+        if (state.filterGroups.size > 1) params.set("group", Array.from(state.filterGroups).join(","));
+        if (state.filterTags.size > 0) params.set("tag", Array.from(state.filterTags).join(","));
+        if (state.filterHostIds.size > 0) params.set("host", Array.from(state.filterHostIds).join(","));
+        if (state.filterHarnesses.size > 0) params.set("harness", Array.from(state.filterHarnesses).join(","));
         if (state.query.trim()) params.set("q", state.query.trim());
       }
       const qs = params.toString();
@@ -4056,10 +4219,11 @@
       if (!ok) return;
       try {
         await api(`/api/tags/${tag.id}`, { method: "DELETE" });
-        if (state.filterTag && state.filterTag.toLowerCase() === tag.name.toLowerCase()) {
-          state.filterTag = "";
-          syncURL(true);
+        const delLower = tag.name.toLowerCase();
+        for (const existing of Array.from(state.filterTags)) {
+          if (existing.toLowerCase() === delLower) state.filterTags.delete(existing);
         }
+        syncURL(true);
         await loadWorkspace(true);
         showToast(t("toast.tagDeleted", { name: tag.name }));
       } catch (error) {
@@ -4103,11 +4267,11 @@
     }
 
     function projectMatchesFilter(project, query) {
-      if (state.filterHostId && !project.locations.some(l => l.hostId === state.filterHostId)) return false;
-      if (state.filterHarness && project.defaultHarness !== state.filterHarness) return false;
-      if (state.filterTag) {
-        const want = state.filterTag.toLowerCase();
-        if (!(project.tags || []).some(tg => tg.toLowerCase() === want)) return false;
+      if (state.filterHostIds.size > 0 && !project.locations.some(l => state.filterHostIds.has(l.hostId))) return false;
+      if (state.filterHarnesses.size > 0 && !state.filterHarnesses.has(project.defaultHarness)) return false;
+      if (state.filterTags.size > 0) {
+        const wanted = new Set(Array.from(state.filterTags).map(s => s.toLowerCase()));
+        if (!(project.tags || []).some(tg => wanted.has(tg.toLowerCase()))) return false;
       }
       if (!query) return true;
       const hostNames = project.locations.map(l => {
@@ -4122,9 +4286,9 @@
     function getVisibleTree() {
       const q = state.query.trim().toLowerCase();
       const tops = topLevelProjects().filter(p => {
-        if (state.filterGroup === "ungrouped") return !p.groupId;
-        if (state.filterGroup !== "all") return String(p.groupId || "") === state.filterGroup;
-        return true;
+        if (state.filterGroups.size === 0) return true;
+        if (!p.groupId) return state.filterGroups.has("ungrouped");
+        return state.filterGroups.has(String(p.groupId));
       });
       const result = [];
       for (const parent of tops) {
@@ -4133,7 +4297,7 @@
         const parentMatch = projectMatchesFilter(parent, q);
         if (!parentMatch && matchingKids.length === 0) continue;
         // When filtering/searching, show matching kids; otherwise show all kids if expanded.
-        const hasSubFilter = Boolean(q || state.filterHostId || state.filterHarness || state.filterTag);
+        const hasSubFilter = Boolean(q || state.filterHostIds.size > 0 || state.filterHarnesses.size > 0 || state.filterTags.size > 0);
         const forceExpand = hasSubFilter && matchingKids.length > 0;
         const expanded = forceExpand || state.expandedParents.has(parent.id);
         const visibleKids = hasSubFilter ? matchingKids : allKids;
@@ -4377,8 +4541,8 @@
       if (!ok) return;
       try {
         await api(`/api/hosts/${host.id}`, { method: "DELETE" });
-        if (state.filterHostId === host.id) {
-          state.filterHostId = 0;
+        if (state.filterHostIds.has(host.id)) {
+          state.filterHostIds.delete(host.id);
           syncURL(true);
         }
         if (state.activeDrawer === "host" && state.drawerEntityId === host.id) {
@@ -4400,8 +4564,8 @@
       if (!ok) return;
       try {
         await api(`/api/groups/${group.id}`, { method: "DELETE" });
-        if (state.filterGroup === String(group.id)) {
-          state.filterGroup = "all";
+        if (state.filterGroups.has(String(group.id))) {
+          state.filterGroups.delete(String(group.id));
           syncURL(true);
         }
         await loadWorkspace(true);
@@ -4701,7 +4865,8 @@
         groupSel.value = parentObj?.groupId ? String(parentObj.groupId) : "";
         groupSel.disabled = true;
       } else {
-        const defaultGroup = project?.groupId || (state.filterGroup !== "all" && state.filterGroup !== "ungrouped" ? Number(state.filterGroup) : 0);
+        const firstSelectedGroup = Array.from(state.filterGroups).find(v => v !== "ungrouped");
+        const defaultGroup = project?.groupId || (firstSelectedGroup ? Number(firstSelectedGroup) : 0);
         groupSel.value = defaultGroup ? String(defaultGroup) : "";
         groupSel.disabled = false;
       }
@@ -4711,11 +4876,12 @@
       document.querySelector("#p-git").value = project?.gitUrl || "";
       document.querySelector("#p-desc").value = project?.description || "";
       state.editorTags = [...(project?.tags || [])];
-      if (!project && state.filterTag) state.editorTags = [state.filterTag];
+      if (!project && state.filterTags.size > 0) state.editorTags = Array.from(state.filterTags);
       document.querySelector("#p-tag-input").value = "";
       renderEditorTags();
       state.editorSlugTouched = Boolean(project);
-      setEditorHarness(project?.defaultHarness || state.filterHarness || state.defaultHarness || "agy");
+      const firstSelectedHarness = Array.from(state.filterHarnesses)[0] || "";
+      setEditorHarness(project?.defaultHarness || firstSelectedHarness || state.defaultHarness || "agy");
 
       if (project && project.locations.length > 0) {
         state.editorLocations = project.locations.map(l => ({
@@ -4736,7 +4902,8 @@
         }
         state.editorDefaultHostId = parentObj?.defaultHostId || state.editorLocations[0]?.hostId || 0;
       } else {
-        const firstHostId = state.filterHostId || state.hosts[0]?.id || 0;
+        const firstSelectedHost = Array.from(state.filterHostIds)[0] || 0;
+        const firstHostId = firstSelectedHost || state.hosts[0]?.id || 0;
         const firstHost = hostById(firstHostId);
         const seedPath = firstHost?.scanRoots?.[0] ? firstHost.scanRoots[0] + "/" : "/";
         state.editorLocations = firstHostId ? [{ hostId: firstHostId, path: seedPath, harnessOverride: "" }] : [];
@@ -5006,6 +5173,228 @@
     function closeLaunchPopover() {
       launchPopover.hidden = true;
       popoverProjectId = 0;
+    }
+
+    /* ---------- Multi-Select Filter Popover ---------- */
+    const filterPopover = document.querySelector("#filter-popover");
+    let filterPopoverAnchor = null;
+
+    function getFilterOptions(dim) {
+      if (dim === "group") {
+        const GROUP_PALETTE = ["#6366f1", "#0ea5e9", "#10b981", "#f59e0b", "#ec4899", "#8b5cf6", "#14b8a6", "#64748b"];
+        const opts = state.groups.map((g, i) => ({
+          val: String(g.id),
+          label: g.name,
+          count: topLevelProjects().filter(p => p.groupId === g.id).length,
+          dot: GROUP_PALETTE[i % GROUP_PALETTE.length],
+          selected: state.filterGroups.has(String(g.id))
+        }));
+        const ungroupedCnt = topLevelProjects().filter(p => !p.groupId).length;
+        if (ungroupedCnt > 0) {
+          opts.push({
+            val: "ungrouped",
+            label: t("common.ungrouped"),
+            count: ungroupedCnt,
+            dot: "#94a3b8",
+            selected: state.filterGroups.has("ungrouped")
+          });
+        }
+        return opts;
+      }
+      if (dim === "tag") {
+        const lowerSel = new Set(Array.from(state.filterTags).map(s => s.toLowerCase()));
+        return [...state.tags]
+          .sort((a, b) => countTagProjects(b.name) - countTagProjects(a.name) || a.name.localeCompare(b.name))
+          .map(tg => ({
+            val: tg.name,
+            label: `#${tg.name}`,
+            count: countTagProjects(tg.name),
+            dot: tg.color || "#6366f1",
+            mono: true,
+            selected: lowerSel.has(tg.name.toLowerCase())
+          }));
+      }
+      if (dim === "host") {
+        return state.hosts.map(h => ({
+          val: String(h.id),
+          label: h.name,
+          count: countHostProjects(h.id),
+          iconHTML: hostIconSVG(h.kind),
+          selected: state.filterHostIds.has(h.id)
+        }));
+      }
+      if (dim === "harness") {
+        return Object.keys(HARNESS_META).map(h => ({
+          val: h,
+          label: h,
+          count: state.projects.filter(p => p.defaultHarness === h).length,
+          harnessDot: h,
+          mono: true,
+          selected: state.filterHarnesses.has(h)
+        }));
+      }
+      return [];
+    }
+
+    function toggleFilterValue(dim, rawVal) {
+      if (dim === "group") {
+        if (state.filterGroups.has(rawVal)) state.filterGroups.delete(rawVal);
+        else state.filterGroups.add(rawVal);
+      } else if (dim === "tag") {
+        const lower = rawVal.toLowerCase();
+        let existed = false;
+        for (const existing of Array.from(state.filterTags)) {
+          if (existing.toLowerCase() === lower) {
+            state.filterTags.delete(existing);
+            existed = true;
+          }
+        }
+        if (!existed) state.filterTags.add(rawVal);
+      } else if (dim === "host") {
+        const id = Number(rawVal);
+        if (state.filterHostIds.has(id)) state.filterHostIds.delete(id);
+        else state.filterHostIds.add(id);
+      } else if (dim === "harness") {
+        if (state.filterHarnesses.has(rawVal)) state.filterHarnesses.delete(rawVal);
+        else state.filterHarnesses.add(rawVal);
+      }
+      syncURL();
+      render();
+      if (state.activeFilterPopover === dim) renderFilterPopover();
+    }
+
+    function clearFilterDim(dim) {
+      if (dim === "group") state.filterGroups.clear();
+      else if (dim === "tag") state.filterTags.clear();
+      else if (dim === "host") state.filterHostIds.clear();
+      else if (dim === "harness") state.filterHarnesses.clear();
+      syncURL();
+      render();
+      if (state.activeFilterPopover === dim) renderFilterPopover();
+    }
+
+    function renderFilterPopover() {
+      const dim = state.activeFilterPopover;
+      if (!dim) { filterPopover.hidden = true; return; }
+      const allOpts = getFilterOptions(dim);
+      const q = state.filterPopoverQuery.trim().toLowerCase();
+      const visible = q ? allOpts.filter(o => o.label.toLowerCase().includes(q)) : allOpts;
+      const selCount = allOpts.filter(o => o.selected).length;
+      const showSearch = allOpts.length > 6;
+      const checkSVG = `<svg width="9" height="9" viewBox="0 0 12 12" fill="none"><path d="M2.2 6.2 4.8 8.8 9.8 3.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+      filterPopover.innerHTML = `
+        ${showSearch ? `
+          <div class="fp-search-wrap">
+            <input class="fp-search" id="fp-search-input" type="search" value="${escapeHTML(state.filterPopoverQuery)}" placeholder="${escapeHTML(t("filter.searchPh"))}">
+          </div>
+        ` : ""}
+        <div class="fp-list">
+          ${visible.length === 0
+            ? `<div class="fp-empty">${escapeHTML(t("filter.noMatch"))}</div>`
+            : visible.map(o => `
+              <button class="fp-opt${o.selected ? " selected" : ""}" type="button" data-fp-toggle="${escapeHTML(dim)}" data-fp-val="${escapeHTML(o.val)}">
+                <span class="fp-opt-left">
+                  <span class="fp-check">${o.selected ? checkSVG : ""}</span>
+                  ${o.iconHTML ? o.iconHTML : (o.harnessDot ? `<span class="h-dot" data-h="${escapeHTML(o.harnessDot)}"></span>` : (o.dot ? `<span class="tag-dot" style="background:${escapeHTML(o.dot)};"></span>` : ""))}
+                  <span class="fp-opt-name${o.mono ? " mono" : ""}">${escapeHTML(o.label)}</span>
+                </span>
+                <span class="fp-opt-cnt">${o.count}</span>
+              </button>
+            `).join("")}
+        </div>
+        <div class="fp-foot">
+          <span>${escapeHTML(selCount > 0 ? t("filter.selectedCnt", { count: selCount }) : t("filter.multiHint"))}</span>
+          <div style="display:flex;align-items:center;gap:4px;">
+            ${selCount > 0 ? `<button class="btn btn-ghost btn-xs" type="button" data-fp-clear="${escapeHTML(dim)}" style="height:20px;padding:0 6px;font-size:11px;">${escapeHTML(t("filter.clearDim"))}</button>` : ""}
+            <button class="btn btn-ghost btn-xs" type="button" data-fp-close style="height:20px;padding:0 6px;font-size:11px;color:var(--text-primary);">${escapeHTML(t("filter.done"))}</button>
+          </div>
+        </div>
+      `;
+      filterPopover.hidden = false;
+    }
+
+    function openFilterPopover(dim, anchorBtn) {
+      if (state.activeFilterPopover === dim && !filterPopover.hidden) {
+        closeFilterPopover();
+        return;
+      }
+      closeLaunchPopover();
+      state.activeFilterPopover = dim;
+      state.filterPopoverQuery = "";
+      filterPopoverAnchor = anchorBtn;
+      renderFilterTriggers();
+      renderFilterPopover();
+      const rect = anchorBtn.getBoundingClientRect();
+      const popRect = filterPopover.getBoundingClientRect();
+      const left = Math.min(window.innerWidth - popRect.width - 12, Math.max(12, rect.left));
+      const top = (rect.bottom + popRect.height + 12 > window.innerHeight)
+        ? Math.max(12, rect.top - popRect.height - 6)
+        : rect.bottom + 6;
+      filterPopover.style.left = `${left}px`;
+      filterPopover.style.top = `${top}px`;
+      const sInput = filterPopover.querySelector("#fp-search-input");
+      if (sInput) sInput.focus();
+    }
+
+    function closeFilterPopover() {
+      if (!state.activeFilterPopover && filterPopover.hidden) return;
+      state.activeFilterPopover = "";
+      state.filterPopoverQuery = "";
+      filterPopoverAnchor = null;
+      filterPopover.hidden = true;
+      if (state.view === "projects") renderFilterTriggers();
+    }
+
+    function renderFilterTriggers() {
+      const wrap = document.querySelector("#filter-triggers");
+      if (!wrap) return;
+      const chevSVG = `<svg class="f-pill-chev" width="11" height="11" viewBox="0 0 12 12" fill="none"><path d="M3 4.5 6 7.5 9 4.5" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+      const groupLabels = Array.from(state.filterGroups).map(v => v === "ungrouped" ? t("common.ungrouped") : (state.groups.find(g => String(g.id) === v)?.name || v));
+      const tagLabels = Array.from(state.filterTags).map(s => `#${s}`);
+      const hostLabels = Array.from(state.filterHostIds).map(id => hostById(id)?.name || `#${id}`);
+      const harnessLabels = Array.from(state.filterHarnesses);
+
+      const dims = [
+        {
+          dim: "group",
+          label: t("filter.dimGroup"),
+          values: groupLabels,
+          ico: `<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M2 4.2A1.2 1.2 0 0 1 3.2 3h3l1.3 1.4h5.3A1.2 1.2 0 0 1 14 5.6v6.2a1.2 1.2 0 0 1-1.2 1.2H3.2A1.2 1.2 0 0 1 2 11.8V4.2Z" stroke="currentColor" stroke-width="1.3"/></svg>`
+        },
+        {
+          dim: "tag",
+          label: t("filter.dimTag"),
+          values: tagLabels,
+          ico: `<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M2.5 8.2V3.5a1 1 0 0 1 1-1h4.7l5.3 5.3a1 1 0 0 1 0 1.4l-4.3 4.3a1 1 0 0 1-1.4 0L2.5 8.2Z" stroke="currentColor" stroke-width="1.25"/><circle cx="5.6" cy="5.6" r=".85" fill="currentColor"/></svg>`
+        },
+        {
+          dim: "host",
+          label: t("filter.dimHost"),
+          values: hostLabels,
+          ico: `<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><rect x="2" y="2.5" width="12" height="4.5" rx="1.2" stroke="currentColor" stroke-width="1.3"/><rect x="2" y="9" width="12" height="4.5" rx="1.2" stroke="currentColor" stroke-width="1.3"/></svg>`
+        },
+        {
+          dim: "harness",
+          label: t("filter.dimHarness"),
+          values: harnessLabels,
+          ico: `<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><rect x="2.2" y="2.8" width="11.6" height="10.4" rx="1.8" stroke="currentColor" stroke-width="1.3"/><path d="M5 6.4 7.3 8 5 9.6M8.3 9.8h2.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+        }
+      ];
+
+      const hasAny = groupLabels.length + tagLabels.length + hostLabels.length + harnessLabels.length > 0 || Boolean(state.query.trim());
+      wrap.innerHTML = dims.map(d => {
+        const active = d.values.length > 0;
+        const open = state.activeFilterPopover === d.dim;
+        return `
+          <button class="f-pill${active ? " active" : ""}${open ? " open" : ""}" type="button" data-open-filter="${d.dim}">
+            <span class="f-pill-ico">${d.ico}</span>
+            ${active
+              ? `<span class="f-pill-lbl">${escapeHTML(d.label)}</span><span class="f-pill-val">${escapeHTML(d.values[0])}</span>${d.values.length > 1 ? `<span class="f-pill-badge">+${d.values.length - 1}</span>` : ""}<span class="f-pill-x" data-clear-dim="${d.dim}" title="${escapeHTML(t("filter.clearDim"))}">×</span>`
+              : `<span>${escapeHTML(d.label)}</span>${chevSVG}`}
+          </button>
+        `;
+      }).join("") + (hasAny ? `<button class="btn btn-ghost btn-xs" type="button" data-clear-filter="all" style="color:var(--text-quaternary);margin-left:2px;">${escapeHTML(t("projects.clearFilters"))}</button>` : "");
     }
 
     /* ---------- Scan & Import (Right Slide-Over Drawer) ---------- */
@@ -6347,35 +6736,8 @@
         return;
       }
 
-      // Sync top filter selects on /projects
-      const ungroupedCount = topLevelProjects().filter(p => !p.groupId).length;
-      const fGroupSel = document.querySelector("#filter-group");
-      fGroupSel.innerHTML = `<option value="all">${escapeHTML(t("filter.allGroups"))}</option>` +
-        state.groups.map(g => `<option value="${g.id}">${escapeHTML(g.name)} (${topLevelProjects().filter(p => p.groupId === g.id).length})</option>`).join("") +
-        (ungroupedCount > 0 ? `<option value="ungrouped">${escapeHTML(t("common.ungrouped"))} (${ungroupedCount})</option>` : "");
-      fGroupSel.value = state.filterGroup;
-      fGroupSel.classList.toggle("is-filtered", state.filterGroup !== "all");
-
-      const fTagSel = document.querySelector("#filter-tag");
-      fTagSel.innerHTML = `<option value="">${escapeHTML(t("filter.allTags"))}</option>` +
-        state.tags.map(tg => `<option value="${escapeHTML(tg.name)}">#${escapeHTML(tg.name)} (${countTagProjects(tg.name)})</option>`).join("");
-      fTagSel.value = state.filterTag;
-      fTagSel.classList.toggle("is-filtered", Boolean(state.filterTag));
-
-      const fHostSel = document.querySelector("#filter-host");
-      fHostSel.innerHTML = `<option value="0">${escapeHTML(t("filter.allHosts"))}</option>` +
-        state.hosts.map(h => `<option value="${h.id}">${escapeHTML(h.name)} (${countHostProjects(h.id)})</option>`).join("");
-      fHostSel.value = String(state.filterHostId || 0);
-      fHostSel.classList.toggle("is-filtered", Boolean(state.filterHostId));
-
-      const fHarnessSel = document.querySelector("#filter-harness");
-      fHarnessSel.innerHTML = `<option value="">${escapeHTML(t("filter.allHarnesses"))}</option>` +
-        Object.keys(HARNESS_META).map(h => `<option value="${h}">${h} (${state.projects.filter(p => p.defaultHarness === h).length})</option>`).join("");
-      fHarnessSel.value = state.filterHarness;
-      fHarnessSel.classList.toggle("is-filtered", Boolean(state.filterHarness));
-
-      const hasAnyFilter = state.filterGroup !== "all" || Boolean(state.filterTag) || Boolean(state.filterHostId) || Boolean(state.filterHarness) || Boolean(state.query.trim());
-      document.querySelector("#filter-clear-all").hidden = !hasAnyFilter;
+      // Render frameless multi-select filter pill triggers
+      renderFilterTriggers();
 
       const tree = getVisibleTree();
       const flat = getFlatVisibleProjects(tree);
@@ -6385,27 +6747,33 @@
         state.selectedId = flat[0].id;
       }
 
-      if (state.filterGroup === "ungrouped") titleEl.textContent = t("common.ungrouped");
-      else if (state.filterGroup !== "all") titleEl.textContent = state.groups.find(g => String(g.id) === state.filterGroup)?.name || t("common.group");
-      else if (state.filterTag) titleEl.textContent = `#${state.filterTag}`;
-      else if (state.filterHostId) titleEl.textContent = hostById(state.filterHostId)?.name || t("common.byHost");
-      else if (state.filterHarness) titleEl.textContent = `Harness · ${state.filterHarness}`;
-      else titleEl.textContent = t("nav.projects");
+      if (state.filterGroups.size === 1 && state.filterTags.size === 0 && state.filterHostIds.size === 0 && state.filterHarnesses.size === 0) {
+        const onlyG = Array.from(state.filterGroups)[0];
+        titleEl.textContent = onlyG === "ungrouped" ? t("common.ungrouped") : (state.groups.find(g => String(g.id) === onlyG)?.name || t("common.group"));
+      } else if (state.filterTags.size === 1 && state.filterGroups.size === 0 && state.filterHostIds.size === 0 && state.filterHarnesses.size === 0) {
+        titleEl.textContent = `#${Array.from(state.filterTags)[0]}`;
+      } else if (state.filterHostIds.size === 1 && state.filterGroups.size === 0 && state.filterTags.size === 0 && state.filterHarnesses.size === 0) {
+        titleEl.textContent = hostById(Array.from(state.filterHostIds)[0])?.name || t("common.byHost");
+      } else if (state.filterHarnesses.size === 1 && state.filterGroups.size === 0 && state.filterTags.size === 0 && state.filterHostIds.size === 0) {
+        titleEl.textContent = `Harness · ${Array.from(state.filterHarnesses)[0]}`;
+      } else {
+        titleEl.textContent = t("nav.projects");
+      }
       countEl.textContent = t("projects.count", { top: tree.length, total: state.projects.length });
 
       const chips = [];
-      if (state.filterGroup !== "all") {
-        const gLabel = state.filterGroup === "ungrouped" ? t("common.ungrouped") : (state.groups.find(g => String(g.id) === state.filterGroup)?.name || t("common.group"));
-        chips.push(`<button class="chip active" type="button" data-clear-filter="group">${escapeHTML(t("projects.filterGroup", { name: gLabel }))}</button>`);
+      for (const gv of state.filterGroups) {
+        const gLabel = gv === "ungrouped" ? t("common.ungrouped") : (state.groups.find(g => String(g.id) === gv)?.name || t("common.group"));
+        chips.push(`<button class="chip active" type="button" data-remove-filter="group" data-val="${escapeHTML(gv)}">${escapeHTML(t("projects.filterGroup", { name: gLabel }))}</button>`);
       }
-      if (state.filterTag) {
-        chips.push(`<button class="chip active" type="button" data-clear-filter="tag"><span class="tag-dot" style="background:${escapeHTML(tagColor(state.filterTag))};"></span>${escapeHTML(t("projects.filterTag", { name: state.filterTag }))}</button>`);
+      for (const tg of state.filterTags) {
+        chips.push(`<button class="chip active" type="button" data-remove-filter="tag" data-val="${escapeHTML(tg)}"><span class="tag-dot" style="background:${escapeHTML(tagColor(tg))};"></span>${escapeHTML(t("projects.filterTag", { name: tg }))}</button>`);
       }
-      if (state.filterHostId) {
-        chips.push(`<button class="chip active" type="button" data-clear-filter="host">${escapeHTML(t("projects.filterHost", { name: hostById(state.filterHostId)?.name || "" }))}</button>`);
+      for (const hid of state.filterHostIds) {
+        chips.push(`<button class="chip active" type="button" data-remove-filter="host" data-val="${hid}">${escapeHTML(t("projects.filterHost", { name: hostById(hid)?.name || "" }))}</button>`);
       }
-      if (state.filterHarness) {
-        chips.push(`<button class="chip active" type="button" data-clear-filter="harness"><span class="h-dot" data-h="${state.filterHarness}"></span>${state.filterHarness} ×</button>`);
+      for (const hn of state.filterHarnesses) {
+        chips.push(`<button class="chip active" type="button" data-remove-filter="harness" data-val="${escapeHTML(hn)}"><span class="h-dot" data-h="${escapeHTML(hn)}"></span>${escapeHTML(hn)} ×</button>`);
       }
       if (state.query.trim()) {
         chips.push(`<button class="chip active" type="button" data-clear-filter="query">${escapeHTML(t("projects.filterQuery", { q: state.query.trim() }))}</button>`);
@@ -6421,7 +6789,7 @@
       expandBtn.hidden = parentsWithKids.length === 0;
       expandBtn.textContent = allExpanded ? t("projects.collapseAll") : t("projects.expandAll");
       document.querySelector("#toggle-group-view").classList.toggle("active", state.groupView);
-      document.querySelector("#toggle-group-view").hidden = state.groups.length === 0 || state.filterGroup !== "all";
+      document.querySelector("#toggle-group-view").hidden = state.groups.length === 0 || state.filterGroups.size === 1;
 
       const container = document.querySelector("#projects-container");
       if (state.loading) {
@@ -6450,7 +6818,7 @@
         renderProjectRow(node.parent, { isChild: false, allKidsCount: node.allKidsCount, expanded: node.expanded }) +
         (node.expanded ? node.visibleKids.map(k => renderProjectRow(k, { isChild: true })).join("") : "");
 
-      if (state.groupView && state.groups.length > 0 && state.filterGroup === "all") {
+      if (state.groupView && state.groups.length > 0 && state.filterGroups.size !== 1) {
         const buckets = [];
         for (const g of state.groups) {
           const items = tree.filter(n => n.parent.groupId === g.id);
@@ -6521,6 +6889,35 @@
       if (!launchPopover.hidden && !event.target.closest("#launch-popover") && !event.target.closest('[data-action="launch-matrix"]')) {
         closeLaunchPopover();
       }
+      if (!filterPopover.hidden && !event.target.closest("#filter-popover") && !event.target.closest("[data-open-filter]")) {
+        closeFilterPopover();
+      }
+
+      const clearDimBtn = event.target.closest("[data-clear-dim]");
+      if (clearDimBtn) {
+        event.stopPropagation();
+        clearFilterDim(clearDimBtn.dataset.clearDim);
+        return;
+      }
+      const openFilterBtn = event.target.closest("[data-open-filter]");
+      if (openFilterBtn) {
+        openFilterPopover(openFilterBtn.dataset.openFilter, openFilterBtn);
+        return;
+      }
+      const fpToggle = event.target.closest("[data-fp-toggle]");
+      if (fpToggle) {
+        toggleFilterValue(fpToggle.dataset.fpToggle, fpToggle.dataset.fpVal);
+        return;
+      }
+      const fpClear = event.target.closest("[data-fp-clear]");
+      if (fpClear) {
+        clearFilterDim(fpClear.dataset.fpClear);
+        return;
+      }
+      if (event.target.closest("[data-fp-close]")) {
+        closeFilterPopover();
+        return;
+      }
 
       if (event.target.closest("[data-empty-new]")) { openProjectEditor(); return; }
       if (event.target.closest("[data-open-scan]")) { openScanDrawer(); return; }
@@ -6533,13 +6930,19 @@
       const setDefH = event.target.closest("[data-set-default-harness]");
       if (setDefH) { setWorkspaceDefaultHarness(setDefH.dataset.setDefaultHarness); return; }
 
+      const remFilterBtn = event.target.closest("[data-remove-filter]");
+      if (remFilterBtn) {
+        toggleFilterValue(remFilterBtn.dataset.removeFilter, remFilterBtn.dataset.val);
+        return;
+      }
+
       const clearBtn = event.target.closest("[data-clear-filter]");
       if (clearBtn) {
         const k = clearBtn.dataset.clearFilter;
-        if (k === "group" || k === "all") state.filterGroup = "all";
-        if (k === "tag" || k === "all") state.filterTag = "";
-        if (k === "host" || k === "all") state.filterHostId = 0;
-        if (k === "harness" || k === "all") state.filterHarness = "";
+        if (k === "group" || k === "all") state.filterGroups.clear();
+        if (k === "tag" || k === "all") state.filterTags.clear();
+        if (k === "host" || k === "all") state.filterHostIds.clear();
+        if (k === "harness" || k === "all") state.filterHarnesses.clear();
         if (k === "query" || k === "all") state.query = "";
         syncURL();
         render();
@@ -6663,9 +7066,13 @@
         closeDrawer({ skipUrlSync: true });
         state.view = "projects";
         const val = fTag.dataset.filterTag;
-        state.filterTag = (fromProjects && state.filterTag.toLowerCase() === val.toLowerCase()) ? "" : val;
-        syncURL();
-        render();
+        if (fromProjects) {
+          toggleFilterValue("tag", val);
+        } else {
+          state.filterTags = new Set([val]);
+          syncURL();
+          render();
+        }
         return;
       }
 
@@ -6693,9 +7100,13 @@
         closeDrawer({ skipUrlSync: true });
         state.view = "projects";
         const val = fGroup.dataset.filterGroup;
-        state.filterGroup = (fromProjects && state.filterGroup === val) ? "all" : val;
-        syncURL();
-        render();
+        if (fromProjects) {
+          toggleFilterValue("group", val);
+        } else {
+          state.filterGroups = new Set([val]);
+          syncURL();
+          render();
+        }
         return;
       }
       const fHost = event.target.closest("[data-filter-host]");
@@ -6704,9 +7115,13 @@
         closeDrawer({ skipUrlSync: true });
         state.view = "projects";
         const id = Number(fHost.dataset.filterHost);
-        state.filterHostId = (fromProjects && state.filterHostId === id) ? 0 : id;
-        syncURL();
-        render();
+        if (fromProjects) {
+          toggleFilterValue("host", String(id));
+        } else {
+          state.filterHostIds = new Set([id]);
+          syncURL();
+          render();
+        }
         return;
       }
       const fHarness = event.target.closest("[data-filter-harness]");
@@ -6715,9 +7130,13 @@
         closeDrawer({ skipUrlSync: true });
         state.view = "projects";
         const h = fHarness.dataset.filterHarness;
-        state.filterHarness = (fromProjects && state.filterHarness === h) ? "" : h;
-        syncURL();
-        render();
+        if (fromProjects) {
+          toggleFilterValue("harness", h);
+        } else {
+          state.filterHarnesses = new Set([h]);
+          syncURL();
+          render();
+        }
         return;
       }
 
@@ -6726,7 +7145,7 @@
       if (jumpHost) {
         closeDrawer({ skipUrlSync: true });
         state.view = "projects";
-        state.filterHostId = Number(jumpHost.dataset.jumpHost);
+        state.filterHostIds = new Set([Number(jumpHost.dataset.jumpHost)]);
         syncURL();
         render();
         return;
@@ -6892,18 +7311,32 @@
 
     function navigateView(view, opts = {}) {
       closeDrawer({ skipUrlSync: true });
+      closeFilterPopover();
       state.view = view;
       if (opts.resetFilters) {
-        state.filterGroup = "all";
-        state.filterTag = "";
-        state.filterHostId = 0;
-        state.filterHarness = "";
+        state.filterGroups.clear();
+        state.filterTags.clear();
+        state.filterHostIds.clear();
+        state.filterHarnesses.clear();
       }
       syncURL();
       render();
       if (view === "analytics") loadAnalytics();
       if (view === "harnesses") loadHarnesses();
     }
+
+    // Filter popover inline search
+    filterPopover.addEventListener("input", event => {
+      if (event.target.id === "fp-search-input") {
+        state.filterPopoverQuery = event.target.value;
+        renderFilterPopover();
+        const nextInput = filterPopover.querySelector("#fp-search-input");
+        if (nextInput) {
+          nextInput.focus();
+          nextInput.setSelectionRange(nextInput.value.length, nextInput.value.length);
+        }
+      }
+    });
 
     // Topbar & Sidebar Static Buttons
     document.querySelector("#toggle-sidebar").addEventListener("click", () => setSidebarCollapsed(!state.sidebarCollapsed));
@@ -6923,36 +7356,6 @@
     document.querySelector("#mobile-analytics").addEventListener("click", () => navigateView("analytics"));
     document.querySelector("#mobile-about").addEventListener("click", () => navigateView("about"));
 
-    // Projects Top Filter Bar
-    document.querySelector("#filter-group").addEventListener("change", e => {
-      state.filterGroup = e.target.value || "all";
-      syncURL();
-      render();
-    });
-    document.querySelector("#filter-tag").addEventListener("change", e => {
-      state.filterTag = e.target.value || "";
-      syncURL();
-      render();
-    });
-    document.querySelector("#filter-host").addEventListener("change", e => {
-      state.filterHostId = Number(e.target.value || "0");
-      syncURL();
-      render();
-    });
-    document.querySelector("#filter-harness").addEventListener("change", e => {
-      state.filterHarness = e.target.value || "";
-      syncURL();
-      render();
-    });
-    document.querySelector("#filter-clear-all").addEventListener("click", () => {
-      state.filterGroup = "all";
-      state.filterTag = "";
-      state.filterHostId = 0;
-      state.filterHarness = "";
-      state.query = "";
-      syncURL();
-      render();
-    });
     document.querySelector("#btn-open-scan").addEventListener("click", () => openScanDrawer());
     document.querySelector("#btn-hosts-scan").addEventListener("click", () => openScanDrawer());
     document.querySelector("#btn-host-pass-init").addEventListener("click", e => {
@@ -7309,6 +7712,7 @@
       if (anyModal) return;
 
       if (event.key === "Escape") {
+        if (!filterPopover.hidden) { closeFilterPopover(); return; }
         if (!launchPopover.hidden) { closeLaunchPopover(); return; }
         if (state.query) { state.query = ""; syncURL(true); render(); return; }
         if (isTyping) document.activeElement.blur();
