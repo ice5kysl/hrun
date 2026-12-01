@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>HRun — Multi-Machine AI Coding Workspace & CLI</title>
   <meta name="description" content="Single-binary Go CLI & local Linear-style Web workspace for multi-machine AI coding (agy, kimi, claude) across Local Mac and remote SSH hosts.">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23636ef2'/%3E%3Cstop offset='100%25' stop-color='%233d46b8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Crect x='4.8' y='5.2' width='22.4' height='21.6' rx='4.2' fill='rgba(10,12,30,0.22)' stroke='%23ffffff' stroke-opacity='.92' stroke-width='1.5'/%3E%3Crect x='7.8' y='8.2' width='7.2' height='15.6' rx='1.8' fill='%23ffffff' fill-opacity='.95'/%3E%3Crect x='17' y='8.2' width='7.2' height='6.8' rx='1.8' fill='%23ffffff' fill-opacity='.72'/%3E%3Crect x='17' y='17' width='7.2' height='6.8' rx='1.8' fill='%23ffffff' fill-opacity='.44' stroke='%23ffffff' stroke-opacity='.75' stroke-width='.9'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23090a0b'/%3E%3Crect x='.7' y='.7' width='30.6' height='30.6' rx='7.3' stroke='%23ffffff' stroke-opacity='.18' stroke-width='1.2' fill='none'/%3E%3Crect x='4.8' y='5.2' width='22.4' height='21.6' rx='4.2' fill='%23141618' stroke='%23ffffff' stroke-opacity='.9' stroke-width='1.5'/%3E%3Crect x='7.8' y='8.2' width='7.2' height='15.6' rx='1.8' fill='%23ffffff'/%3E%3Crect x='17' y='8.2' width='7.2' height='6.8' rx='1.8' fill='%2328cc18'/%3E%3Crect x='17' y='17' width='7.2' height='6.8' rx='1.8' fill='%23ffffff' fill-opacity='.24' stroke='%23ffffff' stroke-opacity='.62' stroke-width='.9'/%3E%3C/svg%3E">
   <script>
     (function () {
       var p = localStorage.getItem("hrun_docs_theme") || "auto";
@@ -16,53 +16,61 @@
   <style>
     :root {
       color-scheme: dark;
-      --bg: #0b0c10;
-      --bg-elev: #12141b;
-      --bg-card: #151821;
-      --bg-nav: rgba(11, 12, 16, 0.78);
-      --bg-bar: rgba(255, 255, 255, 0.03);
-      --bg-code: #0e1016;
-      --code-text: #dbe2ff;
+      --bg: #070808;
+      --bg-elev: #0f1112;
+      --bg-card: #121415;
+      --bg-nav: rgba(7, 8, 8, 0.82);
+      --bg-bar: rgba(255, 255, 255, 0.032);
+      --bg-code: #0b0c0d;
+      --code-text: #e6f4e4;
       --border: rgba(255, 255, 255, 0.085);
       --border-strong: rgba(255, 255, 255, 0.16);
-      --text: #f3f4f8;
-      --text-2: #b4b9c8;
-      --text-3: #7c8398;
-      --accent: #636ef2;
-      --accent-2: #8b95ff;
-      --accent-tint: rgba(108, 119, 240, 0.14);
-      --hero-glow: rgba(108, 119, 240, 0.22);
-      --h1-grad: linear-gradient(180deg, #ffffff 10%, #aeb6d0 100%);
-      --shadow-install: 0 18px 48px rgba(0, 0, 0, 0.45);
-      --shadow-window: 0 32px 90px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255,255,255,0.03) inset;
+      --text: #f6f7f7;
+      --text-2: #aeb4bc;
+      --text-3: #767d86;
+      --accent: #28cc18;
+      --accent-hover: #22b314;
+      --accent-ink: #041303;
+      --accent-2: #39e028;
+      --accent-tint: rgba(40, 204, 24, 0.13);
+      --accent-bd: rgba(40, 204, 24, 0.36);
+      --hero-glow: rgba(40, 204, 24, 0.16);
+      --h1-grad: linear-gradient(180deg, #ffffff 15%, #b4bac2 100%);
+      --shadow-install: 0 18px 48px rgba(0, 0, 0, 0.5);
+      --shadow-window: 0 32px 90px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255,255,255,0.03) inset;
       --shadow-card: none;
-      --green: #34d399;
+      --shadow-cta: 0 1px 0 rgba(255,255,255,0.22) inset, 0 8px 24px rgba(40, 204, 24, 0.22);
+      --green: #28cc18;
       --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", "PingFang SC", sans-serif;
       --font-mono: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, monospace;
     }
     html[data-theme="light"] {
       color-scheme: light;
-      --bg: #f7f8fa;
+      --bg: #f8f9f9;
       --bg-elev: #ffffff;
       --bg-card: #ffffff;
-      --bg-nav: rgba(247, 248, 250, 0.86);
-      --bg-bar: #f1f3f7;
-      --bg-code: #12141c;
-      --code-text: #e2e8ff;
-      --border: rgba(15, 23, 42, 0.085);
-      --border-strong: rgba(15, 23, 42, 0.16);
-      --text: #0f172a;
-      --text-2: #475569;
-      --text-3: #64748b;
-      --accent: #525ed8;
-      --accent-2: #4f46e5;
-      --accent-tint: rgba(82, 94, 216, 0.10);
-      --hero-glow: rgba(99, 102, 241, 0.14);
-      --h1-grad: linear-gradient(180deg, #0f172a 15%, #475569 100%);
-      --shadow-install: 0 14px 36px rgba(15, 23, 42, 0.08);
-      --shadow-window: 0 24px 72px rgba(15, 23, 42, 0.14), 0 0 0 1px rgba(15, 23, 42, 0.04);
-      --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04);
-      --green: #059669;
+      --bg-nav: rgba(248, 249, 249, 0.88);
+      --bg-bar: #f2f3f4;
+      --bg-code: #0d0f10;
+      --code-text: #e6f4e4;
+      --border: rgba(10, 12, 14, 0.085);
+      --border-strong: rgba(10, 12, 14, 0.16);
+      --text: #0b0d0e;
+      --text-2: #484f57;
+      --text-3: #6c737c;
+      --accent: #111314;
+      --accent-hover: #18a30c;
+      --accent-ink: #ffffff;
+      --accent-2: #169a0b;
+      --accent-tint: rgba(40, 204, 24, 0.11);
+      --accent-bd: rgba(24, 163, 12, 0.34);
+      --hero-glow: rgba(40, 204, 24, 0.11);
+      --h1-grad: linear-gradient(180deg, #090a0b 15%, #3d434a 100%);
+      --shadow-install: 0 14px 36px rgba(10, 12, 14, 0.08);
+      --shadow-window: 0 24px 72px rgba(10, 12, 14, 0.14), 0 0 0 1px rgba(10, 12, 14, 0.04);
+      --shadow-card: 0 1px 2px rgba(10, 12, 14, 0.04);
+      --shadow-cta: 0 1px 0 rgba(255,255,255,0.16) inset, 0 8px 22px rgba(10, 12, 14, 0.16);
+      --green: #18a30c;
     }
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; }
@@ -147,11 +155,11 @@
     .pill-btn.primary {
       background: var(--accent);
       border-color: transparent;
-      color: #fff;
-      font-weight: 560;
-      box-shadow: 0 1px 0 rgba(255,255,255,0.2) inset, 0 8px 24px rgba(108, 119, 240, 0.24);
+      color: var(--accent-ink);
+      font-weight: 600;
+      box-shadow: var(--shadow-cta);
     }
-    .pill-btn.primary:hover { background: #525ed8; color: #fff; }
+    .pill-btn.primary:hover { background: var(--accent-hover); color: var(--accent-ink); }
 
     /* Hero */
     .hero { padding: 84px 0 44px; text-align: center; }
@@ -161,7 +169,7 @@
       gap: 8px;
       padding: 5px 12px;
       border-radius: 999px;
-      border: 1px solid rgba(108, 119, 240, 0.32);
+      border: 1px solid var(--accent-bd);
       background: var(--accent-tint);
       color: var(--accent-2);
       font-size: 12.5px;
@@ -249,7 +257,7 @@
     .tab-btn:hover { color: var(--text); border-color: var(--border-strong); }
     .tab-btn.active {
       background: var(--accent-tint);
-      border-color: rgba(108, 119, 240, 0.5);
+      border-color: var(--accent-bd);
       color: var(--accent-2);
       font-weight: 560;
     }
@@ -336,7 +344,7 @@
     }
     .terminal-body { padding: 18px 20px; overflow-x: auto; line-height: 1.85; color: var(--code-text); }
     .terminal-body .c { color: #7c859e; }
-    .terminal-body .p { color: #8b95ff; }
+    .terminal-body .p { color: #28cc18; }
 
     /* Steps */
     .step-num {
@@ -384,16 +392,17 @@
         <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
           <defs>
             <linearGradient id="hrun-nav-g" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#636ef2"/>
-              <stop offset="100%" stop-color="#3d46b8"/>
+              <stop offset="0%" stop-color="#17191b"/>
+              <stop offset="100%" stop-color="#050607"/>
             </linearGradient>
           </defs>
           <rect width="32" height="32" rx="8" fill="url(#hrun-nav-g)"/>
-          <rect x="4.8" y="5.2" width="22.4" height="21.6" rx="4.2" fill="rgba(10,12,30,0.22)" stroke="#ffffff" stroke-opacity=".92" stroke-width="1.5"/>
-          <rect x="7.8" y="8.2" width="7.2" height="15.6" rx="1.8" fill="#ffffff" fill-opacity=".95"/>
-          <path d="M9.9 14.3 11.7 16l-1.8 1.7M12.3 17.8h1.5" stroke="#444ec4" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
-          <rect x="17" y="8.2" width="7.2" height="6.8" rx="1.8" fill="#ffffff" fill-opacity=".72"/>
-          <rect x="17" y="17" width="7.2" height="6.8" rx="1.8" fill="#ffffff" fill-opacity=".44" stroke="#ffffff" stroke-opacity=".75" stroke-width=".9"/>
+          <rect x=".6" y=".6" width="30.8" height="30.8" rx="7.4" stroke="#ffffff" stroke-opacity=".18" stroke-width="1.2"/>
+          <rect x="4.8" y="5.2" width="22.4" height="21.6" rx="4.2" fill="#111315" stroke="#ffffff" stroke-opacity=".90" stroke-width="1.5"/>
+          <rect x="7.8" y="8.2" width="7.2" height="15.6" rx="1.8" fill="#ffffff"/>
+          <path d="M9.9 14.3 11.7 16l-1.8 1.7M12.3 17.8h1.5" stroke="#090a0b" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/>
+          <rect x="17" y="8.2" width="7.2" height="6.8" rx="1.8" fill="#28cc18"/>
+          <rect x="17" y="17" width="7.2" height="6.8" rx="1.8" fill="#ffffff" fill-opacity=".22" stroke="#ffffff" stroke-opacity=".62" stroke-width=".9"/>
         </svg>
         <span>HRun</span>
       </a>

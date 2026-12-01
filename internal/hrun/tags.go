@@ -16,29 +16,29 @@ type Tag struct {
 }
 
 var TagColorPalette = []string{
-	"#6366f1", // Indigo
-	"#0ea5e9", // Sky
-	"#10b981", // Emerald
-	"#f59e0b", // Amber
-	"#ec4899", // Pink
-	"#8b5cf6", // Violet
+	"#28cc18", // Jiker Green
 	"#14b8a6", // Teal
+	"#0ea5e9", // Sky
+	"#84cc16", // Lime
+	"#f59e0b", // Amber
+	"#f97316", // Orange
+	"#f43f5e", // Rose
 	"#64748b", // Slate
 }
 
 var wellKnownTagColors = map[string]string{
 	"go":         "#0ea5e9",
 	"python":     "#f59e0b",
-	"typescript": "#6366f1",
-	"node":       "#10b981",
+	"typescript": "#14b8a6",
+	"node":       "#28cc18",
 	"nextjs":     "#64748b",
-	"vite":       "#8b5cf6",
-	"rust":       "#f59e0b",
+	"vite":       "#84cc16",
+	"rust":       "#f97316",
 	"docker":     "#0ea5e9",
-	"ios":        "#ec4899",
-	"java":       "#ec4899",
+	"ios":        "#f43f5e",
+	"java":       "#f97316",
 	"flutter":    "#14b8a6",
-	"multi-host": "#8b5cf6",
+	"multi-host": "#28cc18",
 }
 
 func DefaultTagColor(name string) string {
