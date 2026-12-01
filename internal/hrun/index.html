@@ -2406,11 +2406,8 @@
           <div class="projects-filter-bar">
             <div class="filter-controls" id="filter-triggers"></div>
             <div class="filter-actions">
-              <button class="chip" id="btn-open-scan" type="button" data-i18n="projects.scanBtn">扫描目录</button>
-              <button class="chip" id="btn-enrich-desc" type="button" data-i18n="projects.enrichDesc">✦ 提取简介</button>
-              <button class="chip" id="btn-smart-group" type="button" data-i18n="projects.smartGroup">✦ 智能分组</button>
-              <button class="chip" id="toggle-expand-all" type="button" data-i18n="projects.expandAll">展开全部子项目</button>
-              <button class="chip" id="toggle-group-view" type="button" data-i18n="projects.groupView">按分组视图</button>
+              <button class="f-pill" id="toggle-expand-all" type="button" data-i18n="projects.expandAll">展开全部子项目</button>
+              <span id="groupby-trigger"></span>
             </div>
           </div>
           <div class="subbar" style="margin-bottom:8px;">
@@ -2438,6 +2435,7 @@
                 <span style="font-size:11.5px;color:var(--text-quaternary);font-weight:400;" data-i18n="hosts.subtitle">独立 IP / 端口 / 账号 / 私钥 · 支持连接体检与免密初始化</span>
               </div>
               <div style="display:flex;align-items:center;gap:6px;">
+                <button class="btn btn-sm" id="btn-hosts-enrich" type="button" data-i18n="projects.enrichDesc">✦ 提取简介</button>
                 <button class="btn btn-sm" id="btn-hosts-scan" type="button" data-i18n="projects.scanBtn">扫描目录</button>
                 <button class="btn btn-primary btn-sm" id="btn-add-host" type="button" data-i18n="hosts.addBtn">+ 新建 SSH 端</button>
               </div>
@@ -2972,6 +2970,12 @@
         "projects.expandAll": "展开全部子项目",
         "projects.collapseAll": "收起全部子项目",
         "projects.groupView": "按分组视图",
+        "groupby.label": "分组",
+        "groupby.group": "按项目分组",
+        "groupby.priority": "按重要度",
+        "groupby.host": "按机器 / 端",
+        "groupby.status": "按状态",
+        "groupby.none": "不分组",
         "projects.count": "{top} 主项目 · {total} 总条目",
         "projects.groupCount": "{count} 主项目",
         "projects.filterGroup": "分组：{name} ×",
@@ -3519,6 +3523,12 @@
         "projects.expandAll": "Expand All",
         "projects.collapseAll": "Collapse All",
         "projects.groupView": "Group View",
+        "groupby.label": "Group by",
+        "groupby.group": "Group",
+        "groupby.priority": "Stars",
+        "groupby.host": "Endpoint",
+        "groupby.status": "Status",
+        "groupby.none": "None",
         "projects.count": "{top} projects · {total} total",
         "projects.groupCount": "{count} projects",
         "projects.filterGroup": "Group: {name} ×",
@@ -4035,9 +4045,9 @@
       filterHarnesses: new Set(),  // Set<string> ("agy" | "kimi" | "claude")
       filterPriorities: new Set(), // Set<number> (0..5)
       filterStatuses: new Set(),   // Set<string> ("active" | "archived" | "deprecated")
-      activeFilterPopover: "",     // "" | "group" | "tag" | "host" | "harness" | "priority" | "status"
+      activeFilterPopover: "",     // "" | "group" | "tag" | "host" | "harness" | "priority" | "status" | "groupby"
       filterPopoverQuery: "",
-      groupView: true,
+      groupBy: "group",            // "group" | "priority" | "host" | "status" | "none"
       expandedParents: new Set(),
       selectedId: 0,
       launchingKey: "",
@@ -4200,6 +4210,10 @@
       const savedW = parseInt(localStorage.getItem("hrun_sidebar_w") || "252", 10);
       if (!Number.isNaN(savedW)) applySidebarWidth(savedW, false);
       setSidebarCollapsed(localStorage.getItem("hrun_sidebar_collapsed") === "1", false);
+      const savedGroupBy = localStorage.getItem("hrun_group_by");
+      if (["group", "priority", "host", "status", "none"].includes(savedGroupBy)) {
+        state.groupBy = savedGroupBy;
+      }
       if (params.has("token")) {
         params.delete("token");
         const nextSearch = params.toString();
@@ -6109,7 +6123,7 @@
       }
       if (dim === "status") {
         return [
-          { val: "active", label: t("status.active"), dot: "#10b981" },
+          { val: "active", label: t("status.active"), dot: "#28cc18" },
           { val: "archived", label: t("status.archived"), dot: "#94a3b8" },
           { val: "deprecated", label: t("status.deprecatedFull"), dot: "#ef4444" }
         ].map(it => ({
@@ -6118,10 +6132,29 @@
           selected: state.filterStatuses.has(it.val)
         }));
       }
+      if (dim === "groupby") {
+        return [
+          { val: "group", label: t("groupby.group"), iconHTML: `<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M2 4.2A1.2 1.2 0 0 1 3.2 3h3l1.3 1.4h5.3A1.2 1.2 0 0 1 14 5.6v6.2a1.2 1.2 0 0 1-1.2 1.2H3.2A1.2 1.2 0 0 1 2 11.8V4.2Z" stroke="currentColor" stroke-width="1.3"/></svg>` },
+          { val: "priority", label: t("groupby.priority"), iconHTML: `<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M8 2.2 9.7 5.8l3.9.5-2.8 2.7.7 3.9L8 11l-3.5 1.9.7-3.9-2.8-2.7 3.9-.5L8 2.2Z" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/></svg>` },
+          { val: "host", label: t("groupby.host"), iconHTML: `<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><rect x="2" y="2.5" width="12" height="4.5" rx="1.2" stroke="currentColor" stroke-width="1.3"/><rect x="2" y="9" width="12" height="4.5" rx="1.2" stroke="currentColor" stroke-width="1.3"/></svg>` },
+          { val: "status", label: t("groupby.status"), iconHTML: `<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="5.5" stroke="currentColor" stroke-width="1.3"/><circle cx="8" cy="8" r="2" fill="currentColor"/></svg>` },
+          { val: "none", label: t("groupby.none"), iconHTML: `<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg>` }
+        ].map(it => ({
+          ...it,
+          selected: state.groupBy === it.val
+        }));
+      }
       return [];
     }
 
     function toggleFilterValue(dim, rawVal) {
+      if (dim === "groupby") {
+        state.groupBy = rawVal;
+        try { localStorage.setItem("hrun_group_by", rawVal); } catch (_) {}
+        closeFilterPopover();
+        render();
+        return;
+      }
       if (dim === "group") {
         if (state.filterGroups.has(rawVal)) state.filterGroups.delete(rawVal);
         else state.filterGroups.add(rawVal);
@@ -6177,6 +6210,7 @@
       const showSearch = allOpts.length > 6;
       const checkSVG = `<svg width="9" height="9" viewBox="0 0 12 12" fill="none"><path d="M2.2 6.2 4.8 8.8 9.8 3.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
+      const isSingle = dim === "groupby";
       filterPopover.innerHTML = `
         ${showSearch ? `
           <div class="fp-search-wrap">
@@ -6189,21 +6223,25 @@
             : visible.map(o => `
               <button class="fp-opt${o.selected ? " selected" : ""}" type="button" data-fp-toggle="${escapeHTML(dim)}" data-fp-val="${escapeHTML(o.val)}">
                 <span class="fp-opt-left">
-                  <span class="fp-check">${o.selected ? checkSVG : ""}</span>
+                  ${isSingle ? "" : `<span class="fp-check">${o.selected ? checkSVG : ""}</span>`}
                   ${o.iconHTML ? o.iconHTML : (o.harnessDot ? `<span class="h-dot" data-h="${escapeHTML(o.harnessDot)}"></span>` : (o.dot ? `<span class="tag-dot" style="background:${escapeHTML(o.dot)};"></span>` : ""))}
                   <span class="fp-opt-name${o.mono ? " mono" : ""}">${escapeHTML(o.label)}</span>
                 </span>
-                <span class="fp-opt-cnt">${o.count}</span>
+                ${isSingle
+                  ? `<span style="color:var(--accent-bright);font-size:12px;">${o.selected ? "✓" : ""}</span>`
+                  : `<span class="fp-opt-cnt">${o.count}</span>`}
               </button>
             `).join("")}
         </div>
-        <div class="fp-foot">
-          <span>${escapeHTML(selCount > 0 ? t("filter.selectedCnt", { count: selCount }) : t("filter.multiHint"))}</span>
-          <div style="display:flex;align-items:center;gap:4px;">
-            ${selCount > 0 ? `<button class="btn btn-ghost btn-xs" type="button" data-fp-clear="${escapeHTML(dim)}" style="height:20px;padding:0 6px;font-size:11px;">${escapeHTML(t("filter.clearDim"))}</button>` : ""}
-            <button class="btn btn-ghost btn-xs" type="button" data-fp-close style="height:20px;padding:0 6px;font-size:11px;color:var(--text-primary);">${escapeHTML(t("filter.done"))}</button>
+        ${isSingle ? "" : `
+          <div class="fp-foot">
+            <span>${escapeHTML(selCount > 0 ? t("filter.selectedCnt", { count: selCount }) : t("filter.multiHint"))}</span>
+            <div style="display:flex;align-items:center;gap:4px;">
+              ${selCount > 0 ? `<button class="btn btn-ghost btn-xs" type="button" data-fp-clear="${escapeHTML(dim)}" style="height:20px;padding:0 6px;font-size:11px;">${escapeHTML(t("filter.clearDim"))}</button>` : ""}
+              <button class="btn btn-ghost btn-xs" type="button" data-fp-close style="height:20px;padding:0 6px;font-size:11px;color:var(--text-primary);">${escapeHTML(t("filter.done"))}</button>
+            </div>
           </div>
-        </div>
+        `}
       `;
       filterPopover.hidden = false;
       positionFilterPopover(dim);
@@ -6215,7 +6253,8 @@
       filterPopoverAnchor = liveAnchor;
       const rect = liveAnchor.getBoundingClientRect();
       const popRect = filterPopover.getBoundingClientRect();
-      const left = Math.min(window.innerWidth - popRect.width - 12, Math.max(12, rect.left));
+      const rawLeft = dim === "groupby" ? (rect.right - popRect.width) : rect.left;
+      const left = Math.min(window.innerWidth - popRect.width - 12, Math.max(12, rawLeft));
       const top = (rect.bottom + popRect.height + 12 > window.innerHeight)
         ? Math.max(12, rect.top - popRect.height - 6)
         : rect.bottom + 6;
@@ -6311,6 +6350,21 @@
           </button>
         `;
       }).join("") + (hasAny ? `<button class="btn btn-ghost btn-xs" type="button" data-clear-filter="all" style="color:var(--text-quaternary);margin-left:2px;">${escapeHTML(t("projects.clearFilters"))}</button>` : "");
+
+      const gbWrap = document.querySelector("#groupby-trigger");
+      if (gbWrap) {
+        const gbOpen = state.activeFilterPopover === "groupby";
+        const gbIco = `<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M2.2 3.5h11.6M2.2 8h8.5M2.2 12.5h5.5" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg>`;
+        const gbActive = state.groupBy !== "none";
+        gbWrap.innerHTML = `
+          <button class="f-pill${gbOpen ? " open" : ""}" type="button" data-open-filter="groupby">
+            <span class="f-pill-ico">${gbIco}</span>
+            <span class="f-pill-lbl">${escapeHTML(t("groupby.label"))}</span>
+            <span class="f-pill-val" style="${gbActive ? "color:var(--text-primary);font-weight:520;" : ""}">${escapeHTML(t("groupby." + state.groupBy))}</span>
+            ${chevSVG}
+          </button>
+        `;
+      }
     }
 
     /* ---------- Scan & Import (Right Slide-Over Drawer) ---------- */
@@ -7834,8 +7888,6 @@
       const expandBtn = document.querySelector("#toggle-expand-all");
       expandBtn.hidden = parentsWithKids.length === 0;
       expandBtn.textContent = allExpanded ? t("projects.collapseAll") : t("projects.expandAll");
-      document.querySelector("#toggle-group-view").classList.toggle("active", state.groupView);
-      document.querySelector("#toggle-group-view").hidden = state.groups.length === 0 || state.filterGroups.size === 1;
 
       const container = document.querySelector("#projects-container");
       if (state.loading) {
@@ -7864,7 +7916,17 @@
         renderProjectRow(node.parent, { isChild: false, allKidsCount: node.allKidsCount, expanded: node.expanded }) +
         (node.expanded ? node.visibleKids.map(k => renderProjectRow(k, { isChild: true })).join("") : "");
 
-      if (state.groupView && state.groups.length > 0 && state.filterGroups.size !== 1) {
+      const renderBuckets = buckets => buckets.map(b => `
+        <div class="group-panel">
+          <div class="group-head">
+            <div class="group-title">${b.headHTML || `<span>${escapeHTML(b.title)}</span>`}</div>
+            <span class="mono" style="font-size:11px;color:var(--text-quaternary);">${escapeHTML(t("projects.groupCount", { count: b.items.length }))}</span>
+          </div>
+          ${b.items.map(renderNode).join("")}
+        </div>
+      `).join("");
+
+      if (state.groupBy === "group" && state.groups.length > 0 && state.filterGroups.size !== 1) {
         const buckets = [];
         for (const g of state.groups) {
           const items = tree.filter(n => n.parent.groupId === g.id);
@@ -7872,15 +7934,44 @@
         }
         const ungrouped = tree.filter(n => !n.parent.groupId);
         if (ungrouped.length > 0) buckets.push({ title: t("common.ungrouped"), items: ungrouped });
-        container.innerHTML = buckets.map(b => `
-          <div class="group-panel">
-            <div class="group-head">
-              <div class="group-title"><span>${escapeHTML(b.title)}</span></div>
-              <span class="mono" style="font-size:11px;color:var(--text-quaternary);">${escapeHTML(t("projects.groupCount", { count: b.items.length }))}</span>
-            </div>
-            ${b.items.map(renderNode).join("")}
-          </div>
-        `).join("");
+        container.innerHTML = renderBuckets(buckets);
+      } else if (state.groupBy === "priority") {
+        const buckets = [];
+        for (const p of [5, 4, 3, 2, 1, 0]) {
+          const items = tree.filter(n => (n.parent.priority || 0) === p);
+          if (items.length === 0) continue;
+          const headHTML = p > 0
+            ? `<span class="star-badge" style="font-size:12.5px;">${"★".repeat(p)}</span><span style="font-size:11.5px;color:var(--text-tertiary);font-weight:460;">${escapeHTML(t("priority." + p).replace(/^★+\s*/, ""))}</span>`
+            : `<span>${escapeHTML(t("priority.0"))}</span>`;
+          buckets.push({ headHTML, items });
+        }
+        container.innerHTML = renderBuckets(buckets);
+      } else if (state.groupBy === "host") {
+        const buckets = [];
+        for (const h of state.hosts) {
+          const items = tree.filter(n =>
+            (n.parent.locations || []).some(l => l.hostId === h.id) ||
+            (n.visibleKids || []).some(k => (k.locations || []).some(l => l.hostId === h.id))
+          );
+          if (items.length === 0) continue;
+          const headHTML = `${hostIconSVG(h.kind)}<span>${escapeHTML(h.name)}</span><span class="tag-pill" style="height:18px;font-size:10.5px;">${escapeHTML(h.kind === "local" ? t("common.local") : t("common.ssh"))}</span>`;
+          buckets.push({ headHTML, items });
+        }
+        container.innerHTML = buckets.length > 0 ? renderBuckets(buckets) : `<div class="group-panel">${tree.map(renderNode).join("")}</div>`;
+      } else if (state.groupBy === "status") {
+        const statusDefs = [
+          { key: "active", dot: "#28cc18", label: t("status.active") },
+          { key: "archived", dot: "#94a3b8", label: t("status.archived") },
+          { key: "deprecated", dot: "#ef4444", label: t("status.deprecatedFull") }
+        ];
+        const buckets = [];
+        for (const sd of statusDefs) {
+          const items = tree.filter(n => (n.parent.status || "active") === sd.key);
+          if (items.length === 0) continue;
+          const headHTML = `<span class="tag-dot" style="background:${sd.dot};"></span><span>${escapeHTML(sd.label)}</span>`;
+          buckets.push({ headHTML, items });
+        }
+        container.innerHTML = renderBuckets(buckets);
       } else {
         container.innerHTML = `<div class="group-panel">${tree.map(renderNode).join("")}</div>`;
       }
@@ -8520,7 +8611,7 @@
     document.querySelector("#mobile-analytics").addEventListener("click", () => navigateView("analytics"));
     document.querySelector("#mobile-about").addEventListener("click", () => navigateView("about"));
 
-    document.querySelector("#btn-open-scan").addEventListener("click", () => openScanDrawer());
+    document.querySelector("#btn-hosts-enrich").addEventListener("click", e => enrichDescriptions(0, false, e.currentTarget));
     document.querySelector("#btn-hosts-scan").addEventListener("click", () => openScanDrawer());
     document.querySelector("#btn-host-pass-init").addEventListener("click", e => {
       const hid = Number(e.currentTarget.dataset.id || "0");
@@ -8548,8 +8639,6 @@
       if (e.target.id === "p-tags-box") document.querySelector("#p-tag-input").focus();
     });
     document.querySelector("#btn-add-host").addEventListener("click", () => openHostEditor(null));
-    document.querySelector("#btn-enrich-desc").addEventListener("click", e => enrichDescriptions(0, false, e.currentTarget));
-    document.querySelector("#btn-smart-group").addEventListener("click", openSmartGroupDialog);
     document.querySelector("#sg-strategy").addEventListener("change", loadSmartGroupSuggestions);
     document.querySelector("#sg-only-ungrouped").addEventListener("change", loadSmartGroupSuggestions);
     document.querySelector("#sg-rerun").addEventListener("click", loadSmartGroupSuggestions);
@@ -8573,7 +8662,8 @@
           body: JSON.stringify({ assignments })
         });
         closeDrawer();
-        state.groupView = true;
+        state.groupBy = "group";
+        try { localStorage.setItem("hrun_group_by", "group"); } catch (_) {}
         await loadWorkspace(true);
         showToast(t("toast.smartApplied", { groups: summary.createdGroups, projects: summary.updatedProjects }));
       } catch (error) {
@@ -8596,7 +8686,6 @@
       render();
     });
 
-    document.querySelector("#toggle-group-view").addEventListener("click", () => { state.groupView = !state.groupView; render(); });
     document.querySelector("#toggle-expand-all").addEventListener("click", () => {
       const tree = getVisibleTree().filter(n => n.allKidsCount > 0);
       const allExpanded = tree.every(n => state.expandedParents.has(n.parent.id));
