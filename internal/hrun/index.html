@@ -3476,12 +3476,12 @@
         </div>
         <div class="field">
           <label for="edit-host-standard-root" data-i18n="hostForm.standardRoot">标准代码目录（首选归拢路径，可选）</label>
-          <input id="edit-host-standard-root" type="text" data-i18n-placeholder="hostForm.standardRootPh" placeholder="例如 /Users/dev/Codes 或 ~/Ice/Codes">
-          <div class="field-hint" data-i18n="hostForm.standardRootHint">用作跨机拉取默认目录、以及工作区整理建议（Workspace Advisor）的迁移目标；填写绝对路径时会自动加入下方扫描根目录。</div>
+          <input id="edit-host-standard-root" type="text" data-i18n-placeholder="hostForm.standardRootPh" placeholder="例如 ~/Codes 或 ~/Ice/Codes">
+          <div class="field-hint" data-i18n="hostForm.standardRootHint">支持 / 或 ~/ 路径；用作跨机拉取默认目标、工作区整理建议迁移目标，并会自动纳入目录扫描。</div>
         </div>
         <div class="field">
-          <label for="edit-host-roots" data-i18n="hostForm.roots">代码根目录（每行一个绝对路径，用于目录扫描）</label>
-          <textarea id="edit-host-roots" rows="3" placeholder="/Users/dev/Codes"></textarea>
+          <label for="edit-host-roots" data-i18n="hostForm.roots">代码根目录（每行一个路径，支持 / 或 ~/，用于目录扫描）</label>
+          <textarea id="edit-host-roots" rows="3" placeholder="~/Codes"></textarea>
         </div>
         <div class="form-error" id="host-edit-error" role="alert"></div>
       </div>
@@ -4208,10 +4208,10 @@
         "hostForm.proxyProfile": "固定使用指定代理方案",
         "hostForm.proxyNone": "直连（不导出代理环境变量）",
         "hostForm.fixedProfile": "固定代理方案",
-        "hostForm.roots": "代码根目录（每行一个绝对路径，用于目录扫描）",
+        "hostForm.roots": "代码根目录（每行一个路径，支持 / 或 ~/，用于目录扫描）",
         "hostForm.standardRoot": "标准代码目录（首选归拢路径，可选）",
-        "hostForm.standardRootPh": "例如 /Users/dev/Codes 或 ~/Ice/Codes",
-        "hostForm.standardRootHint": "用作跨机拉取默认目标与工作区整理建议的迁移目标；填写绝对路径时会自动加入扫描根目录。",
+        "hostForm.standardRootPh": "例如 ~/Codes 或 ~/Ice/Codes",
+        "hostForm.standardRootHint": "支持 / 或 ~/ 路径；用作跨机拉取与整理建议目标，并自动纳入目录扫描。",
         "hostDetail.standardRoot": "标准代码目录",
         "hostDetail.standardRootUnset": "未设置（自动选用首个非受保护目录）",
         "hostForm.delete": "删除端",
@@ -4978,10 +4978,10 @@
         "hostForm.proxyProfile": "Fixed Proxy Profile",
         "hostForm.proxyNone": "Direct (no proxy env vars)",
         "hostForm.fixedProfile": "Proxy Profile",
-        "hostForm.roots": "Scan Root Directories (one absolute path per line)",
+        "hostForm.roots": "Scan Root Directories (one path per line, supports / or ~/)",
         "hostForm.standardRoot": "Standard Code Root (Preferred Directory, Optional)",
-        "hostForm.standardRootPh": "e.g. /Users/dev/Codes or ~/Ice/Codes",
-        "hostForm.standardRootHint": "Used as default target for cross-host pull and Workspace Advisor move commands; absolute paths are auto-added to scan roots.",
+        "hostForm.standardRootPh": "e.g. ~/Codes or ~/Ice/Codes",
+        "hostForm.standardRootHint": "Supports / or ~/ paths; used for cross-host pull, Workspace Advisor move commands, and auto-included in scans.",
         "hostDetail.standardRoot": "Standard Root",
         "hostDetail.standardRootUnset": "Not set (auto picks first non-protected root)",
         "hostForm.delete": "Delete Host",
@@ -6361,7 +6361,7 @@
         const brandVerEl = document.querySelector("#brand-version");
         if (brandVerEl && state.version) brandVerEl.textContent = state.version;
         if (state.scanSelectedHostIds.size === 0) {
-          state.hosts.filter(h => (h.scanRoots || []).length > 0).forEach(h => state.scanSelectedHostIds.add(h.id));
+          state.hosts.filter(h => (h.scanRoots || []).length > 0 || Boolean(h.standardRoot)).forEach(h => state.scanSelectedHostIds.add(h.id));
         }
         state.loading = false;
         render();
@@ -7565,7 +7565,8 @@
         const firstSelectedHost = Array.from(state.filterHostIds)[0] || 0;
         const firstHostId = firstSelectedHost || state.hosts[0]?.id || 0;
         const firstHost = hostById(firstHostId);
-        const seedPath = firstHost?.scanRoots?.[0] ? firstHost.scanRoots[0] + "/" : "/";
+        const seedRoot = firstHost?.standardRoot || firstHost?.scanRoots?.[0] || "";
+        const seedPath = seedRoot ? seedRoot + "/" : "/";
         state.editorLocations = firstHostId ? [{ hostId: firstHostId, path: seedPath, harnessOverride: "" }] : [];
         state.editorDefaultHostId = firstHostId;
       }
@@ -8447,7 +8448,7 @@
       if (Array.isArray(preselectHostIds) && preselectHostIds.length > 0) {
         state.scanSelectedHostIds = new Set(preselectHostIds);
       } else if (state.scanSelectedHostIds.size === 0) {
-        state.hosts.filter(h => (h.scanRoots || []).length > 0).forEach(h => state.scanSelectedHostIds.add(h.id));
+        state.hosts.filter(h => (h.scanRoots || []).length > 0 || Boolean(h.standardRoot)).forEach(h => state.scanSelectedHostIds.add(h.id));
       }
       document.querySelector("#scan-import-harness").value = state.defaultHarness || "agy";
       openDrawer("scan", t("nav.scan"), { badge: "Local + SSH", wide: true, skipUrlSync: true });
@@ -9744,7 +9745,8 @@
     function renderScanView() {
       const hostSel = document.querySelector("#scan-host-selector");
       hostSel.innerHTML = state.hosts.map(h => {
-        const hasRoots = (h.scanRoots || []).length > 0;
+        const effRoots = [...new Set([h.standardRoot, ...(h.scanRoots || [])].map(s => String(s || "").trim()).filter(Boolean))];
+        const hasRoots = effRoots.length > 0;
         const checked = state.scanSelectedHostIds.has(h.id) ? "checked" : "";
         return `
           <label class="scan-host-pill">
@@ -9752,7 +9754,7 @@
             ${hostIconSVG(h.kind)}
             <span>${escapeHTML(h.name)}</span>
             <span class="mono" style="font-size:11px;color:var(--text-quaternary);">
-              ${hasRoots ? escapeHTML(h.scanRoots.join(", ")) : escapeHTML(t("scan.noRoots"))}
+              ${hasRoots ? escapeHTML(effRoots.join(", ")) : escapeHTML(t("scan.noRoots"))}
             </span>
           </label>
         `;
@@ -12220,7 +12222,8 @@
     document.querySelector("#add-loc-row").addEventListener("click", () => {
       const unusedHost = state.hosts.find(h => !state.editorLocations.some(l => l.hostId === h.id)) || state.hosts[0];
       if (!unusedHost) return;
-      const seed = unusedHost.scanRoots?.[0] ? unusedHost.scanRoots[0] + "/" : "/";
+      const seedRoot = unusedHost.standardRoot || unusedHost.scanRoots?.[0] || "";
+      const seed = seedRoot ? seedRoot + "/" : "/";
       state.editorLocations.push({ hostId: unusedHost.id, path: seed, harnessOverride: "" });
       renderEditorLocations();
     });

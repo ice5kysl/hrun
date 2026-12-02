@@ -1106,24 +1106,30 @@ func ValidateHost(host Host) (Host, error) {
 	}
 	host.StandardRoot = strings.TrimRight(strings.TrimSpace(host.StandardRoot), "/")
 	if host.StandardRoot != "" {
-		if host.Kind == HostKindLocal && strings.HasPrefix(host.StandardRoot, "~/") {
+		if host.Kind == HostKindLocal && (host.StandardRoot == "~" || strings.HasPrefix(host.StandardRoot, "~/")) {
 			host.StandardRoot = ExpandHomePath(host.StandardRoot)
 		}
 		if !strings.HasPrefix(host.StandardRoot, "/") && !strings.HasPrefix(host.StandardRoot, "~/") {
-			return host, NewAPIError(http.StatusBadRequest, "标准代码根目录必须以 / 或 ~/ 开头："+host.StandardRoot)
+			return host, NewAPIError(http.StatusBadRequest, "标准代码目录必须以 / 或 ~/ 开头："+host.StandardRoot)
 		}
-		// If absolute path, automatically ensure it's included in ScanRoots so migrated repos are always discovered.
-		if strings.HasPrefix(host.StandardRoot, "/") {
-			host.ScanRoots = append([]string{host.StandardRoot}, host.ScanRoots...)
-		}
+		// Automatically include StandardRoot in ScanRoots (both / and ~/ paths are supported by scanner).
+		host.ScanRoots = append([]string{host.StandardRoot}, host.ScanRoots...)
 	}
+	normalizedInputRoots := make([]string, 0, len(host.ScanRoots))
 	for _, root := range host.ScanRoots {
-		trimmed := strings.TrimSpace(root)
-		if trimmed != "" && !strings.HasPrefix(trimmed, "/") {
-			return host, NewAPIError(http.StatusBadRequest, "代码根目录必须是绝对路径："+trimmed)
+		trimmed := strings.TrimRight(strings.TrimSpace(root), "/")
+		if trimmed == "" {
+			continue
 		}
+		if host.Kind == HostKindLocal && (trimmed == "~" || strings.HasPrefix(trimmed, "~/")) {
+			trimmed = ExpandHomePath(trimmed)
+		}
+		if !strings.HasPrefix(trimmed, "/") && !strings.HasPrefix(trimmed, "~/") {
+			return host, NewAPIError(http.StatusBadRequest, "代码根目录必须以 / 或 ~/ 开头："+trimmed)
+		}
+		normalizedInputRoots = append(normalizedInputRoots, trimmed)
 	}
-	host.ScanRoots = normalizeScanRoots(host.ScanRoots)
+	host.ScanRoots = normalizeScanRoots(normalizedInputRoots)
 	host.ProxyMode = strings.TrimSpace(host.ProxyMode)
 	if host.ProxyMode == "" {
 		host.ProxyMode = ProxyModeAuto

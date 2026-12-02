@@ -166,6 +166,7 @@ func scanLocalSubRepos(host Host, topDir, topName, curDir, relPrefix string, rem
 }
 
 func scanLocalRoot(host Host, root string) ([]DiscoveredDir, error) {
+	root = ExpandHomePath(strings.TrimSpace(root))
 	entries, err := os.ReadDir(root)
 	if err != nil {
 		if errors.Is(err, os.ErrPermission) || strings.Contains(strings.ToLower(err.Error()), "operation not permitted") {
@@ -204,6 +205,10 @@ func scanLocalRoot(host Host, root string) ([]DiscoveredDir, error) {
 func scanRemoteRoot(ctx context.Context, host Host, root string) ([]DiscoveredDir, error) {
 	script := fmt.Sprintf(`
 root=%s
+case "$root" in
+  "~") root="$HOME" ;;
+  "~/"*) root="$HOME/${root#~/}" ;;
+esac
 [ -d "$root" ] || { echo "ERR:目录不存在：$root" >&2; exit 2; }
 get_git_url() {
   u=$(git -C "$1" remote get-url origin 2>/dev/null || true)
@@ -379,18 +384,22 @@ func ScanHosts(ctx context.Context, store *Store, hostIDs []int64) (ScanResult, 
 		if len(filter) > 0 && !filter[host.ID] {
 			continue
 		}
+		effectiveRoots := host.ScanRoots
+		if std := strings.TrimRight(strings.TrimSpace(host.StandardRoot), "/"); std != "" {
+			effectiveRoots = normalizeScanRoots(append([]string{std}, effectiveRoots...))
+		}
 		status := ScanHostStatus{
 			HostID:    host.ID,
 			HostName:  host.Name,
 			Kind:      host.Kind,
-			ScanRoots: host.ScanRoots,
+			ScanRoots: effectiveRoots,
 		}
-		if len(host.ScanRoots) == 0 {
+		if len(effectiveRoots) == 0 {
 			hostStatuses = append(hostStatuses, status)
 			continue
 		}
 		var errs []string
-		for _, root := range host.ScanRoots {
+		for _, root := range effectiveRoots {
 			var found []DiscoveredDir
 			var scanErr error
 			if host.Kind == HostKindLocal {
