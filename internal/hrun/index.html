@@ -1947,6 +1947,125 @@
       visibility: hidden;
     }
     .drawer.wide { width: min(720px, 100vw); }
+    .drawer.xwide { width: min(860px, 96vw); }
+    /* Project File Browser */
+    .pf-host-tabs {
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .pf-host-tab {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 11px; border-radius: 7px; font-size: 12px; font-weight: 540;
+      border: 1px solid var(--border-subtle); background: var(--bg-surface);
+      color: var(--text-secondary); cursor: pointer; transition: all 0.14s ease;
+    }
+    .pf-host-tab:hover { border-color: var(--border-strong); color: var(--text-primary); }
+    .pf-host-tab.active {
+      border-color: var(--accent-border); background: var(--accent-soft);
+      color: var(--accent-text);
+    }
+    .pf-docs-banner {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 10px 13px; border-radius: 9px; margin-bottom: 12px;
+      border: 1px solid var(--border-subtle); background: var(--bg-surface);
+      font-size: 12px; color: var(--text-secondary);
+    }
+    .pf-docs-banner.in-docs {
+      border-color: var(--accent-border); background: var(--accent-soft);
+      color: var(--text-primary);
+    }
+    .pf-toolbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      flex-wrap: wrap; margin-bottom: 10px;
+    }
+    .pf-toolbar-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .pf-mkdir-bar {
+      display: flex; align-items: center; gap: 8px;
+      padding: 8px 10px; border-radius: 8px; margin-bottom: 10px;
+      border: 1px solid var(--border-default); background: var(--bg-surface-head);
+    }
+    .pf-mkdir-bar input { flex: 1; height: 30px; font-size: 12.5px; }
+    .pf-crumbs {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 7px 11px; border-radius: 8px; margin-bottom: 10px;
+      background: var(--bg-surface-head); border: 1px solid var(--border-subtle);
+      font-size: 12px;
+    }
+    .pf-crumb-list { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; min-width: 0; }
+    .pf-crumb-btn {
+      background: none; border: none; padding: 2px 5px; border-radius: 5px;
+      color: var(--text-secondary); font: inherit; cursor: pointer;
+    }
+    .pf-crumb-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+    .pf-crumb-btn.current { color: var(--text-primary); font-weight: 600; cursor: default; }
+    .pf-dropzone {
+      position: relative; border-radius: 10px;
+      border: 1px solid var(--border-subtle); background: var(--bg-surface);
+      overflow: hidden; transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .pf-dropzone.is-dragover {
+      border-color: var(--accent); border-style: dashed;
+      box-shadow: inset 0 0 0 2px var(--accent-soft);
+    }
+    .pf-drop-overlay {
+      display: none; position: absolute; inset: 0; z-index: 5;
+      background: rgba(10, 14, 11, 0.78); backdrop-filter: blur(2px);
+      align-items: center; justify-content: center; flex-direction: column; gap: 8px;
+      color: #fff; font-size: 14px; font-weight: 600; pointer-events: none;
+    }
+    .pf-dropzone.is-dragover .pf-drop-overlay { display: flex; }
+    .pf-row {
+      display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto auto;
+      align-items: center; gap: 10px;
+      padding: 8px 12px; border-bottom: 1px solid var(--border-subtle);
+      font-size: 12.5px; transition: background 0.12s ease;
+    }
+    .pf-row:last-child { border-bottom: none; }
+    .pf-row:hover { background: var(--bg-hover); }
+    .pf-row.is-hidden-entry { opacity: 0.68; }
+    .pf-name-btn {
+      display: inline-flex; align-items: center; gap: 8px; min-width: 0;
+      background: none; border: none; padding: 0; text-align: left;
+      color: var(--text-primary); font: inherit; cursor: pointer;
+    }
+    .pf-name-btn.is-file { cursor: default; }
+    .pf-name-btn:not(.is-file):hover .pf-name-text { text-decoration: underline; color: var(--accent-text); }
+    .pf-name-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+    .pf-git-badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 2px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 600;
+      white-space: nowrap;
+    }
+    .pf-git-badge[data-gs="tracked"] {
+      background: var(--bg-surface-head); color: var(--text-quaternary);
+      border: 1px solid var(--border-subtle);
+    }
+    .pf-git-badge[data-gs="modified"] {
+      background: rgba(245, 158, 11, 0.14); color: #d97706;
+      border: 1px solid rgba(245, 158, 11, 0.34);
+    }
+    [data-theme="dark"] .pf-git-badge[data-gs="modified"] { color: #fbbf24; }
+    .pf-git-badge[data-gs="untracked"] {
+      background: var(--accent-soft); color: var(--accent-text);
+      border: 1px solid var(--accent-border);
+    }
+    .pf-git-badge[data-gs="ignored"] {
+      background: rgba(139, 92, 246, 0.12); color: #7c3aed;
+      border: 1px solid rgba(139, 92, 246, 0.30);
+    }
+    [data-theme="dark"] .pf-git-badge[data-gs="ignored"] { color: #c4b5fd; }
+    .pf-size, .pf-mtime {
+      font-size: 11px; color: var(--text-quaternary); white-space: nowrap; text-align: right;
+    }
+    .pf-row-actions { display: inline-flex; align-items: center; gap: 4px; justify-content: flex-end; }
+    .pf-drop-footer {
+      padding: 9px 12px; font-size: 11.5px; color: var(--text-quaternary);
+      background: var(--bg-surface-head); border-top: 1px solid var(--border-subtle);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .pf-empty {
+      padding: 36px 20px; text-align: center; color: var(--text-quaternary); font-size: 12.5px;
+    }
     .drawer.open {
       transform: translateX(0);
       visibility: visible;
@@ -2515,6 +2634,19 @@
         <div class="drawer-foot-right">
           <button class="btn" data-close-drawer type="button" data-i18n="common.close">关闭</button>
           <button class="btn btn-primary" id="detail-edit-project" type="button" data-i18n="projects.editTitle">编辑项目</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pane: Project File Browser -->
+    <div class="drawer-pane" data-drawer-pane="project-files" hidden>
+      <div class="drawer-body" id="project-files-body"></div>
+      <input id="pf-file-input" type="file" multiple hidden>
+      <input id="pf-folder-input" type="file" webkitdirectory directory multiple hidden>
+      <div class="drawer-foot">
+        <button class="btn btn-sm" id="pf-back-detail" type="button" data-i18n="files.backDetail">← 返回项目详情</button>
+        <div class="drawer-foot-right">
+          <button class="btn" data-close-drawer type="button" data-i18n="common.close">关闭</button>
         </div>
       </div>
     </div>
@@ -3413,6 +3545,44 @@
         "detail.syncWorking": "正在拉取…",
         "toast.syncDone": "已将「{name}」拉取到 {host}（{sec}s）",
         "toast.syncLinked": "「{host}」目录已存在该仓库，已直接关联",
+        "files.btn": "文件",
+        "files.title": "项目文件",
+        "files.backDetail": "← 返回项目详情",
+        "files.uploadFiles": "上传文件",
+        "files.uploadFolder": "上传文件夹",
+        "files.newFolder": "新建文件夹",
+        "files.newFolderPh": "输入文件夹名称，如 refs 或 data",
+        "files.create": "创建",
+        "files.refresh": "刷新",
+        "files.showHidden": "显示隐藏项",
+        "files.root": "根目录",
+        "files.loading": "正在读取目录…",
+        "files.uploading": "正在上传 {count} 个文件…",
+        "files.dropOverlay": "松开鼠标，立即上传到当前目录",
+        "files.dropHint": "支持直接从 Finder 拖拽多个文件或整个文件夹到此处上传",
+        "files.empty": "当前目录为空，可点击上方「上传文件 / 上传文件夹」或直接拖入文件。",
+        "files.initDocsBtn": "+ 创建资料目录 ({dir})",
+        "files.openDocsBtn": "进入资料目录 ({dir}) →",
+        "files.docsHint": "需要给模型放不入 Git 的资料？一键创建 {dir}/ 并自动写入 .git/info/exclude（不污染 .gitignore）",
+        "files.docsReadyHint": "已有专用非 Git 资料目录 {dir}/，可一键进入存放文档与素材",
+        "files.inDocsHint": "当前位于专用资料目录 {dir}/（已加入本地 Git exclude，不会被提交），可直接拖入资料供模型读取",
+        "files.gitTracked": "Git 已跟踪",
+        "files.gitModified": "Git 已修改",
+        "files.gitUntracked": "未入 Git",
+        "files.gitIgnored": "Git 已忽略",
+        "files.nonGitRepo": "非 Git 目录",
+        "files.download": "下载",
+        "files.delete": "删除",
+        "files.copyPath": "复制路径",
+        "files.copyCurDir": "复制目录路径",
+        "files.copyPathTip": "点击复制完整路径（Shift+点击复制相对路径）",
+        "files.toastCopiedPath": "已复制路径：{path}",
+        "files.deleteConfirmFile": "确定删除「{name}」吗？此操作无法撤销。",
+        "files.deleteConfirmDir": "确定删除空文件夹「{name}」吗？（非空目录会被拒绝以防误删）",
+        "files.toastUploaded": "已上传 {count} 个文件（{size}，{sec}s）",
+        "files.toastMkdir": "已创建文件夹「{name}」",
+        "files.toastInitDocs": "已就绪非 Git 资料目录 {dir}/",
+        "files.toastDeleted": "已删除「{name}」",
         "groupsPage.subtitle": "按业务域整理顶层项目（一个项目归属一个分组，子项目自动继承父分组）",
         "groupsPage.count": "{count} 个分组",
         "groupsPage.newBtn": "+ 新建分组",
@@ -3966,6 +4136,44 @@
         "detail.syncWorking": "Pulling…",
         "toast.syncDone": "Pulled \"{name}\" to {host} ({sec}s)",
         "toast.syncLinked": "Existing repo detected on {host} and linked",
+        "files.btn": "Files",
+        "files.title": "Project Files",
+        "files.backDetail": "← Back to Project",
+        "files.uploadFiles": "Upload Files",
+        "files.uploadFolder": "Upload Folder",
+        "files.newFolder": "New Folder",
+        "files.newFolderPh": "Folder name, e.g. refs or data",
+        "files.create": "Create",
+        "files.refresh": "Refresh",
+        "files.showHidden": "Hidden files",
+        "files.root": "Root",
+        "files.loading": "Loading directory…",
+        "files.uploading": "Uploading {count} file(s)…",
+        "files.dropOverlay": "Drop files or folders to upload here",
+        "files.dropHint": "Drag & drop files or entire folders from Finder anywhere in this box",
+        "files.empty": "Directory is empty. Use Upload Files / Folder above or drag items here.",
+        "files.initDocsBtn": "+ Create Docs Dir ({dir})",
+        "files.openDocsBtn": "Open Docs Dir ({dir}) →",
+        "files.docsHint": "Need a home for non-Git reference docs? Create {dir}/ and auto-exclude via .git/info/exclude (keeps .gitignore clean)",
+        "files.docsReadyHint": "Dedicated non-Git reference folder {dir}/ is ready — jump straight in to drop docs",
+        "files.inDocsHint": "Inside {dir}/ (excluded locally via .git/info/exclude). Drop reference docs here for your AI agent.",
+        "files.gitTracked": "Git",
+        "files.gitModified": "Modified",
+        "files.gitUntracked": "Untracked",
+        "files.gitIgnored": "Ignored",
+        "files.nonGitRepo": "Non-Git Dir",
+        "files.download": "Download",
+        "files.delete": "Delete",
+        "files.copyPath": "Copy Path",
+        "files.copyCurDir": "Copy Dir Path",
+        "files.copyPathTip": "Click to copy full path (Shift+click for relative path)",
+        "files.toastCopiedPath": "Copied path: {path}",
+        "files.deleteConfirmFile": "Delete \"{name}\"? This cannot be undone.",
+        "files.deleteConfirmDir": "Delete empty folder \"{name}\"? (Non-empty folders are protected.)",
+        "files.toastUploaded": "Uploaded {count} file(s) ({size}, {sec}s)",
+        "files.toastMkdir": "Created folder \"{name}\"",
+        "files.toastInitDocs": "Reference folder {dir}/ is ready",
+        "files.toastDeleted": "Deleted \"{name}\"",
         "groupsPage.subtitle": "Organize top-level projects by business domain (each project belongs to one group; subprojects inherit automatically)",
         "groupsPage.count": "{count} groups",
         "groupsPage.newBtn": "+ New Group",
@@ -4036,7 +4244,7 @@
       smartGroupBuckets: [],
       databaseFile: "",
       defaultHarness: "agy",
-      version: "v2.0.0",
+      version: "v2.1.0",
       view: "projects", // "projects" | "groups" | "tags" | "hosts" | "harnesses" | "analytics" | "about"
       query: "",
       filterGroups: new Set(),     // Set<string> ("<groupId>" | "ungrouped")
@@ -4058,6 +4266,17 @@
       syncSetDefault: false,
       syncRunning: false,
       syncError: "",
+      // Project File Browser state
+      pfProjectId: 0,
+      pfHostId: 0,
+      pfPath: "",
+      pfShowHidden: false,
+      pfLoading: false,
+      pfUploading: false,
+      pfUploadCount: 0,
+      pfError: "",
+      pfListing: null,
+      pfMkdirOpen: false,
       // Unified Right Drawer & Deep Link state
       activeDrawer: "", // "" | "project" | "host" | "proxy" | "ssh-key" | "smart-group" | "group" | "tag"
       drawerEntityId: 0,
@@ -4355,7 +4574,7 @@
     }
 
     function openDrawer(pane, title, opts = {}) {
-      const { badge = "", wide = false, entityId = 0, skipUrlSync = false } = opts;
+      const { badge = "", wide = false, xwide = false, entityId = 0, skipUrlSync = false } = opts;
       closeLaunchPopover();
       state.activeDrawer = pane;
       state.drawerEntityId = entityId || 0;
@@ -4367,7 +4586,8 @@
         drawerBadge.textContent = "";
         drawerBadge.hidden = true;
       }
-      drawer.classList.toggle("wide", Boolean(wide));
+      drawer.classList.toggle("wide", Boolean(wide) && !xwide);
+      drawer.classList.toggle("xwide", Boolean(xwide));
       drawer.querySelectorAll("[data-drawer-pane]").forEach(el => {
         el.hidden = el.dataset.drawerPane !== pane;
       });
@@ -4386,7 +4606,8 @@
       state.drawerEntityId = 0;
       state.syncTargetHostId = 0;
       state.syncError = "";
-      drawer.classList.remove("open", "wide");
+      state.pfMkdirOpen = false;
+      drawer.classList.remove("open", "wide", "xwide");
       drawerBackdrop.classList.remove("open");
       if (!skipUrlSync && hadDeepLink) {
         syncURL(replaceUrl);
@@ -5066,10 +5287,17 @@
                 <span class="h-pill" data-h="${escapeHTML(effHarness)}">${escapeHTML(effHarness)}</span>
                 ${proxyTag ? `<span class="tag-pill">${escapeHTML(proxyTag)}</span>` : ""}
               </div>
-              <div class="mono" style="font-size:11.5px;color:var(--text-quaternary);margin-top:4px;overflow-wrap:anywhere;">${escapeHTML(loc.path)}</div>
+              <div style="display:flex;align-items:center;gap:6px;margin-top:4px;min-width:0;">
+                <span class="mono" style="font-size:11.5px;color:var(--text-quaternary);overflow-wrap:anywhere;">${escapeHTML(loc.path)}</span>
+                <button class="btn btn-ghost btn-xs" type="button" data-pf-copy-path="${escapeHTML(loc.path)}" data-pf-rel-path="" title="${escapeHTML(t("files.copyPath"))}" style="padding:1px 6px;height:20px;font-size:10.5px;flex-shrink:0;">${escapeHTML(t("files.copyPath"))}</button>
+              </div>
             </div>
             <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
               ${!isDef ? `<button class="btn btn-ghost btn-xs" type="button" data-set-default-host="${project.id}" data-host-id="${loc.hostId}">${escapeHTML(t("projForm.setDefault"))}</button>` : ""}
+              <button class="btn btn-sm" type="button"
+                data-open-files-project="${project.id}" data-open-files-host="${loc.hostId}">
+                ${escapeHTML(t("files.btn"))}
+              </button>
               <button class="btn ${isDef ? "btn-primary" : ""} btn-sm" type="button"
                 data-launch-project="${project.id}" data-launch-host="${loc.hostId}" data-launch-loc="${loc.id}">
                 ${escapeHTML(t("detail.openGhostty"))}
@@ -5290,6 +5518,439 @@
         entityId: project.id,
         skipUrlSync: Boolean(opts.skipUrlSync)
       });
+    }
+
+    function formatFileBytes(bytes) {
+      if (!bytes || bytes <= 0) return "0 B";
+      const units = ["B", "KB", "MB", "GB"];
+      let v = bytes, u = 0;
+      while (v >= 1024 && u < units.length - 1) { v /= 1024; u++; }
+      return `${v >= 10 || u === 0 ? v.toFixed(0) : v.toFixed(1)} ${units[u]}`;
+    }
+
+    function formatShortTime(iso) {
+      if (!iso) return "";
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return "";
+      const pad = n => String(n).padStart(2, "0");
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function pfGitBadgeHTML(gs) {
+      if (!gs || gs === "none") return "";
+      const labelKey = gs === "tracked" ? "files.gitTracked"
+        : gs === "modified" ? "files.gitModified"
+        : gs === "ignored" ? "files.gitIgnored"
+        : "files.gitUntracked";
+      return `<span class="pf-git-badge" data-gs="${escapeHTML(gs)}">${escapeHTML(t(labelKey))}</span>`;
+    }
+
+    function openProjectFiles(project, hostId, relPath = "") {
+      if (!project) return;
+      const locs = project.locations || [];
+      const chosenLoc = locs.find(l => l.hostId === hostId) || defaultLocationOf(project) || locs[0];
+      if (!chosenLoc) return;
+      state.pfProjectId = project.id;
+      state.pfHostId = chosenLoc.hostId;
+      state.pfPath = relPath || "";
+      state.pfError = "";
+      state.pfMkdirOpen = false;
+      state.pfListing = null;
+      const h = hostById(chosenLoc.hostId);
+      openDrawer("project-files", `${project.name} · ${t("files.title")}`, {
+        badge: h ? h.name : "",
+        xwide: true,
+        entityId: project.id,
+        skipUrlSync: true
+      });
+      loadProjectFiles();
+    }
+
+    async function loadProjectFiles() {
+      const pid = state.pfProjectId;
+      const hid = state.pfHostId;
+      if (!pid || !hid) return;
+      state.pfLoading = true;
+      state.pfError = "";
+      renderProjectFiles();
+      try {
+        const qs = new URLSearchParams({
+          hostId: String(hid),
+          path: state.pfPath || "",
+          showHidden: state.pfShowHidden ? "1" : "0"
+        });
+        const data = await api(`/api/projects/${pid}/files?${qs.toString()}`);
+        if (state.pfProjectId !== pid || state.pfHostId !== hid) return;
+        state.pfListing = data;
+        state.pfPath = data.path || "";
+        state.pfError = "";
+        const h = hostById(hid);
+        if (state.activeDrawer === "project-files" && h) {
+          drawerBadge.textContent = h.name;
+          drawerBadge.hidden = false;
+        }
+      } catch (err) {
+        state.pfError = err.message || String(err);
+      } finally {
+        state.pfLoading = false;
+        renderProjectFiles();
+      }
+    }
+
+    function renderProjectFiles() {
+      const body = document.querySelector("#project-files-body");
+      if (!body) return;
+      const project = projectById(state.pfProjectId);
+      if (!project) return;
+      const locs = project.locations || [];
+      const listing = state.pfListing;
+      const curPath = listing ? (listing.path || "") : state.pfPath;
+      const docsDir = (listing && listing.defaultDocsDir) || "_local-docs";
+      const inDocsDir = curPath === docsDir || curPath.startsWith(docsDir + "/");
+
+      const hostTabsHTML = locs.length > 0 ? `
+        <div class="pf-host-tabs">
+          ${locs.map(l => {
+            const h = hostById(l.hostId);
+            const active = l.hostId === state.pfHostId;
+            return `
+              <button class="pf-host-tab${active ? " active" : ""}" type="button" data-pf-host="${l.hostId}" ${state.pfUploading ? "disabled" : ""}>
+                ${hostIconSVG(h ? h.kind : "ssh")}
+                <span>${escapeHTML(h ? h.name : ("#" + l.hostId))}</span>
+                <span class="mono" style="font-size:10.5px;opacity:.75;">${escapeHTML(h && h.kind === "local" ? t("common.local") : t("common.ssh"))}</span>
+              </button>
+            `;
+          }).join("")}
+        </div>
+      ` : "";
+
+      let docsBannerHTML = "";
+      if (listing) {
+        if (inDocsDir) {
+          docsBannerHTML = `
+            <div class="pf-docs-banner in-docs">
+              <span>${escapeHTML(t("files.inDocsHint", { dir: docsDir }))}</span>
+            </div>
+          `;
+        } else if (listing.docsDirExists) {
+          docsBannerHTML = `
+            <div class="pf-docs-banner">
+              <span>${escapeHTML(t("files.docsReadyHint", { dir: docsDir }))}</span>
+              <button class="btn btn-xs btn-primary" type="button" data-pf-cd="${escapeHTML(docsDir)}" ${state.pfUploading ? "disabled" : ""}>${escapeHTML(t("files.openDocsBtn", { dir: docsDir }))}</button>
+            </div>
+          `;
+        } else {
+          docsBannerHTML = `
+            <div class="pf-docs-banner">
+              <span>${escapeHTML(t("files.docsHint", { dir: docsDir }))}</span>
+              <button class="btn btn-xs btn-primary" type="button" data-pf-init-docs ${state.pfUploading ? "disabled" : ""}>${escapeHTML(t("files.initDocsBtn", { dir: docsDir }))}</button>
+            </div>
+          `;
+        }
+      }
+
+      const rootDisplay = listing ? listing.rootPath : (locs.find(l => l.hostId === state.pfHostId)?.path || "");
+      const joinPfPath = (root, rel) => {
+        const base = (root || "").replace(/\/+$/, "");
+        return rel ? `${base}/${rel}` : base;
+      };
+      const curFullDir = joinPfPath(rootDisplay, curPath);
+
+      const crumbsParts = curPath ? curPath.split("/").filter(Boolean) : [];
+      let accPath = "";
+      const crumbsHTML = `
+        <div class="pf-crumbs">
+          <div class="pf-crumb-list mono">
+            <button class="pf-crumb-btn${crumbsParts.length === 0 ? " current" : ""}" type="button" data-pf-cd="">${escapeHTML(t("files.root"))}</button>
+            ${crumbsParts.map((seg, idx) => {
+              accPath = accPath ? `${accPath}/${seg}` : seg;
+              const isLast = idx === crumbsParts.length - 1;
+              return `<span style="color:var(--text-quaternary);">/</span><button class="pf-crumb-btn${isLast ? " current" : ""}" type="button" data-pf-cd="${escapeHTML(accPath)}">${escapeHTML(seg)}</button>`;
+            }).join("")}
+          </div>
+          <div style="display:inline-flex;align-items:center;gap:8px;flex-shrink:0;">
+            ${curFullDir ? `<button class="btn btn-ghost btn-xs" type="button" data-pf-copy-path="${escapeHTML(curFullDir)}" data-pf-rel-path="${escapeHTML(curPath || ".")}" title="${escapeHTML(t("files.copyPathTip"))}">${escapeHTML(t("files.copyCurDir"))}</button>` : ""}
+            <span class="mono" style="font-size:11px;color:var(--text-quaternary);">
+              ${listing ? (listing.isGitRepo ? "Git" : t("files.nonGitRepo")) : ""}
+            </span>
+          </div>
+        </div>
+      `;
+
+      const mkdirBarHTML = state.pfMkdirOpen ? `
+        <div class="pf-mkdir-bar">
+          <input id="pf-mkdir-input" type="text" placeholder="${escapeHTML(t("files.newFolderPh"))}" autocapitalize="off" spellcheck="false">
+          <button class="btn btn-primary btn-xs" type="button" data-pf-mkdir-submit>${escapeHTML(t("files.create"))}</button>
+          <button class="btn btn-ghost btn-xs" type="button" data-pf-mkdir-toggle>${escapeHTML(t("common.cancel"))}</button>
+        </div>
+      ` : "";
+
+      const folderSVG = `<svg width="15" height="15" viewBox="0 0 16 16" fill="none" style="flex-shrink:0;color:var(--accent-text);"><path d="M2 4.2A1.2 1.2 0 0 1 3.2 3h3l1.3 1.4h5.3A1.2 1.2 0 0 1 14 5.6v6.2a1.2 1.2 0 0 1-1.2 1.2H3.2A1.2 1.2 0 0 1 2 11.8V4.2Z" stroke="currentColor" stroke-width="1.35" fill="var(--accent-soft)"/></svg>`;
+      const fileSVG = `<svg width="15" height="15" viewBox="0 0 16 16" fill="none" style="flex-shrink:0;color:var(--text-quaternary);"><path d="M4 2.2h5.2L12.8 5.8v8A1 1 0 0 1 11.8 14.8H4A1 1 0 0 1 3 13.8V3.2A1 1 0 0 1 4 2.2Z" stroke="currentColor" stroke-width="1.25"/><path d="M9 2.2V6h3.8" stroke="currentColor" stroke-width="1.25"/></svg>`;
+
+      let listBodyHTML = "";
+      if (state.pfUploading) {
+        listBodyHTML = `<div class="pf-empty">${escapeHTML(t("files.uploading", { count: state.pfUploadCount }))}</div>`;
+      } else if (state.pfLoading && !listing) {
+        listBodyHTML = `<div class="pf-empty">${escapeHTML(t("files.loading"))}</div>`;
+      } else if (state.pfError) {
+        listBodyHTML = `<div class="pf-empty" style="color:var(--danger);">${escapeHTML(state.pfError)}</div>`;
+      } else if (listing) {
+        const rows = [];
+        if (listing.hasParent) {
+          rows.push(`
+            <div class="pf-row">
+              <button class="pf-name-btn mono" type="button" data-pf-cd="${escapeHTML(listing.parent || "")}">
+                ${folderSVG}<span class="pf-name-text">..</span>
+              </button>
+              <span></span><span></span><span></span><span></span>
+            </div>
+          `);
+        }
+        for (const e of (listing.entries || [])) {
+          const isDocsRoot = !curPath && e.isDir && e.name === docsDir;
+          const entryFullPath = joinPfPath(rootDisplay, e.path);
+          rows.push(`
+            <div class="pf-row${e.isHidden ? " is-hidden-entry" : ""}">
+              <button class="pf-name-btn${e.isDir ? "" : " is-file"}" type="button" ${e.isDir ? `data-pf-cd="${escapeHTML(e.path)}"` : ""}>
+                ${e.isDir ? folderSVG : fileSVG}
+                <span class="pf-name-text">${escapeHTML(e.name)}${isDocsRoot ? " ★" : ""}</span>
+              </button>
+              <div>${listing.isGitRepo ? pfGitBadgeHTML(e.gitStatus) : ""}</div>
+              <div class="pf-size mono">${e.isDir ? "—" : escapeHTML(formatFileBytes(e.size))}</div>
+              <div class="pf-mtime mono">${escapeHTML(formatShortTime(e.modTime))}</div>
+              <div class="pf-row-actions">
+                <button class="btn btn-ghost btn-xs" type="button" data-pf-copy-path="${escapeHTML(entryFullPath)}" data-pf-rel-path="${escapeHTML(e.path)}" title="${escapeHTML(t("files.copyPathTip"))}">${escapeHTML(t("files.copyPath"))}</button>
+                ${!e.isDir ? `<button class="btn btn-ghost btn-xs" type="button" data-pf-download="${escapeHTML(e.path)}" data-pf-name="${escapeHTML(e.name)}">${escapeHTML(t("files.download"))}</button>` : ""}
+                <button class="btn btn-ghost btn-xs" style="color:var(--danger);" type="button" data-pf-delete="${escapeHTML(e.path)}" data-pf-name="${escapeHTML(e.name)}" data-pf-isdir="${e.isDir ? "1" : "0"}">${escapeHTML(t("files.delete"))}</button>
+              </div>
+            </div>
+          `);
+        }
+        listBodyHTML = rows.length > 0 ? rows.join("") : `<div class="pf-empty">${escapeHTML(t("files.empty"))}</div>`;
+      }
+
+      body.innerHTML = `
+        ${hostTabsHTML}
+        ${curFullDir ? `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
+            <span class="mono" style="font-size:11.5px;color:var(--text-quaternary);overflow-wrap:anywhere;">${escapeHTML(curFullDir)}</span>
+          </div>
+        ` : ""}
+        ${docsBannerHTML}
+        <div class="pf-toolbar">
+          <div class="pf-toolbar-group">
+            <button class="btn btn-primary btn-xs" type="button" data-pf-upload-files ${state.pfUploading ? "disabled" : ""}>↑ ${escapeHTML(t("files.uploadFiles"))}</button>
+            <button class="btn btn-xs" type="button" data-pf-upload-folder ${state.pfUploading ? "disabled" : ""}>↑ ${escapeHTML(t("files.uploadFolder"))}</button>
+            <button class="btn btn-xs" type="button" data-pf-mkdir-toggle ${state.pfUploading ? "disabled" : ""}>+ ${escapeHTML(t("files.newFolder"))}</button>
+            <button class="btn btn-ghost btn-xs" type="button" data-pf-refresh ${state.pfLoading || state.pfUploading ? "disabled" : ""}>↻ ${escapeHTML(t("files.refresh"))}</button>
+          </div>
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--text-secondary);cursor:pointer;">
+            <input type="checkbox" id="pf-show-hidden" ${state.pfShowHidden ? "checked" : ""}>
+            <span>${escapeHTML(t("files.showHidden"))}</span>
+          </label>
+        </div>
+        ${mkdirBarHTML}
+        ${crumbsHTML}
+        <div class="pf-dropzone" id="pf-dropzone">
+          <div class="pf-drop-overlay">
+            <span>↑ ${escapeHTML(t("files.dropOverlay"))}</span>
+          </div>
+          <div>${listBodyHTML}</div>
+          <div class="pf-drop-footer">
+            <span>${escapeHTML(t("files.dropHint"))}</span>
+            <span class="mono">${listing ? `${(listing.entries || []).length} items` : ""}</span>
+          </div>
+        </div>
+      `;
+
+      if (state.pfMkdirOpen) {
+        const inp = document.querySelector("#pf-mkdir-input");
+        if (inp) inp.focus();
+      }
+    }
+
+    async function uploadProjectFileEntries(filePairs) {
+      if (!filePairs || filePairs.length === 0 || state.pfUploading) return;
+      state.pfUploading = true;
+      state.pfUploadCount = filePairs.length;
+      state.pfError = "";
+      renderProjectFiles();
+      try {
+        const fd = new FormData();
+        fd.append("hostId", String(state.pfHostId));
+        fd.append("path", state.pfPath || "");
+        fd.append("showHidden", state.pfShowHidden ? "1" : "0");
+        for (const item of filePairs) {
+          fd.append("file", item.file, item.file.name);
+          fd.append("relPath", item.relPath || item.file.name);
+        }
+        const resp = await fetch(`/api/projects/${state.pfProjectId}/files/upload`, {
+          method: "POST",
+          headers: { "X-HRun-Token": TOKEN },
+          body: fd
+        });
+        let data = {};
+        try { data = await resp.json(); } catch (_) {}
+        if (!resp.ok) {
+          throw new Error(data.error || `HTTP ${resp.status}`);
+        }
+        if (data.listing) {
+          state.pfListing = data.listing;
+          state.pfPath = data.listing.path || "";
+        }
+        const sec = ((data.durationMs || 0) / 1000).toFixed(1);
+        showToast(t("files.toastUploaded", {
+          count: data.uploaded || filePairs.length,
+          size: formatFileBytes(data.totalBytes || 0),
+          sec
+        }));
+      } catch (err) {
+        showToast(err.message || String(err), true);
+      } finally {
+        state.pfUploading = false;
+        state.pfUploadCount = 0;
+        renderProjectFiles();
+      }
+    }
+
+    async function collectDroppedFilePairs(dataTransfer) {
+      const results = [];
+      const items = Array.from(dataTransfer.items || []);
+      const hasEntries = items.some(it => typeof it.webkitGetAsEntry === "function");
+      if (!hasEntries) {
+        for (const f of Array.from(dataTransfer.files || [])) {
+          results.push({ file: f, relPath: f.webkitRelativePath || f.name });
+        }
+        return results;
+      }
+      async function readEntry(entry, prefix) {
+        if (!entry) return;
+        if (entry.isFile) {
+          await new Promise(resolve => {
+            entry.file(f => {
+              results.push({ file: f, relPath: prefix ? `${prefix}/${f.name}` : f.name });
+              resolve();
+            }, () => resolve());
+          });
+        } else if (entry.isDirectory) {
+          const reader = entry.createReader();
+          const nextPrefix = prefix ? `${prefix}/${entry.name}` : entry.name;
+          await new Promise(resolve => {
+            const batch = [];
+            function readNext() {
+              reader.readEntries(async entries => {
+                if (!entries || entries.length === 0) {
+                  for (const child of batch) await readEntry(child, nextPrefix);
+                  resolve();
+                  return;
+                }
+                batch.push(...entries);
+                readNext();
+              }, () => resolve());
+            }
+            readNext();
+          });
+        }
+      }
+      for (const it of items) {
+        const entry = it.webkitGetAsEntry && it.webkitGetAsEntry();
+        if (entry) await readEntry(entry, "");
+      }
+      return results;
+    }
+
+    async function createProjectSubfolder() {
+      const inp = document.querySelector("#pf-mkdir-input");
+      const name = inp ? inp.value.trim() : "";
+      if (!name) return;
+      try {
+        const data = await api(`/api/projects/${state.pfProjectId}/files/mkdir`, {
+          method: "POST",
+          body: JSON.stringify({
+            hostId: state.pfHostId,
+            path: state.pfPath || "",
+            name,
+            showHidden: state.pfShowHidden
+          })
+        });
+        state.pfMkdirOpen = false;
+        if (data.listing) state.pfListing = data.listing;
+        showToast(t("files.toastMkdir", { name }));
+        renderProjectFiles();
+      } catch (err) {
+        showToast(err.message || String(err), true);
+      }
+    }
+
+    async function initProjectDocsFolder() {
+      try {
+        const data = await api(`/api/projects/${state.pfProjectId}/files/init-docs`, {
+          method: "POST",
+          body: JSON.stringify({
+            hostId: state.pfHostId,
+            showHidden: state.pfShowHidden
+          })
+        });
+        if (data.listing) {
+          state.pfListing = data.listing;
+          state.pfPath = data.listing.path || "";
+        }
+        showToast(t("files.toastInitDocs", { dir: (data.listing && data.listing.defaultDocsDir) || "_local-docs" }));
+        renderProjectFiles();
+      } catch (err) {
+        showToast(err.message || String(err), true);
+      }
+    }
+
+    async function downloadProjectFile(relPath, fileName) {
+      try {
+        const qs = new URLSearchParams({ hostId: String(state.pfHostId), path: relPath });
+        const resp = await fetch(`/api/projects/${state.pfProjectId}/files/download?${qs.toString()}`, {
+          headers: { "X-HRun-Token": TOKEN }
+        });
+        if (!resp.ok) {
+          let errMsg = `HTTP ${resp.status}`;
+          try { const d = await resp.json(); if (d.error) errMsg = d.error; } catch (_) {}
+          throw new Error(errMsg);
+        }
+        const blob = await resp.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = fileName || "download";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      } catch (err) {
+        showToast(err.message || String(err), true);
+      }
+    }
+
+    async function deleteProjectFileItem(relPath, name, isDir) {
+      const msg = isDir
+        ? t("files.deleteConfirmDir", { name })
+        : t("files.deleteConfirmFile", { name });
+      if (!window.confirm(msg)) return;
+      try {
+        const data = await api(`/api/projects/${state.pfProjectId}/files`, {
+          method: "DELETE",
+          body: JSON.stringify({
+            hostId: state.pfHostId,
+            path: relPath,
+            showHidden: state.pfShowHidden
+          })
+        });
+        if (data.listing) {
+          state.pfListing = data.listing;
+          state.pfPath = data.listing.path || "";
+        }
+        showToast(t("files.toastDeleted", { name }));
+        renderProjectFiles();
+      } catch (err) {
+        showToast(err.message || String(err), true);
+      }
     }
 
     async function runProjectSync(projectId, targetHostId) {
@@ -7296,7 +7957,7 @@
             <div style="flex:1;min-width:240px;">
               <div class="about-hero-title">
                 <span>HRun</span>
-                <span class="tag-pill mono">${escapeHTML(state.version || "v2.0.0")}</span>
+                <span class="tag-pill mono">${escapeHTML(state.version || "v2.1.0")}</span>
                 <a class="tag-pill" href="https://github.com/ice5kysl/hrun" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;gap:5px;">
                   <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
                   <span>ice5kysl/hrun</span>
@@ -7354,7 +8015,7 @@
                   </div>
                   <div class="detail-meta-row">
                     <div class="detail-meta-key">${escapeHTML(t("about.version"))}</div>
-                    <div class="detail-meta-val mono">${escapeHTML(state.version || "v2.0.0")}</div>
+                    <div class="detail-meta-val mono">${escapeHTML(state.version || "v2.1.0")}</div>
                   </div>
                   <div class="detail-meta-row">
                     <div class="detail-meta-key">${escapeHTML(t("about.binary"))}</div>
@@ -8210,6 +8871,96 @@
         return;
       }
 
+      const openFilesBtn = event.target.closest("[data-open-files-project]");
+      if (openFilesBtn) {
+        const pid = Number(openFilesBtn.dataset.openFilesProject);
+        const hid = Number(openFilesBtn.dataset.openFilesHost);
+        const proj = projectById(pid);
+        if (proj) openProjectFiles(proj, hid);
+        return;
+      }
+
+      if (event.target.closest("#pf-back-detail")) {
+        const proj = projectById(state.pfProjectId);
+        if (proj) openProjectDetail(proj);
+        return;
+      }
+
+      const pfHostBtn = event.target.closest("[data-pf-host]");
+      if (pfHostBtn) {
+        const hid = Number(pfHostBtn.dataset.pfHost);
+        if (hid > 0 && hid !== state.pfHostId) {
+          state.pfHostId = hid;
+          state.pfPath = "";
+          state.pfMkdirOpen = false;
+          state.pfListing = null;
+          loadProjectFiles();
+        }
+        return;
+      }
+
+      const pfCdBtn = event.target.closest("[data-pf-cd]");
+      if (pfCdBtn) {
+        state.pfPath = pfCdBtn.dataset.pfCd || "";
+        state.pfMkdirOpen = false;
+        loadProjectFiles();
+        return;
+      }
+
+      if (event.target.closest("[data-pf-refresh]")) {
+        loadProjectFiles();
+        return;
+      }
+
+      if (event.target.closest("[data-pf-upload-files]")) {
+        const inp = document.querySelector("#pf-file-input");
+        if (inp) { inp.value = ""; inp.click(); }
+        return;
+      }
+
+      if (event.target.closest("[data-pf-upload-folder]")) {
+        const inp = document.querySelector("#pf-folder-input");
+        if (inp) { inp.value = ""; inp.click(); }
+        return;
+      }
+
+      if (event.target.closest("[data-pf-mkdir-toggle]")) {
+        state.pfMkdirOpen = !state.pfMkdirOpen;
+        renderProjectFiles();
+        return;
+      }
+
+      if (event.target.closest("[data-pf-mkdir-submit]")) {
+        createProjectSubfolder();
+        return;
+      }
+
+      if (event.target.closest("[data-pf-init-docs]")) {
+        initProjectDocsFolder();
+        return;
+      }
+
+      const pfCopyBtn = event.target.closest("[data-pf-copy-path]");
+      if (pfCopyBtn) {
+        const fullP = pfCopyBtn.dataset.pfCopyPath || "";
+        const relP = pfCopyBtn.dataset.pfRelPath || "";
+        const val = (event.shiftKey && relP) ? relP : fullP;
+        if (val) copyText(val, t("files.toastCopiedPath", { path: val }));
+        return;
+      }
+
+      const pfDlBtn = event.target.closest("[data-pf-download]");
+      if (pfDlBtn) {
+        downloadProjectFile(pfDlBtn.dataset.pfDownload, pfDlBtn.dataset.pfName);
+        return;
+      }
+
+      const pfDelBtn = event.target.closest("[data-pf-delete]");
+      if (pfDelBtn) {
+        deleteProjectFileItem(pfDelBtn.dataset.pfDelete, pfDelBtn.dataset.pfName, pfDelBtn.dataset.pfIsdir === "1");
+        return;
+      }
+
       const runSyncBtn = event.target.closest("[data-run-sync]");
       if (runSyncBtn) {
         runProjectSync(Number(runSyncBtn.dataset.runSync), Number(runSyncBtn.dataset.targetHost));
@@ -9033,6 +9784,69 @@
         if (k === "e") { event.preventDefault(); openProjectEditor(current); }
         else if (k === "c") { event.preventDefault(); copyText(cliCommandFor(current), t("toast.copiedCmd", { cmd: cliCommandFor(current) })); }
       }
+    });
+
+    // Project File Browser: file/folder inputs, hidden toggle, mkdir Enter & drag-and-drop
+    document.querySelector("#pf-file-input").addEventListener("change", event => {
+      const files = Array.from(event.target.files || []);
+      if (files.length > 0) {
+        uploadProjectFileEntries(files.map(f => ({ file: f, relPath: f.name })));
+      }
+      event.target.value = "";
+    });
+
+    document.querySelector("#pf-folder-input").addEventListener("change", event => {
+      const files = Array.from(event.target.files || []);
+      if (files.length > 0) {
+        uploadProjectFileEntries(files.map(f => ({ file: f, relPath: f.webkitRelativePath || f.name })));
+      }
+      event.target.value = "";
+    });
+
+    const pfBodyEl = document.querySelector("#project-files-body");
+    pfBodyEl.addEventListener("change", event => {
+      if (event.target && event.target.id === "pf-show-hidden") {
+        state.pfShowHidden = Boolean(event.target.checked);
+        loadProjectFiles();
+      }
+    });
+
+    pfBodyEl.addEventListener("keydown", event => {
+      if (event.target && event.target.id === "pf-mkdir-input" && event.key === "Enter" && !event.isComposing) {
+        event.preventDefault();
+        createProjectSubfolder();
+      }
+    });
+
+    let pfDragDepth = 0;
+    pfBodyEl.addEventListener("dragenter", event => {
+      if (state.activeDrawer !== "project-files" || state.pfUploading) return;
+      event.preventDefault();
+      pfDragDepth++;
+      const dz = document.querySelector("#pf-dropzone");
+      if (dz) dz.classList.add("is-dragover");
+    });
+    pfBodyEl.addEventListener("dragover", event => {
+      if (state.activeDrawer !== "project-files" || state.pfUploading) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+    });
+    pfBodyEl.addEventListener("dragleave", event => {
+      if (state.activeDrawer !== "project-files") return;
+      pfDragDepth = Math.max(0, pfDragDepth - 1);
+      if (pfDragDepth === 0) {
+        const dz = document.querySelector("#pf-dropzone");
+        if (dz) dz.classList.remove("is-dragover");
+      }
+    });
+    pfBodyEl.addEventListener("drop", async event => {
+      if (state.activeDrawer !== "project-files" || state.pfUploading) return;
+      event.preventDefault();
+      pfDragDepth = 0;
+      const dz = document.querySelector("#pf-dropzone");
+      if (dz) dz.classList.remove("is-dragover");
+      const pairs = await collectDroppedFilePairs(event.dataTransfer);
+      if (pairs.length > 0) uploadProjectFileEntries(pairs);
     });
 
     initPreferences();

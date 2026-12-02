@@ -717,6 +717,18 @@ func (a *WebApp) handleProject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rest := strings.TrimPrefix(r.URL.Path, "/api/projects/")
+	if idx := strings.Index(rest, "/files"); idx > 0 {
+		idStr := rest[:idx]
+		sub := rest[idx+len("/files"):]
+		id, err := strconv.ParseInt(idStr, 10, 64)
+		if err != nil || id <= 0 {
+			writeError(w, NewAPIError(http.StatusBadRequest, "项目 ID 不正确"))
+			return
+		}
+		a.handleProjectFiles(w, r, id, sub)
+		return
+	}
+
 	if strings.HasSuffix(rest, "/sync") {
 		if r.Method != http.MethodPost {
 			writeError(w, NewAPIError(http.StatusMethodNotAllowed, "请求方法不支持"))
@@ -795,6 +807,152 @@ func (a *WebApp) handleProject(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 	default:
 		writeError(w, NewAPIError(http.StatusMethodNotAllowed, "请求方法不支持"))
+	}
+}
+
+func (a *WebApp) handleProjectFiles(w http.ResponseWriter, r *http.Request, projectID int64, sub string) {
+	switch sub {
+	case "", "/":
+		switch r.Method {
+		case http.MethodGet:
+			hostID, _ := strconv.ParseInt(strings.TrimSpace(r.URL.Query().Get("hostId")), 10, 64)
+			relPath := r.URL.Query().Get("path")
+			showHidden := r.URL.Query().Get("showHidden") == "1" || r.URL.Query().Get("showHidden") == "true"
+			listing, err := ListProjectFiles(a.store, projectID, hostID, relPath, showHidden)
+			if err != nil {
+				writeError(w, err)
+				return
+			}
+			writeJSON(w, http.StatusOK, listing)
+		case http.MethodDelete:
+			var req struct {
+				HostID     int64  `json:"hostId"`
+				Path       string `json:"path"`
+				ShowHidden bool   `json:"showHidden"`
+			}
+			if err := decodeJSON(w, r, &req); err != nil {
+				writeError(w, err)
+				return
+			}
+			listing, err := DeleteProjectFile(a.store, projectID, req.HostID, req.Path, req.ShowHidden)
+			if err != nil {
+				writeError(w, err)
+				return
+			}
+			writeJSON(w, http.StatusOK, map[string]any{"ok": true, "listing": listing})
+		default:
+			writeError(w, NewAPIError(http.StatusMethodNotAllowed, "请求方法不支持"))
+		}
+	case "/mkdir":
+		if r.Method != http.MethodPost {
+			writeError(w, NewAPIError(http.StatusMethodNotAllowed, "请求方法不支持"))
+			return
+		}
+		var req struct {
+			HostID     int64  `json:"hostId"`
+			Path       string `json:"path"`
+			Name       string `json:"name"`
+			ShowHidden bool   `json:"showHidden"`
+		}
+		if err := decodeJSON(w, r, &req); err != nil {
+			writeError(w, err)
+			return
+		}
+		listing, err := CreateProjectDir(a.store, projectID, req.HostID, req.Path, req.Name, req.ShowHidden)
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "listing": listing})
+	case "/init-docs":
+		if r.Method != http.MethodPost {
+			writeError(w, NewAPIError(http.StatusMethodNotAllowed, "请求方法不支持"))
+			return
+		}
+		var req struct {
+			HostID     int64  `json:"hostId"`
+			DirName    string `json:"dirName"`
+			ShowHidden bool   `json:"showHidden"`
+		}
+		if err := decodeJSON(w, r, &req); err != nil {
+			writeError(w, err)
+			return
+		}
+		listing, err := InitProjectDocsDir(a.store, projectID, req.HostID, req.DirName, req.ShowHidden)
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "listing": listing})
+	case "/download":
+		if r.Method != http.MethodGet {
+			writeError(w, NewAPIError(http.StatusMethodNotAllowed, "请求方法不支持"))
+			return
+		}
+		hostID, _ := strconv.ParseInt(strings.TrimSpace(r.URL.Query().Get("hostId")), 10, 64)
+		relPath := r.URL.Query().Get("path")
+		if err := StreamProjectFileDownload(w, r, a.store, projectID, hostID, relPath); err != nil {
+			var apiErr *APIError
+			if errors.As(err, &apiErr) {
+				writeError(w, err)
+			}
+		}
+	case "/upload":
+		if r.Method != http.MethodPost {
+			writeError(w, NewAPIError(http.StatusMethodNotAllowed, "请求方法不支持"))
+			return
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, MaxProjectUploadSize)
+		if err := r.ParseMultipartForm(32 << 20); err != nil {
+			writeError(w, NewAPIError(http.StatusBadRequest, "解析上传数据失败（单次最大 512MB）："+err.Error()))
+			return
+		}
+		if r.MultipartForm != nil {
+			defer r.MultipartForm.RemoveAll()
+		}
+		hostID, _ := strconv.ParseInt(strings.TrimSpace(r.FormValue("hostId")), 10, 64)
+		targetPath := r.FormValue("path")
+		showHidden := r.FormValue("showHidden") == "1" || r.FormValue("showHidden") == "true"
+		fileHeaders := r.MultipartForm.File["file"]
+		relPaths := r.MultipartForm.Value["relPath"]
+		if len(fileHeaders) == 0 {
+			writeError(w, NewAPIError(http.StatusBadRequest, "请先选择要上传的文件或文件夹"))
+			return
+		}
+		openFiles := make([]io.Closer, 0, len(fileHeaders))
+		defer func() {
+			for _, c := range openFiles {
+				_ = c.Close()
+			}
+		}()
+		items := make([]UploadedFileItem, 0, len(fileHeaders))
+		for i, fh := range fileHeaders {
+			f, err := fh.Open()
+			if err != nil {
+				writeError(w, NewAPIError(http.StatusBadRequest, "读取上传文件失败："+err.Error()))
+				return
+			}
+			openFiles = append(openFiles, f)
+			rp := fh.Filename
+			if i < len(relPaths) && strings.TrimSpace(relPaths[i]) != "" {
+				rp = relPaths[i]
+			}
+			items = append(items, UploadedFileItem{RelPath: rp, Reader: f})
+		}
+		res, err := UploadProjectFiles(a.store, projectID, hostID, targetPath, items, showHidden)
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok":         true,
+			"uploaded":   res.Uploaded,
+			"totalBytes": res.TotalBytes,
+			"durationMs": res.DurationMs,
+			"listing":    res.Listing,
+		})
+	default:
+		writeError(w, NewAPIError(http.StatusNotFound, "文件接口不存在"))
 	}
 }
 

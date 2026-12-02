@@ -16,8 +16,8 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-// Version can be overridden at build time via -ldflags "-X github.com/ice5kysl/hrun/internal/hrun.Version=v2.0.0".
-var Version = "v2.0.0"
+// Version can be overridden at build time via -ldflags "-X github.com/ice5kysl/hrun/internal/hrun.Version=v2.1.0".
+var Version = "v2.1.0"
 
 const (
 	HostKindLocal = "local"

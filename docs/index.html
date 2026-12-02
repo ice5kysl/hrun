@@ -449,7 +449,7 @@
     <div class="container">
       <div class="hero-badge">
         <span class="hero-dot"></span>
-        <span data-t="hero.badge">v2.0.0 · Single Go Binary · Zero-CGO SQLite · MIT Open Source</span>
+        <span data-t="hero.badge">v2.1.0 · Single Go Binary · Zero-CGO SQLite · MIT Open Source</span>
       </div>
       <h1 data-t="hero.title">Launch AI coding sessions across every machine, effortlessly.</h1>
       <p class="hero-sub" data-t="hero.sub">
@@ -528,8 +528,8 @@
           <div class="card-ico">
             <svg width="17" height="17" viewBox="0 0 16 16" fill="none"><circle cx="7.5" cy="7.5" r="4.8" stroke="currentColor" stroke-width="1.35"/><path d="M11.2 11.2L14 14M7.5 5v5M5 7.5h5" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg>
           </div>
-          <h3 data-t="f3.t">Cross-Machine Scan &amp; Auto-Describe</h3>
-          <p data-t="f3.d">Scan local and SSH code roots in a slide-over drawer. Identical Git repos across machines auto-merge into one project, with summaries extracted from README &amp; manifests.</p>
+          <h3 data-t="f3.t">Remote File Browser &amp; One-Click Pull</h3>
+          <p data-t="f3.d">Browse project folders on any Mac or SSH host with Git tracking badges, drag &amp; drop non-Git docs/folders into <code>_local-docs/</code> (auto-excluded via <code>.git/info/exclude</code>), copy full paths in one click, or pull repos via Git/rsync.</p>
         </div>
         <div class="card">
           <div class="card-ico">
@@ -624,7 +624,7 @@
     const DICT = {
       en: {
         "nav.preview": "Screenshots", "nav.features": "Features", "nav.cli": "CLI & Quick Start", "nav.releases": "Releases",
-        "hero.badge": "v2.0.0 · Single Go Binary · Zero-CGO SQLite · MIT Open Source",
+        "hero.badge": "v2.1.0 · Single Go Binary · Zero-CGO SQLite · MIT Open Source",
         "hero.title": "Launch AI coding sessions across every machine, effortlessly.",
         "hero.sub": "HRun unifies your Local Mac and remote SSH dev servers into one fast CLI and Linear-style Web workspace — with persistent screen sessions, one-time SSH key bootstrap, smart project organization, and auto VPN proxy detection.",
         "hero.copy": "Copy", "hero.copied": "Copied!", "hero.ctaGithub": "View on GitHub →", "hero.ctaStart": "30s Quick Start",
@@ -639,7 +639,7 @@
         "feat.sub": "Everything stays local in a single SQLite file — no cloud accounts, no daemons, no fragile shell scripts.",
         "f1.t": "Local + Remote Multi-Endpoint", "f1.d": "Launch Ghostty directly on Local Mac, or keep remote SSH sessions alive with screen -xRR. Attach multiple hosts to any repo and switch with one click or hrun slug@host.",
         "f2.t": "One-Time Password SSH Bootstrap", "f2.d": "Adding a fresh server? Enter the SSH password once — HRun pushes your Ed25519 public key (auto-generating one if needed), verifies key login, and discards the password immediately.",
-        "f3.t": "Cross-Machine Scan & Auto-Describe", "f3.d": "Scan local and SSH code roots in a slide-over drawer. Identical Git repos across machines auto-merge into one project, with summaries extracted from README & manifests.",
+        "f3.t": "Remote File Browser & One-Click Pull", "f3.d": "Browse project folders on any Mac or SSH host with Git tracking badges, drag & drop non-Git docs/folders into _local-docs/ (auto-excluded via .git/info/exclude), copy full paths in one click, or pull repos via Git/rsync.",
         "f4.t": "Groups, Subprojects & M:N Tags", "f4.d": "Clean 2-level parent/child hierarchy, semantic smart grouping, and many-to-many colored tags with automatic local tech-stack detection (Go, Python, TS, Rust, Docker).",
         "f5.t": "Auto VPN Proxy Detection", "f5.d": "Define reusable proxy profiles (Clash, V2Ray, etc.) and let HRun automatically probe which proxy port is listening at launch time — on both Local Mac and remote hosts.",
         "f6.t": "Built-in Visual Analytics & i18n", "f6.d": "Track workspace health with SVG donut charts, radial KPI rings, 14-day launch trends, and missing-Git/README audits. Full Light/Dark themes and English / 中文 UI.",
@@ -651,7 +651,7 @@
       },
       zh: {
         "nav.preview": "界面预览", "nav.features": "核心特性", "nav.cli": "快速上手", "nav.releases": "下载发布",
-        "hero.badge": "v2.0.0 · 单二进制 Go · 零 CGO SQLite · MIT 开源",
+        "hero.badge": "v2.1.0 · 单二进制 Go · 零 CGO SQLite · MIT 开源",
         "hero.title": "一套工作台，打通本机与多台 SSH 服务器的 AI 编程工作流。",
         "hero.sub": "HRun 将你的本机 Mac 与多台远端开发/GPU 机器统一进一个极速 CLI 与 Linear 风格本机 Web 工作台——支持 screen 断线保活、一次性密码自动免密初始化、智能分组打标与多 VPN 代理自动探测。",
         "hero.copy": "复制命令", "hero.copied": "已复制！", "hero.ctaGithub": "前往 GitHub 仓库 →", "hero.ctaStart": "30 秒快速开始",
@@ -666,7 +666,7 @@
         "feat.sub": "全部数据只存在本机一个 SQLite 文件中——无需云账号、无常驻后台、无零散脚本。",
         "f1.t": "本机 + 远端多端协同", "f1.d": "本机 Mac 直启 Ghostty，远端 SSH 走 screen -xRR 保活；同一项目可同时挂载多台机器，一键或 hrun slug@端名 秒切。",
         "f2.t": "一次性密码自动免密初始化", "f2.d": "接入新服务器时只需填一次 SSH 密码：自动推送 Ed25519 公钥（无 Key 自动生成）并验证免密，密码用完即焚绝不入库。",
-        "f3.t": "跨机目录扫描与简介自动提取", "f3.d": "右侧拉抽屉扫描本机与 SSH 代码目录，相同 Git 仓库自动跨机归并，并自动从 README / 清单文件提取项目简介。",
+        "f3.t": "跨机文件浏览 · 资料直传 · 一键拉取", "f3.d": "直接浏览任意本机或 SSH 机器的项目目录并标注 Git 状态，拖拽文件/整文件夹直传至专用 _local-docs/（自动写 .git/info/exclude），一键复制路径发给模型，或走 Git/rsync 跨机迁移仓库。",
         "f4.t": "分组 · 父子树 · 多对多标签", "f4.d": "清晰两级父子项目树、智能语义分组、多对多彩色标签，以及本地技术栈（Go / Python / TS / Rust / Docker）一键自动识别。",
         "f5.t": "多 VPN 代理自动探测", "f5.d": "预置可复用代理方案库（Clash / V2Ray 等），启动时自动探测本机或远端当前活跃的代理端口并自动注入环境变量。",
         "f6.t": "可视化看板与中英双语", "f6.d": "内置 SVG 环形图、健康度进度环、14 天启动趋势与缺失 Git/简介审计，完整支持浅色/深色主题与中英双语切换。",
