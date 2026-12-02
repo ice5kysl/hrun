@@ -48,6 +48,8 @@ type SessionProbeHost struct {
 	HostID    int64  `json:"hostId"`
 	HostName  string `json:"hostName"`
 	Kind      string `json:"kind"`
+	HostOS    string `json:"hostOs,omitempty"` // "darwin" | "linux"
+	HasTmux   bool   `json:"hasTmux"`
 	Reachable bool   `json:"reachable"`
 	LiveCount int    `json:"liveCount"`
 	LatencyMs int64  `json:"latencyMs,omitempty"`
@@ -138,6 +140,7 @@ func parseMuxSessionOutput(raw string) []rawMuxSession {
 }
 
 const (
+	captureHostMetaMarker    = "<<<HRUN_HOST_META>>>"
 	captureTmuxBeginMarker   = "<<<HRUN_TMUX_BEGIN>>>"
 	captureTmuxEndMarker     = "<<<HRUN_TMUX_END>>>"
 	captureScreenBeginMarker = "<<<HRUN_SCREEN_BEGIN>>>"
@@ -145,9 +148,15 @@ const (
 	captureScreenMarker      = "<<<HRUN_SCREEN>>>"
 )
 
-func parseCapturedMuxOutput(raw string) []rawMuxSession {
+type parsedHostMeta struct {
+	hostOS  string
+	hasTmux bool
+}
+
+func parseCapturedMuxOutputWithMeta(raw string) ([]rawMuxSession, parsedHostMeta) {
 	seen := map[string]bool{}
 	out := []rawMuxSession{}
+	meta := parsedHostMeta{}
 	lines := strings.Split(raw, "\n")
 	var current *rawMuxSession
 	var currentEnd string
@@ -168,6 +177,16 @@ func parseCapturedMuxOutput(raw string) []rawMuxSession {
 				continue
 			}
 			buf = append(buf, trimmed)
+			continue
+		}
+		if strings.HasPrefix(trimmed, captureHostMetaMarker+"\t") {
+			parts := strings.Split(trimmed, "\t")
+			if len(parts) >= 2 {
+				meta.hostOS = strings.ToLower(strings.TrimSpace(parts[1]))
+			}
+			if len(parts) >= 3 {
+				meta.hasTmux = strings.TrimSpace(parts[2]) == "1"
+			}
 			continue
 		}
 		if strings.HasPrefix(trimmed, captureTmuxBeginMarker+"\t") {
@@ -217,6 +236,11 @@ func parseCapturedMuxOutput(raw string) []rawMuxSession {
 			out = append(out, *current)
 		}
 	}
+	return out, meta
+}
+
+func parseCapturedMuxOutput(raw string) []rawMuxSession {
+	out, _ := parseCapturedMuxOutputWithMeta(raw)
 	return out
 }
 
@@ -241,7 +265,11 @@ func buildCaptureMuxScript(lines int) string {
 		lines = 80
 	}
 	return fmt.Sprintf(`PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
-if command -v tmux >/dev/null 2>&1; then
+H_OS=$(uname -s 2>/dev/null || echo unknown)
+H_TMUX=0
+command -v tmux >/dev/null 2>&1 && H_TMUX=1
+printf '%s\t%%s\t%%s\n' "$H_OS" "$H_TMUX"
+if [ "$H_TMUX" = "1" ]; then
   tmux -L hrun list-sessions -F '#{session_name}	#{session_attached}	#{session_created}' 2>/dev/null | while IFS='	' read -r s att crt; do
     case "$s" in
       hrun-*)
@@ -277,7 +305,7 @@ if command -v screen >/dev/null 2>&1; then
     printf '\n%s\n'
   done
 fi
-`, captureTmuxBeginMarker, lines, captureTmuxEndMarker, captureScreenBeginMarker, captureScreenEndMarker)
+`, captureHostMetaMarker, captureTmuxBeginMarker, lines, captureTmuxEndMarker, captureScreenBeginMarker, captureScreenEndMarker)
 }
 
 // sanitizePaneUTF8 strips invalid UTF-8 byte runs (commonly produced by legacy macOS screen 4.00.03 hardcopy
@@ -323,21 +351,90 @@ func CleanTerminalPane(raw string, maxLines int) []string {
 	return lines
 }
 
+// collapseScreenCorruptLine removes isolated 1-2 char ASCII artifacts left over when legacy macOS
+// screen 4.00.03 truncates CJK characters to 8-bit bytes (half fall in 0x80-0xFF, half in 0x20-0x7E).
+// Only applied to individual lines that actually contained >= 2 invalid UTF-8 runs.
+func collapseScreenCorruptLine(line string) string {
+	// Preserve leading indentation up to 6 spaces
+	indent := ""
+	for _, r := range line {
+		if r == ' ' && len(indent) < 6 {
+			indent += " "
+		} else {
+			break
+		}
+	}
+	tokens := strings.Fields(line)
+	if len(tokens) == 0 {
+		return ""
+	}
+	out := make([]string, 0, len(tokens))
+	droppedRun := 0
+	flushDrop := func() {
+		if droppedRun >= 2 {
+			if len(out) == 0 || out[len(out)-1] != "…" {
+				out = append(out, "…")
+			}
+		}
+		droppedRun = 0
+	}
+	for _, tok := range tokens {
+		isMeaningful := len(tok) >= 3 ||
+			tok == ">" || tok == "❯" || tok == "›" || tok == "-" || tok == "+" || tok == "•" ||
+			tok == "1." || tok == "2." || tok == "3." || tok == "Go" || tok == "AI" || tok == "CI" || tok == "PR" || tok == "OK" || tok == "No"
+		if isMeaningful {
+			flushDrop()
+			out = append(out, tok)
+		} else {
+			droppedRun++
+		}
+	}
+	flushDrop()
+	return indent + strings.Join(out, " ")
+}
+
 func cleanTerminalPaneWithMeta(raw string, maxLines int) ([]string, bool) {
 	if maxLines <= 0 {
 		maxLines = 36
 	}
-	sanitized, hadBadUTF8 := sanitizePaneUTF8(raw)
-	cleaned := ansiOSCRe.ReplaceAllString(sanitized, "")
-	cleaned = ansiCSIRe.ReplaceAllString(cleaned, "")
-	cleaned = ansiSingleRe.ReplaceAllString(cleaned, "")
-	cleaned = strings.ReplaceAll(cleaned, "\r", "")
-
-	rawLines := strings.Split(cleaned, "\n")
+	hadAnyBad := false
+	rawLines := strings.Split(strings.ReplaceAll(raw, "\r", ""), "\n")
 	lines := make([]string, 0, len(rawLines))
-	for _, l := range rawLines {
+	for _, rawLine := range rawLines {
+		// Count invalid UTF-8 byte runs on this specific line before stripping
+		badRuns := 0
+		inBad := false
+		for i := 0; i < len(rawLine); {
+			r, size := utf8.DecodeRuneInString(rawLine[i:])
+			if r == utf8.RuneError && size == 1 {
+				if !inBad {
+					badRuns++
+					inBad = true
+				}
+				i++
+				continue
+			}
+			if r == utf8.RuneError {
+				if !inBad {
+					badRuns++
+					inBad = true
+				}
+				i += size
+				continue
+			}
+			inBad = false
+			i += size
+		}
+		if badRuns > 0 {
+			hadAnyBad = true
+		}
+		sanitized, _ := sanitizePaneUTF8(rawLine)
+		cleaned := ansiOSCRe.ReplaceAllString(sanitized, "")
+		cleaned = ansiCSIRe.ReplaceAllString(cleaned, "")
+		cleaned = ansiSingleRe.ReplaceAllString(cleaned, "")
+
 		var sb strings.Builder
-		for _, r := range l {
+		for _, r := range cleaned {
 			if r == '\t' {
 				sb.WriteString("  ")
 			} else if r >= 32 {
@@ -345,10 +442,12 @@ func cleanTerminalPaneWithMeta(raw string, maxLines int) ([]string, bool) {
 			}
 		}
 		s := strings.TrimRight(sb.String(), " \t")
-		// Collapse huge TUI right-alignment whitespace gaps (e.g. 160-col status bars) so panes stay readable & aligned.
 		s = wideLeadingSpaceRe.ReplaceAllString(s, "  ")
 		for wideInnerSpaceRe.MatchString(s) {
 			s = wideInnerSpaceRe.ReplaceAllString(s, "$1   $2")
+		}
+		if badRuns >= 2 {
+			s = collapseScreenCorruptLine(s)
 		}
 		lines = append(lines, s)
 	}
@@ -361,7 +460,7 @@ func cleanTerminalPaneWithMeta(raw string, maxLines int) ([]string, bool) {
 	if len(lines) > maxLines {
 		lines = lines[len(lines)-maxLines:]
 	}
-	return lines, hadBadUTF8
+	return lines, hadAnyBad
 }
 
 type paneWatchRecord struct {
@@ -596,7 +695,7 @@ func AnalyzeSessionPane(hostID int64, sessionName string, lines []string, now ti
 	return SessionStatusIdle, truncateHint(tail[len(tail)-1], 90), idleSec
 }
 
-func probeHostLiveSessions(ctx context.Context, host Host, opts SessionProbeOptions) ([]rawMuxSession, bool, int64) {
+func probeHostLiveSessions(ctx context.Context, host Host, opts SessionProbeOptions) ([]rawMuxSession, parsedHostMeta, bool, int64) {
 	started := time.Now()
 	timeout := 5 * time.Second
 	if opts.Capture {
@@ -620,13 +719,14 @@ func probeHostLiveSessions(ctx context.Context, host Host, opts SessionProbeOpti
 	var stdout bytes.Buffer
 	cmd.Stdout = &stdout
 	if err := cmd.Run(); err != nil && host.Kind != HostKindLocal {
-		return nil, false, time.Since(started).Milliseconds()
+		return nil, parsedHostMeta{}, false, time.Since(started).Milliseconds()
 	}
 	latency := time.Since(started).Milliseconds()
 	if opts.Capture {
-		return parseCapturedMuxOutput(stdout.String()), true, latency
+		raws, meta := parseCapturedMuxOutputWithMeta(stdout.String())
+		return raws, meta, true, latency
 	}
-	return parseMuxSessionOutput(stdout.String()), true, latency
+	return parseMuxSessionOutput(stdout.String()), parsedHostMeta{}, true, latency
 }
 
 func sessionStatusRank(status string) int {
@@ -688,7 +788,7 @@ func ProbeLiveSessionsWithOptions(ctx context.Context, store *Store, opts Sessio
 		wg.Add(1)
 		go func(idx int, h Host) {
 			defer wg.Done()
-			raws, ok, latency := probeHostLiveSessions(ctx, h, opts)
+			raws, meta, ok, latency := probeHostLiveSessions(ctx, h, opts)
 			matched := []LiveSession{}
 			for _, rs := range raws {
 				ls := LiveSession{
@@ -707,7 +807,6 @@ func ProbeLiveSessionsWithOptions(ctx context.Context, store *Store, opts Sessio
 					ls.ProjectName = m.project.Name
 					ls.Harness = m.harness
 				} else {
-					// Surface ad-hoc or renamed hrun-* sessions too so nothing is hidden in the cockpit.
 					trimmed := strings.TrimPrefix(rs.name, "hrun-")
 					ls.ProjectSlug = trimmed
 					ls.ProjectName = trimmed
@@ -738,6 +837,8 @@ func ProbeLiveSessionsWithOptions(ctx context.Context, store *Store, opts Sessio
 					HostID:    h.ID,
 					HostName:  h.Name,
 					Kind:      h.Kind,
+					HostOS:    meta.hostOS,
+					HasTmux:   meta.hasTmux,
 					Reachable: ok,
 					LiveCount: len(matched),
 					LatencyMs: latency,
@@ -768,17 +869,15 @@ func ProbeLiveSessionsWithOptions(ctx context.Context, store *Store, opts Sessio
 			out.Sessions = append(out.Sessions, s)
 		}
 	}
+	// Keep deterministic card order across polls (never jump cards under the user's cursor when status toggles).
 	sort.Slice(out.Sessions, func(i, j int) bool {
-		if opts.Capture {
-			ri, rj := sessionStatusRank(out.Sessions[i].Status), sessionStatusRank(out.Sessions[j].Status)
-			if ri != rj {
-				return ri < rj
-			}
-		}
 		if out.Sessions[i].HostName != out.Sessions[j].HostName {
 			return out.Sessions[i].HostName < out.Sessions[j].HostName
 		}
-		return out.Sessions[i].ProjectSlug < out.Sessions[j].ProjectSlug
+		if out.Sessions[i].ProjectSlug != out.Sessions[j].ProjectSlug {
+			return out.Sessions[i].ProjectSlug < out.Sessions[j].ProjectSlug
+		}
+		return out.Sessions[i].SessionName < out.Sessions[j].SessionName
 	})
 	return out, nil
 }

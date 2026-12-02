@@ -3889,7 +3889,9 @@
         "sessions.notifyTitle": "HRun · 会话等待人工确认",
         "sessions.notifyBody": "{project} ({host})：{reason}",
         "sessions.notifyDenied": "浏览器未授予系统通知权限，请在浏览器设置中允许通知",
-        "sessions.screenUtf8Hint": "当前存在旧版 macOS screen 会话（4.00.03 的 hardcopy 抓屏会截断中文 UTF-8）；在对应主机安装 tmux 后，新开会话即可完美显示中文与 5 万行回滚。",
+        "sessions.screenUtf8Hint": "当前存在旧版 screen 会话（macOS screen 4.00.03 抓屏会截断中文 UTF-8）；在远端安装 tmux 后，新开会话即可完美显示中文与 5 万行回滚。",
+        "sessions.screenAlreadyHasTmux": "检测到 {hosts} 已安装 tmux，当前卡片仍是早期启动的旧 screen 会话；结束并重新启动后将自动切换为 tmux 完美中文抓屏。",
+        "sessions.pausedHover": "悬停已暂停重绘",
         "settings.muxTitle": "会话监控与 SSH 加速",
         "settings.muxSub": "配置本机启动模式与 SSH ControlMaster 连接复用",
         "settings.localMuxLabel": "本机启动模式",
@@ -4647,7 +4649,9 @@
         "sessions.notifyTitle": "HRun · Session Needs Attention",
         "sessions.notifyBody": "{project} ({host}): {reason}",
         "sessions.notifyDenied": "Browser notification permission was denied",
-        "sessions.screenUtf8Hint": "Legacy macOS screen 4.00.03 hardcopy truncates non-ASCII/CJK bytes. Install tmux on the remote host (brew install tmux) for crisp UTF-8 previews on new sessions.",
+        "sessions.screenUtf8Hint": "Legacy screen 4.00.03 hardcopy truncates CJK/Unicode bytes. Install tmux on the host for crisp UTF-8 previews on new sessions.",
+        "sessions.screenAlreadyHasTmux": "{hosts} already has tmux installed, while these cards are older screen sessions. Kill and relaunch them to switch to clean UTF-8 tmux.",
+        "sessions.pausedHover": "Paused while hovering",
         "settings.muxTitle": "Session Cockpit & SSH Multiplexing",
         "settings.muxSub": "Configure Local Mac tmux mode and SSH ControlMaster reuse",
         "settings.localMuxLabel": "Local Launch Mode",
@@ -6040,6 +6044,21 @@
     }
 
     let sessionsPollTimer = null;
+    let sessionsHovering = false;
+    let sessionsPendingRender = false;
+
+    function isSessionsInteractionLocked() {
+      if (sessionsHovering) return true;
+      const active = document.activeElement;
+      if (active && active.closest && active.closest("#sessions-content") && (active.tagName === "INPUT" || active.tagName === "SELECT")) {
+        return true;
+      }
+      try {
+        const sel = window.getSelection();
+        if (sel && !sel.isCollapsed && sel.toString().trim().length > 0) return true;
+      } catch (_) {}
+      return false;
+    }
 
     function sessionCardKey(s) {
       return `${s.hostId}|${s.sessionName}`;
@@ -6121,7 +6140,13 @@
       } finally {
         state.sessionsLoading = false;
         if (state.view === "sessions") {
-          renderSessionsView();
+          if (silent && state.sessionsData && isSessionsInteractionLocked()) {
+            sessionsPendingRender = true;
+            updateSessionsNavBadge();
+          } else {
+            sessionsPendingRender = false;
+            renderSessionsView();
+          }
           scheduleSessionsPoll();
         } else {
           updateSessionsNavBadge();
@@ -10082,11 +10107,16 @@
       const container = document.querySelector("#sessions-content");
       if (!container) return;
 
-      // Preserve active reply input focus & cursor across 4s auto-refresh
+      // Preserve active reply input focus & cursor, plus per-pane manual scroll positions
       const activeEl = document.activeElement;
       const focusedKey = (activeEl && activeEl.classList.contains("sess-reply-input")) ? activeEl.dataset.sessKey : "";
       const selStart = focusedKey ? activeEl.selectionStart : null;
       const selEnd = focusedKey ? activeEl.selectionEnd : null;
+      const scrollSnapshot = new Map();
+      container.querySelectorAll(".sess-term[data-sess-term]").forEach(pre => {
+        const atBottom = (pre.scrollHeight - pre.scrollTop - pre.clientHeight) <= 18;
+        scrollSnapshot.set(pre.dataset.sessTerm, { atBottom, top: pre.scrollTop });
+      });
 
       const data = state.sessionsData;
       const all = data?.sessions || [];
@@ -10181,6 +10211,36 @@
         return `<span class="tag-pill mono">${dot} ${escapeHTML(h.hostName)} (${h.liveCount})${escapeHTML(ms)}</span>`;
       }).join("");
 
+      const hostMap = new Map(hosts.map(h => [h.hostId, h]));
+      const screenSessions = all.filter(s => s.mux === "screen");
+      const warnSessions = all.filter(s => s.encodingWarn || s.mux === "screen");
+      let encBannerHTML = "";
+      if (warnSessions.length > 0 && screenSessions.length > 0) {
+        const screenHosts = [...new Set(screenSessions.map(s => s.hostId))].map(id => hostMap.get(id)).filter(Boolean);
+        const hostsWithTmux = screenHosts.filter(h => h.hasTmux);
+        const hostsWithoutTmux = screenHosts.filter(h => !h.hasTmux);
+        if (hostsWithoutTmux.length === 0 && hostsWithTmux.length > 0) {
+          encBannerHTML = `
+            <div class="sess-enc-banner">
+              <span>${escapeHTML(t("sessions.screenAlreadyHasTmux", { hosts: hostsWithTmux.map(h => h.hostName).join(" / ") }))}</span>
+            </div>
+          `;
+        } else {
+          const hasDarwin = hostsWithoutTmux.some(h => h.hostOs === "darwin");
+          const hasLinux = hostsWithoutTmux.some(h => h.hostOs === "linux");
+          const showBoth = (!hasDarwin && !hasLinux) || (hasDarwin && hasLinux);
+          encBannerHTML = `
+            <div class="sess-enc-banner">
+              <span>${escapeHTML(t("sessions.screenUtf8Hint"))}</span>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                ${(hasDarwin || showBoth) ? `<button class="btn btn-ghost btn-xs mono" type="button" data-copy-cli-snip="brew install tmux">macOS: brew install tmux</button>` : ""}
+                ${(hasLinux || showBoth) ? `<button class="btn btn-ghost btn-xs mono" type="button" data-copy-cli-snip="sudo apt install -y tmux">Ubuntu/Debian: sudo apt install -y tmux</button>` : ""}
+              </div>
+            </div>
+          `;
+        }
+      }
+
       container.innerHTML = `
         <div class="sess-shell">
           <div class="sess-bar">
@@ -10226,12 +10286,7 @@
 
           ${hostChips ? `<div class="sess-host-strip">${hostChips}</div>` : ""}
 
-          ${all.some(s => s.encodingWarn) ? `
-            <div class="sess-enc-banner">
-              <span>${escapeHTML(t("sessions.screenUtf8Hint"))}</span>
-              <button class="btn btn-ghost btn-xs mono" type="button" data-copy-cli-snip="brew install tmux">brew install tmux</button>
-            </div>
-          ` : ""}
+          ${encBannerHTML}
 
           ${!data && state.sessionsLoading ? `
             <div class="empty-state" style="padding:48px 20px;">
@@ -10263,9 +10318,14 @@
         </div>
       `;
 
-      // Auto-scroll terminal panes to bottom so latest output is visible
-      container.querySelectorAll(".sess-term").forEach(pre => {
-        pre.scrollTop = pre.scrollHeight;
+      // Keep manual scroll position when user scrolled up; otherwise stick to latest bottom lines
+      container.querySelectorAll(".sess-term[data-sess-term]").forEach(pre => {
+        const snap = scrollSnapshot.get(pre.dataset.sessTerm);
+        if (snap && !snap.atBottom) {
+          pre.scrollTop = snap.top;
+        } else {
+          pre.scrollTop = pre.scrollHeight;
+        }
       });
       // Restore focus if user was typing a reply when auto-refresh fired
       if (focusedKey) {
@@ -12350,8 +12410,22 @@
     confirmDialog.addEventListener("cancel", e => { e.preventDefault(); finishConfirm(false); });
     confirmDialog.addEventListener("click", e => { if (e.target === confirmDialog) finishConfirm(false); });
 
-    // Live Sessions Cockpit form submit, draft preservation & host filter
+    // Live Sessions Cockpit form submit, draft preservation, hover freeze & host filter
     const sessionsContentEl = document.querySelector("#sessions-content");
+    sessionsContentEl.addEventListener("pointerover", event => {
+      if (event.target.closest(".sess-card")) sessionsHovering = true;
+    });
+    sessionsContentEl.addEventListener("pointerout", event => {
+      const leavingCard = event.target.closest(".sess-card");
+      const enteringCard = event.relatedTarget && event.relatedTarget.closest ? event.relatedTarget.closest(".sess-card") : null;
+      if (leavingCard && !enteringCard) {
+        sessionsHovering = false;
+        if (sessionsPendingRender && state.view === "sessions" && !isSessionsInteractionLocked()) {
+          sessionsPendingRender = false;
+          renderSessionsView();
+        }
+      }
+    });
     sessionsContentEl.addEventListener("input", event => {
       if (event.target.classList.contains("sess-reply-input")) {
         const k = event.target.dataset.sessKey;

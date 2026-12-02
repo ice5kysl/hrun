@@ -1404,8 +1404,9 @@ func TestV240SessionCockpitAndSSHMultiplex(t *testing.T) {
 	}
 	t.Setenv("HRUN_SSH_MULTIPLEX", "1")
 
-	// 2. Parse captured tmux + screen combined output
+	// 2. Parse captured host meta + tmux + screen combined output
 	rawCap := strings.Join([]string{
+		captureHostMetaMarker + "\tLinux\t0",
 		captureTmuxBeginMarker + "\thrun-demo-claude\t1\t1764680000",
 		"\x1b[32m● Bash(git status)\x1b[0m",
 		"Do you want to proceed?",
@@ -1418,7 +1419,10 @@ func TestV240SessionCockpitAndSSHMultiplex(t *testing.T) {
 		"Allow once? [y/n]",
 		captureScreenEndMarker,
 	}, "\n")
-	parsed := parseCapturedMuxOutput(rawCap)
+	parsed, hostMeta := parseCapturedMuxOutputWithMeta(rawCap)
+	if hostMeta.hostOS != "linux" || hostMeta.hasTmux {
+		t.Fatalf("HostMeta 解析错误：%+v", hostMeta)
+	}
 	if len(parsed) != 2 {
 		t.Fatalf("期望解析出 2 个会话，实际 %d：%+v", len(parsed), parsed)
 	}
@@ -1461,9 +1465,12 @@ func TestV240SessionCockpitAndSSHMultiplex(t *testing.T) {
 	if stAgyRun != SessionStatusRunning {
 		t.Fatalf("期望 agy Running command + esc to cancel 识别为 running，实际 %q", stAgyRun)
 	}
-	cleanLines, hadBad := cleanTerminalPaneWithMeta("esc to cancel                    auto \xb7 Gemini\xff\xfe", 10)
-	if !hadBad || len(cleanLines) != 1 || strings.ContainsRune(cleanLines[0], '\ufffd') || strings.Contains(cleanLines[0], "          ") {
+	cleanLines, hadBad := cleanTerminalPaneWithMeta("esc to cancel                    auto \xb7 Gemini\xff\xfe\n  \xeb b \x80 6 * D : \x90 c M ( 6 * M w , n matou_trigger_patrol * x \x91 J s", 10)
+	if !hadBad || len(cleanLines) != 2 || strings.ContainsRune(cleanLines[0], '\ufffd') || strings.Contains(cleanLines[0], "          ") {
 		t.Fatalf("乱码清洗与宽空白压缩未生效：hadBad=%v lines=%#v", hadBad, cleanLines)
+	}
+	if !strings.Contains(cleanLines[1], "matou_trigger_patrol") || strings.Contains(cleanLines[1], "6 * M w") {
+		t.Fatalf("screen 残渣碎片未折叠：%q", cleanLines[1])
 	}
 	stIdle, _, _ := AnalyzeSessionPane(99, "hrun-idle-agy", []string{"All tests passed.", "❯"}, now)
 	if stIdle != SessionStatusIdle {
