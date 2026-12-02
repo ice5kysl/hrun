@@ -4062,21 +4062,23 @@
         "an.tabMissingDesc": "缺简介 ({count})",
         "an.auditDescOk": "✓ 所有项目均已完善简介说明。",
         "an.addDesc": "补简介",
-        "about.tagline": "写给多机 AI 编程开发者的轻量化控制台——在一台 Mac 上，把本机与多台远端 SSH 机器上的 Ghostty + AI Harness 会话统一管起来。",
+        "about.tagline": "写给多机 AI 编程开发者的本地优先工作台——用本机原生终端（Ghostty / iTerm2 / WezTerm / Kitty）统一启动并掌控本机与多台远端 SSH 机器上的 AI Harness 会话。",
         "about.storyTitle": "为什么做 HRun",
-        "about.storyBody": "当手头的项目同时散落在随身笔记本、办公室 Mac Studio 和几台远端 Linux / GPU 服务器上时，每天都要重复敲 ssh、切目录、挂代理、找 screen 会话、在 agy / kimi / claude 之间来回切换。HRun 把这些琐碎动作收束成一个零依赖的单二进制工具：终端里用一条命令直达会话，浏览器里用干净的本地工作台盘点资产、跨机迁移项目、标记重要度与待清理仓库。",
+        "about.storyBody": "当手头的项目同时散落在随身笔记本、办公室 Mac Studio 和几台远端 Linux / GPU 服务器上时，每天都要重复敲 ssh、切目录、挂代理、找 tmux/screen 会话、在 claude / codex / gemini / agy / opencode 之间来回切换。HRun 把这些琐碎动作收束成一个 15 MB 零依赖的单二进制 Go 工具：终端里一条命令直达会话，浏览器里用安静的本地工作台盘点资产、实时探测活跃会话、同步非 Git 文档与上下文、自动对账目录迁移。",
         "about.badgeSingle": "单二进制 Go",
         "about.badgeSqlite": "本地 SQLite",
-        "about.badgeDual": "本机 + 多端 SSH",
+        "about.badgeDual": "多终端 + 多端 SSH",
         "about.badgeI18n": "中英双语",
-        "about.feat1Title": "一端控多机 · 断线保活",
-        "about.feat1Desc": "本机直启 Ghostty，远端 SSH 自动进入 screen -xRR 持久会话，并按各端活跃 VPN 自动注入代理环境变量。",
-        "about.feat2Title": "跨机拉取与项目迁移",
-        "about.feat2Desc": "同一项目可挂载多台机器；在详情抽屉里支持直接通过 Git 克隆或 rsync 把项目一键拉取到其他机器，轻松完成迁移。",
-        "about.feat3Title": "星级排序 · 分组 · 标签 · 废弃审计",
-        "about.feat3Desc": "支持 0–5 星重要度置顶、业务分组、父子项目树、多对多标签与废弃待清理标记，项目再多也井井有条。",
-        "about.feat4Title": "本地优先 · 密钥零落库",
-        "about.feat4Desc": "全部数据只存于本机 SQLite；SSH 私钥始终留在 ~/.ssh/，首次免密初始化密码用完即焚、绝不保存。",
+        "about.feat1Title": "多终端 + 远端会话保活 & Live 雷达",
+        "about.feat1Desc": "本机自动适配 Ghostty / iTerm2 / WezTerm / Kitty / Terminal.app；远端优先独立 tmux -L hrun（支持触控板滚屏与快捷键）并兼容 screen，支持按需探测活跃会话一键重连。",
+        "about.feat2Title": "7 大 AI 预设 + 自定义 Harness & 多端探测",
+        "about.feat2Desc": "内置 agy / claude / codex / gemini / opencode / kimi / aider 并支持任意自定义命令模板，一键并行探测本机与远端 SSH 机器的安装状态。",
+        "about.feat3Title": "跨机拉代码 · 文件浏览 · 非 Git 上下文同步",
+        "about.feat3Desc": "支持 Git Clone / rsync 一键拉取项目到其他端；内置多机文件浏览器、_local-docs/ 隔离、.env 上下文 tar|ssh 直推，以及本地 MuM 一键阅读 Markdown。",
+        "about.feat4Title": "智能目录迁移 · 整理建议 · 零密钥落库",
+        "about.feat4Desc": "支持深层工作区扫描、目录挪窝原地迁移（星级/标签/历史零丢失）与 iCloud/孤本风险整理建议；全部数据仅存本机 SQLite，SSH 私钥永不离开 ~/.ssh/。",
+        "about.activeTerm": "本机默认终端",
+        "about.scSettingsGuide": "打开设置 / 使用指南",
         "about.docs": "在线主页",
         "about.runtimeTitle": "当前工作区运行信息",
         "about.version": "版本",
@@ -4769,21 +4771,23 @@
         "an.tabMissingDesc": "No Desc ({count})",
         "an.auditDescOk": "✓ All projects have a description.",
         "an.addDesc": "Describe",
-        "about.tagline": "A quiet control plane for multi-machine AI coding — manage and launch Ghostty + AI Harness sessions across your local Mac and remote SSH machines from one place.",
+        "about.tagline": "A local-first control plane for multi-machine AI coding — launch and orchestrate AI Harness sessions across your Mac and remote SSH boxes from your favorite native terminal.",
         "about.storyTitle": "Why HRun",
-        "about.storyBody": "When your repositories live across a laptop, a studio desktop, and several remote Linux or GPU boxes, you end up repeating the same ceremony all day: ssh, cd, export proxy env vars, reattach screen, and pick between agy, kimi, or claude. HRun distills that into a single zero-dependency Go binary — instant CLI launches in your terminal, paired with a calm local web workspace to organize, rate, audit, and migrate projects across machines.",
+        "about.storyBody": "When your repositories live across a laptop, a studio Mac, and remote Linux or GPU boxes, you end up repeating ssh, cd, proxy exports, tmux/screen attaches, and switching between claude, codex, gemini, agy, or opencode all day. HRun distills that into a 15 MB zero-dependency Go binary — instant smart-sorted CLI launches paired with a calm local workspace featuring Live Session Radar, multi-host file & context sync, path relocation, and workspace hygiene advice.",
         "about.badgeSingle": "Single Go Binary",
         "about.badgeSqlite": "Local SQLite",
-        "about.badgeDual": "Local + Multi-SSH",
+        "about.badgeDual": "Multi-Terminal + SSH",
         "about.badgeI18n": "EN / 中文",
-        "about.feat1Title": "One Console, Many SSH Panes",
-        "about.feat1Desc": "Direct Ghostty launch locally and screen -xRR persistence over SSH, with automatic per-host VPN proxy detection.",
-        "about.feat2Title": "Cross-Machine Pull & Migration",
-        "about.feat2Desc": "Attach multiple endpoints to any project and pull repositories onto another machine in one click via Git clone or rsync.",
-        "about.feat3Title": "Stars, Groups, Tags & Cleanup",
-        "about.feat3Desc": "Pin high-priority projects with 0–5 stars, organize by groups, subprojects, and M:N tags, and flag deprecated repos for cleanup.",
-        "about.feat4Title": "Local-First & Zero-Secret Storage",
-        "about.feat4Desc": "All state stays in a local SQLite database. SSH private keys never leave ~/.ssh/, and one-time bootstrap passwords are never saved.",
+        "about.feat1Title": "Multi-Terminal, Persistent SSH & Live Radar",
+        "about.feat1Desc": "Supports Ghostty, iTerm2, WezTerm, Kitty & Terminal.app locally; prefers isolated tmux -L hrun over SSH (trackpad scroll + shortcuts) with on-demand Live Session Radar.",
+        "about.feat2Title": "7 Presets + Custom Harnesses & Remote Probe",
+        "about.feat2Desc": "Built-in agy, claude, codex, gemini, opencode, kimi & aider plus custom CLI templates, with parallel local and remote SSH availability probing.",
+        "about.feat3Title": "Cross-Host Pull, File Browser & Context Push",
+        "about.feat3Desc": "Pull repos across hosts via Git/rsync, browse remote files, drag-and-drop _local-docs/, push .env context via tar|ssh, and read Markdown files in MuM.",
+        "about.feat4Title": "Path Relocation, Advisor & Zero-Secret Storage",
+        "about.feat4Desc": "Auto-relocates moved folders without losing metadata, flags iCloud/orphan risks in Workspace Advisor, and keeps all state in local SQLite with SSH keys untouched in ~/.ssh/.",
+        "about.activeTerm": "Terminal Runtime",
+        "about.scSettingsGuide": "Open Settings / Visual Guide",
         "about.docs": "Website",
         "about.runtimeTitle": "Workspace Runtime",
         "about.version": "Version",
@@ -8988,20 +8992,21 @@
         { k: "E", label: t("about.scEdit") },
         { k: "C", label: t("about.scCopy") },
         { k: "N", label: t("about.scNew") },
-        { k: "H / S / A", label: t("about.scViews") },
+        { k: ", / ?", label: t("about.scSettingsGuide") },
         { k: "[", label: t("about.scSidebar") },
         { k: "T", label: t("about.scTheme") },
         { k: "Esc", label: t("about.scEsc") }
       ];
       const cliSnips = [
-        { cmd: "hrun", note: "fzf / interactive" },
+        { cmd: "hrun", note: "Smart-sorted picker" },
         { cmd: "hrun web", note: "Web UI" },
+        { cmd: "hrun <slug>@<host>", note: "Pin endpoint" },
+        { cmd: "hrun -a claude <slug>", note: "Override harness" },
         { cmd: "hrun star <slug> 5", note: "Pin with 5 stars" },
-        { cmd: "hrun status <slug> deprecated", note: "Mark deprecated" },
-        { cmd: "hrun -l --tag go", note: "Filter by tag" },
-        { cmd: "hrun scan --import", note: "Scan & import" },
+        { cmd: "hrun scan --import", note: "Scan & relocate" },
         { cmd: "hrun enrich", note: "Extract README" }
       ];
+      const resolvedTermName = ((state.terminals || []).find(x => x.id === state.resolvedTerminal) || {}).name || state.resolvedTerminal || "Ghostty";
 
       container.innerHTML = `
         <div class="about-shell">
@@ -9024,7 +9029,8 @@
             <div style="flex:1;min-width:240px;">
               <div class="about-hero-title">
                 <span>HRun</span>
-                <button class="tag-pill mono" type="button" data-jump-changelog style="cursor:pointer;" title="${escapeHTML(t("nav.changelog"))}">${escapeHTML(state.version || "v2.1.1")}</button>
+                <button class="tag-pill mono" type="button" data-jump-changelog style="cursor:pointer;" title="${escapeHTML(t("nav.changelog"))}">${escapeHTML(state.version || "v2.3.0")}</button>
+                <button class="tag-pill" type="button" data-guide-jump="guide" style="cursor:pointer;">${escapeHTML(t("nav.guide"))} →</button>
                 <a class="tag-pill" href="https://github.com/ice5kysl/hrun" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;gap:5px;">
                   <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
                   <span>ice5kysl/hrun</span>
@@ -9082,7 +9088,14 @@
                   </div>
                   <div class="detail-meta-row">
                     <div class="detail-meta-key">${escapeHTML(t("about.version"))}</div>
-                    <div class="detail-meta-val mono">${escapeHTML(state.version || "v2.1.0")}</div>
+                    <div class="detail-meta-val mono">${escapeHTML(state.version || "v2.3.0")}</div>
+                  </div>
+                  <div class="detail-meta-row">
+                    <div class="detail-meta-key">${escapeHTML(t("about.activeTerm"))}</div>
+                    <div class="detail-meta-val" style="justify-content:space-between;">
+                      <span class="tag-pill tag-create">${escapeHTML(resolvedTermName)}</span>
+                      <button class="btn btn-ghost btn-xs" type="button" data-guide-jump="settings">${escapeHTML(t("nav.settings"))} →</button>
+                    </div>
                   </div>
                   <div class="detail-meta-row">
                     <div class="detail-meta-key">${escapeHTML(t("about.binary"))}</div>
