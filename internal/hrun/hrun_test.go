@@ -566,7 +566,7 @@ func TestSPARoutesReturnIndexWithAuth(t *testing.T) {
 		t.Fatal("未设置 hrun_token Cookie")
 	}
 
-	for _, path := range []string{"/projects", "/projects/1", "/groups", "/groups/2", "/groups/ungrouped", "/tags", "/hosts", "/hosts/1", "/harnesses", "/scan", "/analytics", "/settings", "/changelog", "/about"} {
+	for _, path := range []string{"/projects", "/projects/1", "/groups", "/groups/2", "/groups/ungrouped", "/tags", "/hosts", "/hosts/1", "/harnesses", "/scan", "/analytics", "/settings", "/guide", "/changelog", "/about"} {
 		req := httptest.NewRequest(http.MethodGet, path, nil)
 		req.AddCookie(cookies[0])
 		rec := httptest.NewRecorder()
