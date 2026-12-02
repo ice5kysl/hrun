@@ -2820,38 +2820,43 @@
     .sess-meta-bar .tag-pill { flex-shrink: 0; }
     .sess-card-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
     .sess-alert-bar {
-      padding: 7px 13px;
-      background: rgba(245, 158, 11, 0.12);
-      border-bottom: 1px solid rgba(245, 158, 11, 0.25);
+      padding: 6px 12px;
+      background: rgba(245, 158, 11, 0.11);
+      border-bottom: 1px solid rgba(245, 158, 11, 0.24);
       color: #92400e;
-      font-size: 12px;
+      font-size: 11.5px;
       display: flex;
       align-items: center;
-      gap: 7px;
+      justify-content: space-between;
+      gap: 8px;
       font-family: var(--font-mono);
       overflow: hidden;
     }
     [data-theme="dark"] .sess-alert-bar { color: #fcd34d; background: rgba(245, 158, 11, 0.14); }
+    .sess-alert-left { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; }
     .sess-alert-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+    .sess-alert-btns { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
     .sess-term {
       background: #0b0d10;
       color: #d6dde6;
       font-family: var(--font-mono);
       font-size: 11.5px;
       line-height: 1.5;
-      padding: 10px 12px;
+      padding: 10px 13px;
       margin: 0;
       flex: 1;
-      min-height: 210px;
-      max-height: 245px;
-      overflow-y: auto;
-      overflow-x: hidden;
-      white-space: pre-wrap;
-      overflow-wrap: anywhere;
-      word-break: break-word;
+      min-height: 220px;
+      max-height: 260px;
+      overflow: auto;
+      white-space: pre;
       tab-size: 2;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
     }
-    .sess-term.expanded { min-height: 360px; max-height: 440px; }
+    .sess-term::-webkit-scrollbar { width: 6px; height: 6px; }
+    .sess-term::-webkit-scrollbar-track { background: transparent; }
+    .sess-term::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.16); border-radius: 999px; }
+    .sess-term::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.28); }
     .sess-enc-banner {
       display: flex;
       align-items: center;
@@ -2866,48 +2871,108 @@
       color: var(--text-secondary);
     }
     .sess-term-empty { color: #64748b; font-style: italic; white-space: normal; }
-    .sess-dock {
-      padding: 9px 12px 11px;
-      border-top: 1px solid var(--border-subtle);
-      background: var(--bg-surface-head);
+    /* Unified Dark Terminal Command Bar */
+    .sess-cmdbar {
+      background: #0f1216;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 6px 10px;
       display: flex;
       flex-direction: column;
-      gap: 7px;
+      gap: 6px;
     }
-    .sess-keys { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; justify-content: space-between; }
-    .sess-keys-left { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
-    .sess-key-btn {
-      height: 24px;
-      padding: 0 8px;
-      border-radius: 6px;
-      border: 1px solid var(--border-default);
-      background: var(--bg-surface);
-      color: var(--text-secondary);
+    .sess-cmd-form {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 28px;
+    }
+    .sess-cmd-prompt {
+      color: #28cc18;
       font-family: var(--font-mono);
-      font-size: 11px;
-      font-weight: 540;
-      cursor: pointer;
-      transition: all 0.12s ease;
+      font-size: 12px;
+      font-weight: 600;
+      user-select: none;
+      flex-shrink: 0;
     }
-    .sess-key-btn:hover { border-color: var(--accent-bd); color: var(--text-primary); background: var(--bg-hover); }
-    .sess-key-btn.is-yes { border-color: rgba(40, 204, 24, 0.4); color: #1ea812; background: rgba(40, 204, 24, 0.08); }
-    [data-theme="dark"] .sess-key-btn.is-yes { color: #54e846; }
-    .sess-key-btn.is-danger:hover { border-color: rgba(239, 68, 68, 0.45); color: #ef4444; }
-    .sess-reply-form { display: flex; align-items: center; gap: 6px; }
     .sess-reply-input {
       flex: 1;
       min-width: 0;
-      height: 30px;
-      padding: 0 10px;
-      border-radius: 7px;
-      border: 1px solid var(--border-default);
-      background: var(--bg-surface);
-      color: var(--text-primary);
+      height: 26px;
+      padding: 0 2px;
+      border: 0;
+      background: transparent;
+      color: #eef2f6;
       font-size: 12px;
       font-family: var(--font-mono);
       outline: none;
     }
-    .sess-reply-input:focus { border-color: var(--accent-bd); box-shadow: 0 0 0 2px var(--accent-soft); }
+    .sess-reply-input::placeholder { color: rgba(214, 221, 230, 0.34); }
+    .sess-cmd-tools { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
+    .sess-micro-key {
+      height: 22px;
+      padding: 0 7px;
+      border-radius: 5px;
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      background: rgba(255, 255, 255, 0.045);
+      color: rgba(214, 221, 230, 0.72);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+    .sess-micro-key:hover {
+      border-color: rgba(255, 255, 255, 0.26);
+      background: rgba(255, 255, 255, 0.11);
+      color: #ffffff;
+    }
+    .sess-micro-key.is-yes {
+      border-color: rgba(40, 204, 24, 0.42);
+      background: rgba(40, 204, 24, 0.14);
+      color: #54e846;
+    }
+    .sess-micro-key.is-yes:hover { background: rgba(40, 204, 24, 0.24); color: #8ff585; }
+    .sess-micro-key.is-danger:hover {
+      border-color: rgba(239, 68, 68, 0.48);
+      background: rgba(239, 68, 68, 0.16);
+      color: #f87171;
+    }
+    .sess-max-keys {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding-bottom: 5px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .sess-max-keys-left { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+    /* Floating Maximized Session Modal */
+    .sess-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 65;
+      background: rgba(5, 7, 10, 0.64);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      animation: fadeIn 0.14s ease;
+    }
+    .sess-modal-backdrop .sess-card.is-maximized {
+      width: min(1100px, 94vw);
+      height: min(84vh, 820px);
+      box-shadow: 0 28px 90px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.08);
+    }
+    .sess-modal-backdrop .sess-card.is-maximized .sess-term {
+      min-height: 0;
+      max-height: none;
+      font-size: 12.5px;
+      line-height: 1.55;
+      padding: 14px 16px;
+    }
     .sess-host-strip {
       display: flex;
       align-items: center;
@@ -3879,7 +3944,12 @@
         "sessions.killConfirmMsg": "确定结束 {host} 上的会话「{session}」？正在运行的 Agent 进程将被终止。",
         "sessions.killed": "已结束会话 {session}",
         "sessions.sent": "已发送到 {session}",
-        "sessions.replyPlaceholder": "输入快捷回复或指令，按回车发送到该会话…",
+        "sessions.replyPlaceholder": "输入指令或回复，回车发送…",
+        "sessions.maximize": "最大化浮窗（双击终端亦可）",
+        "sessions.restore": "归位（Esc）",
+        "sessions.escHint": "Esc 归位",
+        "sessions.approveYes": "✓ 同意 (y)",
+        "sessions.confirmEnter": "↵ 确认",
         "sessions.send": "发送",
         "sessions.expand": "展开完整输出",
         "sessions.collapse": "收起",
@@ -4651,7 +4721,12 @@
         "sessions.killConfirmMsg": "Kill tmux session \"{session}\" on {host}? The running agent process will exit.",
         "sessions.killed": "Killed session {session}",
         "sessions.sent": "Sent to {session}",
-        "sessions.replyPlaceholder": "Type a quick reply or instruction and press Enter…",
+        "sessions.replyPlaceholder": "Type a command or reply, Enter to send…",
+        "sessions.maximize": "Maximize floating window (or double-click pane)",
+        "sessions.restore": "Restore (Esc)",
+        "sessions.escHint": "Esc to restore",
+        "sessions.approveYes": "✓ Yes (y)",
+        "sessions.confirmEnter": "↵ Confirm",
         "sessions.send": "Send",
         "sessions.expand": "Expand",
         "sessions.collapse": "Collapse",
@@ -5393,6 +5468,7 @@
       sessionsAutoRefresh: true,
       sessionsNotifyEnabled: false,
       sessionsExpandedKeys: new Set(),
+      sessionsMaximizedKey: "",
       sessionsLastWaitingKeys: new Set(),
       sessionsDraftInputs: {},
       query: "",
@@ -6129,13 +6205,13 @@
       }
     });
 
-    async function loadSessionsCockpit(silent = false) {
+    async function loadSessionsCockpit(silent = false, forceRender = false) {
       if (state.sessionsLoading) return;
       stopSessionsPoll();
       state.sessionsLoading = true;
       if (state.view === "sessions" && !state.sessionsData) renderSessionsView();
       try {
-        const res = await api("/api/sessions?capture=1&lines=36");
+        const res = await api("/api/sessions?capture=1&lines=50");
         const prevWaiting = state.sessionsLastWaitingKeys || new Set();
         const nextWaiting = new Set();
         for (const s of (res.sessions || [])) {
@@ -6170,7 +6246,7 @@
       } finally {
         state.sessionsLoading = false;
         if (state.view === "sessions") {
-          if (silent && state.sessionsData && isSessionsInteractionLocked()) {
+          if (silent && !forceRender && state.sessionsData && isSessionsInteractionLocked()) {
             sessionsPendingRender = true;
             updateSessionsNavBadge();
           } else {
@@ -6191,7 +6267,7 @@
           body: JSON.stringify({ hostId, sessionName, ...payload })
         });
         showToast(t("sessions.sent", { session: sessionName }));
-        setTimeout(() => loadSessionsCockpit(true), 650);
+        setTimeout(() => loadSessionsCockpit(true, true), 650);
       } catch (err) {
         showToast(err.message, true);
       }
@@ -10201,19 +10277,21 @@
         return t("sessions.statusUnknown");
       };
 
-      const renderCard = s => {
+      const renderCard = (s, isMaximized = false) => {
         const key = sessionCardKey(s);
         const st = s.status || "idle";
-        const expanded = state.sessionsExpandedKeys.has(key);
         const lines = Array.isArray(s.tailLines) ? s.tailLines : [];
-        const shownLines = expanded ? lines : lines.slice(-18);
+        const shownLines = isMaximized ? lines : lines.slice(-22);
         const draftVal = state.sessionsDraftInputs[key] || "";
         const hMeta = HARNESS_META[s.harness] || { color: harnessColor(s.harness || "agy"), full: s.harness || "" };
         const canReattach = s.projectId > 0;
         const projLabel = s.projectName || s.projectSlug || s.sessionName;
+        const maxIcon = isMaximized
+          ? `<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M6 2.5V6H2.5M10 2.5V6h3.5M6 13.5V10H2.5M10 13.5V10h3.5" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+          : `<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M2.5 6V2.5H6M13.5 6V2.5H10M2.5 10v3.5H6M13.5 10v3.5H10" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
         return `
-          <article class="sess-card${st === "waiting" ? " is-waiting" : ""}" data-sess-card="${escapeHTML(key)}">
+          <article class="sess-card${st === "waiting" ? " is-waiting" : ""}${isMaximized ? " is-maximized" : ""}" data-sess-card="${escapeHTML(key)}">
             <div class="sess-card-head">
               <div class="sess-card-title-wrap">
                 <span class="sess-dot ${escapeHTML(st)}" title="${escapeHTML(statusLabel(st))}"></span>
@@ -10222,6 +10300,8 @@
                   : `<span class="sess-card-proj" style="cursor:default;">${escapeHTML(projLabel)}</span>`}
               </div>
               <div class="sess-card-actions">
+                ${isMaximized ? `<span class="tag-pill mono" style="opacity:.7;">${escapeHTML(t("sessions.escHint"))}</span>` : ""}
+                <button class="btn btn-ghost btn-xs" type="button" data-sess-maximize="${escapeHTML(isMaximized ? "" : key)}" title="${escapeHTML(isMaximized ? t("sessions.restore") : t("sessions.maximize"))}" style="padding:0 6px;">${maxIcon}</button>
                 ${canReattach ? `<button class="btn btn-primary btn-xs" type="button" data-sess-reattach data-proj-id="${s.projectId}" data-host-id="${s.hostId}" data-harness="${escapeHTML(s.harness || "")}">${escapeHTML(t("sessions.reattach"))}</button>` : ""}
                 ${s.canInteract ? `<button class="btn btn-ghost btn-xs" type="button" data-sess-kill data-host-id="${s.hostId}" data-host-name="${escapeHTML(s.hostName || "")}" data-sess-name="${escapeHTML(s.sessionName)}" data-sess-mux="${escapeHTML(s.mux || "")}" title="${escapeHTML(t("sessions.kill"))}">×</button>` : ""}
               </div>
@@ -10237,30 +10317,44 @@
             </div>
             ${st === "waiting" ? `
               <div class="sess-alert-bar">
-                <span style="flex-shrink:0;">⚡</span>
-                <span class="sess-alert-text" title="${escapeHTML(s.statusReason || "")}">${escapeHTML(s.statusReason || t("sessions.statusWaiting"))}</span>
+                <span class="sess-alert-left">
+                  <span style="flex-shrink:0;">⚡</span>
+                  <span class="sess-alert-text" title="${escapeHTML(s.statusReason || "")}">${escapeHTML(s.statusReason || t("sessions.statusWaiting"))}</span>
+                </span>
+                ${s.canInteract ? `
+                  <span class="sess-alert-btns">
+                    <button class="sess-micro-key is-yes" type="button" data-sess-action="yes" data-host-id="${s.hostId}" data-sess-name="${escapeHTML(s.sessionName)}" data-sess-mux="${escapeHTML(s.mux || "")}">${escapeHTML(t("sessions.approveYes"))}</button>
+                    <button class="sess-micro-key" type="button" data-sess-action="enter" data-host-id="${s.hostId}" data-sess-name="${escapeHTML(s.sessionName)}" data-sess-mux="${escapeHTML(s.mux || "")}">${escapeHTML(t("sessions.confirmEnter"))}</button>
+                    <button class="sess-micro-key" type="button" data-sess-action="esc" data-host-id="${s.hostId}" data-sess-name="${escapeHTML(s.sessionName)}" data-sess-mux="${escapeHTML(s.mux || "")}">Esc</button>
+                  </span>
+                ` : ""}
               </div>
             ` : ""}
-            <pre class="sess-term${expanded ? " expanded" : ""}" data-sess-term="${escapeHTML(key)}">${shownLines.length > 0
+            <pre class="sess-term" data-sess-term="${escapeHTML(key)}" data-sess-dblmax="${escapeHTML(key)}">${shownLines.length > 0
               ? escapeHTML(shownLines.join("\n"))
               : `<span class="sess-term-empty">${escapeHTML(s.statusReason || (s.canInteract ? "(no terminal output yet)" : t("sessions.statusUnknown")))}</span>`}</pre>
             ${s.canInteract ? `
-              <div class="sess-dock">
-                <div class="sess-keys">
-                  <div class="sess-keys-left">
-                    <button class="sess-key-btn is-yes" type="button" data-sess-action="yes" data-host-id="${s.hostId}" data-sess-name="${escapeHTML(s.sessionName)}" data-sess-mux="${escapeHTML(s.mux || "")}">Yes (y)</button>
-                    <button class="sess-key-btn" type="button" data-sess-action="no" data-host-id="${s.hostId}" data-sess-name="${escapeHTML(s.sessionName)}" data-sess-mux="${escapeHTML(s.mux || "")}">No (n)</button>
-                    <button class="sess-key-btn" type="button" data-sess-action="enter" data-host-id="${s.hostId}" data-sess-name="${escapeHTML(s.sessionName)}" data-sess-mux="${escapeHTML(s.mux || "")}">Enter ↵</button>
-                    <button class="sess-key-btn" type="button" data-sess-action="1" data-host-id="${s.hostId}" data-sess-name="${escapeHTML(s.sessionName)}" data-sess-mux="${escapeHTML(s.mux || "")}">1</button>
-                    <button class="sess-key-btn" type="button" data-sess-action="2" data-host-id="${s.hostId}" data-sess-name="${escapeHTML(s.sessionName)}" data-sess-mux="${escapeHTML(s.mux || "")}">2</button>
-                    <button class="sess-key-btn" type="button" data-sess-action="esc" data-host-id="${s.hostId}" data-sess-name="${escapeHTML(s.sessionName)}" data-sess-mux="${escapeHTML(s.mux || "")}">Esc</button>
-                    <button class="sess-key-btn is-danger" type="button" data-sess-action="ctrl-c" data-host-id="${s.hostId}" data-sess-name="${escapeHTML(s.sessionName)}" data-sess-mux="${escapeHTML(s.mux || "")}">Ctrl+C</button>
+              <div class="sess-cmdbar">
+                ${isMaximized ? `
+                  <div class="sess-max-keys">
+                    <div class="sess-max-keys-left">
+                      <button class="sess-micro-key is-yes" type="button" data-sess-action="yes" data-host-id="${s.hostId}" data-sess-name="${escapeHTML(s.sessionName)}" data-sess-mux="${escapeHTML(s.mux || "")}">Yes (y)</button>
+                      <button class="sess-micro-key" type="button" data-sess-action="no" data-host-id="${s.hostId}" data-sess-name="${escapeHTML(s.sessionName)}" data-sess-mux="${escapeHTML(s.mux || "")}">No (n)</button>
+                      <button class="sess-micro-key" type="button" data-sess-action="enter" data-host-id="${s.hostId}" data-sess-name="${escapeHTML(s.sessionName)}" data-sess-mux="${escapeHTML(s.mux || "")}">Enter ↵</button>
+                      <button class="sess-micro-key" type="button" data-sess-action="1" data-host-id="${s.hostId}" data-sess-name="${escapeHTML(s.sessionName)}" data-sess-mux="${escapeHTML(s.mux || "")}">1</button>
+                      <button class="sess-micro-key" type="button" data-sess-action="2" data-host-id="${s.hostId}" data-sess-name="${escapeHTML(s.sessionName)}" data-sess-mux="${escapeHTML(s.mux || "")}">2</button>
+                      <button class="sess-micro-key" type="button" data-sess-action="esc" data-host-id="${s.hostId}" data-sess-name="${escapeHTML(s.sessionName)}" data-sess-mux="${escapeHTML(s.mux || "")}">Esc</button>
+                      <button class="sess-micro-key is-danger" type="button" data-sess-action="ctrl-c" data-host-id="${s.hostId}" data-sess-name="${escapeHTML(s.sessionName)}" data-sess-mux="${escapeHTML(s.mux || "")}">Ctrl+C</button>
+                    </div>
                   </div>
-                  ${lines.length > 18 ? `<button class="btn btn-ghost btn-xs" type="button" data-sess-toggle-expand="${escapeHTML(key)}">${escapeHTML(expanded ? t("sessions.collapse") : t("sessions.expand"))}</button>` : ""}
-                </div>
-                <form class="sess-reply-form" data-sess-reply-form data-host-id="${s.hostId}" data-sess-name="${escapeHTML(s.sessionName)}" data-sess-mux="${escapeHTML(s.mux || "")}" data-sess-key="${escapeHTML(key)}">
+                ` : ""}
+                <form class="sess-cmd-form" data-sess-reply-form data-host-id="${s.hostId}" data-sess-name="${escapeHTML(s.sessionName)}" data-sess-mux="${escapeHTML(s.mux || "")}" data-sess-key="${escapeHTML(key)}">
+                  <span class="sess-cmd-prompt">❯</span>
                   <input class="sess-reply-input" type="text" data-sess-key="${escapeHTML(key)}" value="${escapeHTML(draftVal)}" placeholder="${escapeHTML(t("sessions.replyPlaceholder"))}" autocomplete="off" spellcheck="false">
-                  <button class="btn btn-xs" type="submit">${escapeHTML(t("sessions.send"))}</button>
+                  <span class="sess-cmd-tools">
+                    <button class="sess-micro-key" type="button" data-sess-action="enter" data-host-id="${s.hostId}" data-sess-name="${escapeHTML(s.sessionName)}" data-sess-mux="${escapeHTML(s.mux || "")}" title="Enter">↵</button>
+                    <button class="sess-micro-key is-danger" type="button" data-sess-action="ctrl-c" data-host-id="${s.hostId}" data-sess-name="${escapeHTML(s.sessionName)}" data-sess-mux="${escapeHTML(s.mux || "")}" title="Ctrl+C">^C</button>
+                  </span>
                 </form>
               </div>
             ` : ""}
@@ -10366,7 +10460,7 @@
             </div>
           ` : visible.length > 0 ? `
             <div class="sess-grid">
-              ${visible.map(renderCard).join("")}
+              ${visible.map(s => renderCard(s, false)).join("")}
             </div>
           ` : `
             <div class="group-panel" style="padding:28px 24px;text-align:center;">
@@ -10388,6 +10482,12 @@
             </div>
           `}
         </div>
+        ${(() => {
+          if (!state.sessionsMaximizedKey) return "";
+          const maxSess = all.find(s => sessionCardKey(s) === state.sessionsMaximizedKey);
+          if (!maxSess) return "";
+          return `<div class="sess-modal-backdrop" data-sess-modal-backdrop>${renderCard(maxSess, true)}</div>`;
+        })()}
       `;
 
       // Keep manual scroll position when user scrolled up; otherwise stick to latest bottom lines
@@ -10399,9 +10499,10 @@
           pre.scrollTop = pre.scrollHeight;
         }
       });
-      // Restore focus if user was typing a reply when auto-refresh fired
+      // Restore focus if user was typing a reply when refresh fired (prefer maximized modal input if open)
       if (focusedKey) {
-        const input = container.querySelector(`.sess-reply-input[data-sess-key="${CSS.escape(focusedKey)}"]`);
+        const input = container.querySelector(`.sess-modal-backdrop .sess-reply-input[data-sess-key="${CSS.escape(focusedKey)}"]`)
+          || container.querySelector(`.sess-reply-input[data-sess-key="${CSS.escape(focusedKey)}"]`);
         if (input) {
           input.focus();
           if (selStart != null && selEnd != null) {
@@ -12084,6 +12185,22 @@
         }
         return;
       }
+      const sessMax = event.target.closest("[data-sess-maximize]");
+      if (sessMax) {
+        const nextKey = sessMax.dataset.sessMaximize || "";
+        state.sessionsMaximizedKey = nextKey;
+        renderSessionsView();
+        if (nextKey) {
+          const maxInput = document.querySelector(".sess-modal-backdrop .sess-reply-input");
+          if (maxInput) maxInput.focus();
+        }
+        return;
+      }
+      if (event.target.matches("[data-sess-modal-backdrop]")) {
+        state.sessionsMaximizedKey = "";
+        renderSessionsView();
+        return;
+      }
       const sessExpand = event.target.closest("[data-sess-toggle-expand]");
       if (sessExpand) {
         const k = sessExpand.dataset.sessToggleExpand;
@@ -12517,6 +12634,18 @@
         }
       }
     });
+    sessionsContentEl.addEventListener("dblclick", event => {
+      const pre = event.target.closest("[data-sess-dblmax]");
+      if (!pre) return;
+      const k = pre.dataset.sessDblmax || "";
+      if (!k) return;
+      state.sessionsMaximizedKey = state.sessionsMaximizedKey === k ? "" : k;
+      renderSessionsView();
+      if (state.sessionsMaximizedKey) {
+        const maxInput = document.querySelector(".sess-modal-backdrop .sess-reply-input");
+        if (maxInput) maxInput.focus();
+      }
+    });
     sessionsContentEl.addEventListener("input", event => {
       if (event.target.classList.contains("sess-reply-input")) {
         const k = event.target.dataset.sessKey;
@@ -12555,6 +12684,12 @@
 
     // Global Keyboard Shortcuts
     document.addEventListener("keydown", event => {
+      if (event.key === "Escape" && state.sessionsMaximizedKey && !confirmDialog.open) {
+        event.preventDefault();
+        state.sessionsMaximizedKey = "";
+        renderSessionsView();
+        return;
+      }
       if (event.key === "Escape" && state.activeDrawer && !confirmDialog.open) {
         event.preventDefault();
         closeDrawer();

@@ -483,11 +483,12 @@ func cleanTerminalPaneWithMeta(raw string, maxLines int) ([]string, bool) {
 			}
 		}
 		s := strings.TrimRight(sb.String(), " \t")
-		s = wideLeadingSpaceRe.ReplaceAllString(s, "  ")
+		// Right-aligned single-side status lines (24+ leading spaces) snap cleanly to column 0.
+		s = wideLeadingSpaceRe.ReplaceAllString(s, "")
 		for wideInnerSpaceRe.MatchString(s) {
 			s = wideInnerSpaceRe.ReplaceAllString(s, "$1   $2")
 		}
-		s = shortenHorizontalRules(s, 36)
+		s = shortenHorizontalRules(s, 68)
 		if badRuns >= 2 {
 			s = collapseScreenCorruptLine(s)
 		}
@@ -501,6 +502,30 @@ func cleanTerminalPaneWithMeta(raw string, maxLines int) ([]string, bool) {
 	}
 	if len(lines) > maxLines {
 		lines = lines[len(lines)-maxLines:]
+	}
+	// Dedent common redundant leading spaces across all non-empty lines while preserving internal alignment.
+	minIndent := -1
+	for _, l := range lines {
+		if strings.TrimSpace(l) == "" {
+			continue
+		}
+		sp := 0
+		for sp < len(l) && l[sp] == ' ' {
+			sp++
+		}
+		if minIndent == -1 || sp < minIndent {
+			minIndent = sp
+		}
+		if minIndent == 0 {
+			break
+		}
+	}
+	if minIndent > 0 && minIndent <= 8 {
+		for i, l := range lines {
+			if len(l) >= minIndent {
+				lines[i] = l[minIndent:]
+			}
+		}
 	}
 	return lines, hadAnyBad
 }
