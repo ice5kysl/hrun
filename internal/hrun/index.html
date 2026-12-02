@@ -1948,6 +1948,49 @@
     }
     .drawer.wide { width: min(720px, 100vw); }
     .drawer.xwide { width: min(860px, 96vw); }
+    /* Minimalist Icon Action Buttons & Hover Tooltips */
+    .icon-act {
+      position: relative;
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 26px; height: 26px; padding: 0; border-radius: 6px;
+      border: 1px solid transparent; background: transparent;
+      color: var(--text-quaternary); cursor: pointer; flex-shrink: 0;
+      transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease, opacity 0.12s ease;
+    }
+    .icon-act.bordered {
+      border-color: var(--border-subtle); background: var(--bg-surface);
+      color: var(--text-secondary);
+    }
+    .icon-act:hover:not(:disabled) {
+      background: var(--bg-hover); border-color: var(--border-subtle);
+      color: var(--text-primary);
+    }
+    .icon-act.danger:hover:not(:disabled) {
+      color: var(--danger); background: rgba(239, 68, 68, 0.10);
+      border-color: rgba(239, 68, 68, 0.28);
+    }
+    .icon-act:disabled { opacity: 0.4; cursor: not-allowed; }
+    .icon-act[data-tip]::after {
+      content: attr(data-tip);
+      position: absolute; bottom: calc(100% + 6px); right: 0;
+      padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 500;
+      line-height: 1.3; white-space: nowrap; pointer-events: none; z-index: 80;
+      background: var(--bg-elevated); color: var(--text-primary);
+      border: 1px solid var(--border-default);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.34);
+      opacity: 0; transform: translateY(3px);
+      transition: opacity 0.12s ease, transform 0.12s ease;
+    }
+    .icon-act[data-tip]:hover::after, .icon-act[data-tip]:focus-visible::after {
+      opacity: 1; transform: translateY(0);
+    }
+    .hover-act { opacity: 0; }
+    .detail-loc-card:hover .hover-act,
+    .detail-loc-card:focus-within .hover-act,
+    .detail-meta-row:hover .hover-act,
+    .detail-meta-row:focus-within .hover-act,
+    .pf-row:hover .pf-row-actions,
+    .pf-row:focus-within .pf-row-actions { opacity: 1; }
     /* Project File Browser */
     .pf-host-tabs {
       display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
@@ -2001,14 +2044,14 @@
     .pf-dropzone {
       position: relative; border-radius: 10px;
       border: 1px solid var(--border-subtle); background: var(--bg-surface);
-      overflow: hidden; transition: border-color 0.15s ease, box-shadow 0.15s ease;
+      overflow: visible; transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }
     .pf-dropzone.is-dragover {
       border-color: var(--accent); border-style: dashed;
       box-shadow: inset 0 0 0 2px var(--accent-soft);
     }
     .pf-drop-overlay {
-      display: none; position: absolute; inset: 0; z-index: 5;
+      display: none; position: absolute; inset: 0; z-index: 5; border-radius: 10px;
       background: rgba(10, 14, 11, 0.78); backdrop-filter: blur(2px);
       align-items: center; justify-content: center; flex-direction: column; gap: 8px;
       color: #fff; font-size: 14px; font-weight: 600; pointer-events: none;
@@ -2057,10 +2100,14 @@
     .pf-size, .pf-mtime {
       font-size: 11px; color: var(--text-quaternary); white-space: nowrap; text-align: right;
     }
-    .pf-row-actions { display: inline-flex; align-items: center; gap: 4px; justify-content: flex-end; }
+    .pf-row-actions {
+      display: inline-flex; align-items: center; gap: 2px; justify-content: flex-end;
+      opacity: 0; transition: opacity 0.12s ease;
+    }
     .pf-drop-footer {
       padding: 9px 12px; font-size: 11.5px; color: var(--text-quaternary);
       background: var(--bg-surface-head); border-top: 1px solid var(--border-subtle);
+      border-radius: 0 0 10px 10px;
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
     }
     .pf-empty {
@@ -4220,6 +4267,16 @@
       }
     };
 
+    const UI_ICONS = {
+      copy: `<svg width="13.5" height="13.5" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8.5" rx="1.6" stroke="currentColor" stroke-width="1.35"/><path d="M10.5 5.5V3.6A1.6 1.6 0 0 0 8.9 2H3.6A1.6 1.6 0 0 0 2 3.6v5.3a1.6 1.6 0 0 0 1.6 1.6h1.9" stroke="currentColor" stroke-width="1.35"/></svg>`,
+      link: `<svg width="13.5" height="13.5" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6.7 9.3a3 3 0 0 0 4.2 0l2-2a3 3 0 1 0-4.2-4.2l-1 1" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/><path d="M9.3 6.7a3 3 0 0 0-4.2 0l-2 2a3 3 0 1 0 4.2 4.2l1-1" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg>`,
+      terminal: `<svg width="13.5" height="13.5" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2" y="2.8" width="12" height="10.4" rx="1.8" stroke="currentColor" stroke-width="1.3"/><path d="M4.8 6.4 7 8 4.8 9.6M8.2 9.8h2.8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+      download: `<svg width="13.5" height="13.5" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 2.5v7.2m0 0L5.3 7m2.7 2.7L10.7 7M2.8 11.5v1.2A1.3 1.3 0 0 0 4.1 14h7.8a1.3 1.3 0 0 0 1.3-1.3v-1.2" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+      trash: `<svg width="13.5" height="13.5" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.8 4.2h10.4M6 4.2V2.9A.9.9 0 0 1 6.9 2h2.2a.9.9 0 0 1 .9.9v1.3M4.4 4.2l.6 9.1a1 1 0 0 0 1 .9h4a1 1 0 0 0 1-.9l.6-9.1" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+      refresh: `<svg width="13.5" height="13.5" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M13.2 8a5.2 5.2 0 1 1-1.3-3.4M13.2 2.5v2.6h-2.6" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+      folder: `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2 4.2A1.2 1.2 0 0 1 3.2 3h3l1.3 1.4h5.3A1.2 1.2 0 0 1 14 5.6v6.2a1.2 1.2 0 0 1-1.2 1.2H3.2A1.2 1.2 0 0 1 2 11.8V4.2Z" stroke="currentColor" stroke-width="1.35"/></svg>`
+    };
+
     const state = {
       lang: "zh",
       themePref: "auto",
@@ -5287,16 +5344,17 @@
                 <span class="h-pill" data-h="${escapeHTML(effHarness)}">${escapeHTML(effHarness)}</span>
                 ${proxyTag ? `<span class="tag-pill">${escapeHTML(proxyTag)}</span>` : ""}
               </div>
-              <div style="display:flex;align-items:center;gap:6px;margin-top:4px;min-width:0;">
+              <div style="display:flex;align-items:center;gap:4px;margin-top:4px;min-width:0;">
                 <span class="mono" style="font-size:11.5px;color:var(--text-quaternary);overflow-wrap:anywhere;">${escapeHTML(loc.path)}</span>
-                <button class="btn btn-ghost btn-xs" type="button" data-pf-copy-path="${escapeHTML(loc.path)}" data-pf-rel-path="" title="${escapeHTML(t("files.copyPath"))}" style="padding:1px 6px;height:20px;font-size:10.5px;flex-shrink:0;">${escapeHTML(t("files.copyPath"))}</button>
+                <button class="icon-act hover-act" type="button" data-pf-copy-path="${escapeHTML(loc.path)}" data-pf-rel-path="" data-tip="${escapeHTML(t("files.copyPath"))}" aria-label="${escapeHTML(t("files.copyPath"))}" style="width:22px;height:22px;">${UI_ICONS.copy}</button>
               </div>
             </div>
             <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
               ${!isDef ? `<button class="btn btn-ghost btn-xs" type="button" data-set-default-host="${project.id}" data-host-id="${loc.hostId}">${escapeHTML(t("projForm.setDefault"))}</button>` : ""}
-              <button class="btn btn-sm" type="button"
-                data-open-files-project="${project.id}" data-open-files-host="${loc.hostId}">
-                ${escapeHTML(t("files.btn"))}
+              <button class="icon-act bordered" type="button"
+                data-open-files-project="${project.id}" data-open-files-host="${loc.hostId}"
+                data-tip="${escapeHTML(t("files.title"))}" aria-label="${escapeHTML(t("files.title"))}" style="width:30px;height:30px;">
+                ${UI_ICONS.folder}
               </button>
               <button class="btn ${isDef ? "btn-primary" : ""} btn-sm" type="button"
                 data-launch-project="${project.id}" data-launch-host="${loc.hostId}" data-launch-loc="${loc.id}">
@@ -5440,7 +5498,7 @@
         <div class="detail-section">
           <div class="detail-section-head">
             <span>${escapeHTML(t("detail.descTitle"))}</span>
-            <button class="btn btn-ghost btn-xs" type="button" data-enrich-project="${project.id}">${escapeHTML(t("detail.extractOne"))}</button>
+            <button class="icon-act" type="button" data-enrich-project="${project.id}" data-tip="${escapeHTML(t("detail.extractOne"))}" aria-label="${escapeHTML(t("detail.extractOne"))}">${UI_ICONS.refresh}</button>
           </div>
           <div class="detail-desc-box${project.description ? "" : " is-empty"}">${escapeHTML(project.description || t("detail.descEmpty"))}</div>
         </div>
@@ -5448,9 +5506,9 @@
         <div class="detail-section">
           <div class="detail-section-head">
             <span>${escapeHTML(t("detail.endpointsTitle"))}</span>
-            <span style="display:inline-flex;gap:4px;">
-              <button class="btn btn-ghost btn-xs" type="button" data-action="copy-cmd" data-id="${project.id}">${escapeHTML(t("common.copyCli"))}</button>
-              <button class="btn btn-ghost btn-xs" type="button" data-copy-current-url>${escapeHTML(t("common.copyLink"))}</button>
+            <span style="display:inline-flex;gap:2px;">
+              <button class="icon-act" type="button" data-action="copy-cmd" data-id="${project.id}" data-tip="${escapeHTML(t("common.copyCli"))}" aria-label="${escapeHTML(t("common.copyCli"))}">${UI_ICONS.terminal}</button>
+              <button class="icon-act" type="button" data-copy-current-url data-tip="${escapeHTML(t("common.copyLink"))}" aria-label="${escapeHTML(t("common.copyLink"))}">${UI_ICONS.link}</button>
             </span>
           </div>
           ${locsHTML}
@@ -5463,7 +5521,10 @@
           <div class="detail-meta-list">
             <div class="detail-meta-row">
               <div class="detail-meta-key">${escapeHTML(t("detail.cliSlug"))}</div>
-              <div class="detail-meta-val"><span class="mono">hrun ${escapeHTML(project.slug)}</span></div>
+              <div class="detail-meta-val" style="display:flex;align-items:center;gap:6px;">
+                <span class="mono">hrun ${escapeHTML(project.slug)}</span>
+                <button class="icon-act hover-act" type="button" data-action="copy-cmd" data-id="${project.id}" data-tip="${escapeHTML(t("common.copyCli"))}" aria-label="${escapeHTML(t("common.copyCli"))}" style="width:22px;height:22px;">${UI_ICONS.copy}</button>
+              </div>
             </div>
             <div class="detail-meta-row">
               <div class="detail-meta-key">${escapeHTML(t("common.group"))}</div>
@@ -5668,8 +5729,8 @@
               return `<span style="color:var(--text-quaternary);">/</span><button class="pf-crumb-btn${isLast ? " current" : ""}" type="button" data-pf-cd="${escapeHTML(accPath)}">${escapeHTML(seg)}</button>`;
             }).join("")}
           </div>
-          <div style="display:inline-flex;align-items:center;gap:8px;flex-shrink:0;">
-            ${curFullDir ? `<button class="btn btn-ghost btn-xs" type="button" data-pf-copy-path="${escapeHTML(curFullDir)}" data-pf-rel-path="${escapeHTML(curPath || ".")}" title="${escapeHTML(t("files.copyPathTip"))}">${escapeHTML(t("files.copyCurDir"))}</button>` : ""}
+          <div style="display:inline-flex;align-items:center;gap:6px;flex-shrink:0;">
+            ${curFullDir ? `<button class="icon-act" type="button" data-pf-copy-path="${escapeHTML(curFullDir)}" data-pf-rel-path="${escapeHTML(curPath || ".")}" data-tip="${escapeHTML(t("files.copyPathTip"))}" aria-label="${escapeHTML(t("files.copyCurDir"))}">${UI_ICONS.copy}</button>` : ""}
             <span class="mono" style="font-size:11px;color:var(--text-quaternary);">
               ${listing ? (listing.isGitRepo ? "Git" : t("files.nonGitRepo")) : ""}
             </span>
@@ -5720,9 +5781,9 @@
               <div class="pf-size mono">${e.isDir ? "—" : escapeHTML(formatFileBytes(e.size))}</div>
               <div class="pf-mtime mono">${escapeHTML(formatShortTime(e.modTime))}</div>
               <div class="pf-row-actions">
-                <button class="btn btn-ghost btn-xs" type="button" data-pf-copy-path="${escapeHTML(entryFullPath)}" data-pf-rel-path="${escapeHTML(e.path)}" title="${escapeHTML(t("files.copyPathTip"))}">${escapeHTML(t("files.copyPath"))}</button>
-                ${!e.isDir ? `<button class="btn btn-ghost btn-xs" type="button" data-pf-download="${escapeHTML(e.path)}" data-pf-name="${escapeHTML(e.name)}">${escapeHTML(t("files.download"))}</button>` : ""}
-                <button class="btn btn-ghost btn-xs" style="color:var(--danger);" type="button" data-pf-delete="${escapeHTML(e.path)}" data-pf-name="${escapeHTML(e.name)}" data-pf-isdir="${e.isDir ? "1" : "0"}">${escapeHTML(t("files.delete"))}</button>
+                <button class="icon-act" type="button" data-pf-copy-path="${escapeHTML(entryFullPath)}" data-pf-rel-path="${escapeHTML(e.path)}" data-tip="${escapeHTML(t("files.copyPathTip"))}" aria-label="${escapeHTML(t("files.copyPath"))}">${UI_ICONS.copy}</button>
+                ${!e.isDir ? `<button class="icon-act" type="button" data-pf-download="${escapeHTML(e.path)}" data-pf-name="${escapeHTML(e.name)}" data-tip="${escapeHTML(t("files.download"))}" aria-label="${escapeHTML(t("files.download"))}">${UI_ICONS.download}</button>` : ""}
+                <button class="icon-act danger" type="button" data-pf-delete="${escapeHTML(e.path)}" data-pf-name="${escapeHTML(e.name)}" data-pf-isdir="${e.isDir ? "1" : "0"}" data-tip="${escapeHTML(t("files.delete"))}" aria-label="${escapeHTML(t("files.delete"))}">${UI_ICONS.trash}</button>
               </div>
             </div>
           `);
@@ -5743,7 +5804,7 @@
             <button class="btn btn-primary btn-xs" type="button" data-pf-upload-files ${state.pfUploading ? "disabled" : ""}>↑ ${escapeHTML(t("files.uploadFiles"))}</button>
             <button class="btn btn-xs" type="button" data-pf-upload-folder ${state.pfUploading ? "disabled" : ""}>↑ ${escapeHTML(t("files.uploadFolder"))}</button>
             <button class="btn btn-xs" type="button" data-pf-mkdir-toggle ${state.pfUploading ? "disabled" : ""}>+ ${escapeHTML(t("files.newFolder"))}</button>
-            <button class="btn btn-ghost btn-xs" type="button" data-pf-refresh ${state.pfLoading || state.pfUploading ? "disabled" : ""}>↻ ${escapeHTML(t("files.refresh"))}</button>
+            <button class="icon-act bordered" type="button" data-pf-refresh data-tip="${escapeHTML(t("files.refresh"))}" aria-label="${escapeHTML(t("files.refresh"))}" ${state.pfLoading || state.pfUploading ? "disabled" : ""}>${UI_ICONS.refresh}</button>
           </div>
           <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--text-secondary);cursor:pointer;">
             <input type="checkbox" id="pf-show-hidden" ${state.pfShowHidden ? "checked" : ""}>
@@ -6080,9 +6141,9 @@
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
             ${chips}
           </div>
-          <div style="display:flex;align-items:center;gap:6px;">
-            <button class="btn btn-xs" type="button" data-action="copy-cmd" data-id="${project.id}">${escapeHTML(t("common.copyCli"))}</button>
-            <button class="btn btn-xs" type="button" data-copy-current-url>${escapeHTML(t("common.copyLink"))}</button>
+          <div style="display:flex;align-items:center;gap:4px;">
+            <button class="icon-act bordered" type="button" data-action="copy-cmd" data-id="${project.id}" data-tip="${escapeHTML(t("common.copyCli"))}" aria-label="${escapeHTML(t("common.copyCli"))}">${UI_ICONS.terminal}</button>
+            <button class="icon-act bordered" type="button" data-copy-current-url data-tip="${escapeHTML(t("common.copyLink"))}" aria-label="${escapeHTML(t("common.copyLink"))}">${UI_ICONS.link}</button>
           </div>
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11.5px;color:var(--text-tertiary);">
@@ -6290,7 +6351,7 @@
               <span class="mono" style="font-size:12.5px;color:var(--text-primary);font-weight:540;">${escapeHTML(connText)}</span>
               ${healthBadge}
             </div>
-            <button class="btn btn-xs" type="button" data-copy-current-url>${escapeHTML(t("common.copyLink"))}</button>
+            <button class="icon-act bordered" type="button" data-copy-current-url data-tip="${escapeHTML(t("common.copyLink"))}" aria-label="${escapeHTML(t("common.copyLink"))}">${UI_ICONS.link}</button>
           </div>
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
             <button class="btn btn-xs" type="button" data-host-test="${host.id}" ${testing ? "disabled" : ""}>${escapeHTML(testing ? t("hosts.testing") : t("hosts.test"))}</button>
@@ -6465,7 +6526,7 @@
             <span class="mono" style="font-size:12px;color:var(--text-secondary);font-weight:520;">${escapeHTML(connText)}</span>
             ${healthBadge}
           </div>
-          <button class="btn btn-xs" type="button" data-copy-current-url>${escapeHTML(t("common.copyLink"))}</button>
+          <button class="icon-act bordered" type="button" data-copy-current-url data-tip="${escapeHTML(t("common.copyLink"))}" aria-label="${escapeHTML(t("common.copyLink"))}">${UI_ICONS.link}</button>
         </div>
 
         <div class="detail-meta-list" style="margin:6px 0;">
