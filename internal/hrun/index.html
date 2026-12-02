@@ -3066,7 +3066,7 @@
             </span>
             <span class="brand-title">HRun</span>
           </button>
-          <button class="status-pulse" id="brand-version" type="button" data-i18n-title="nav.changelog" title="更新日志">v2.4.2</button>
+          <button class="status-pulse" id="brand-version" type="button" data-i18n-title="nav.changelog" title="更新日志">v2.4.3</button>
         </div>
 
         <div class="nav-group">
@@ -3914,7 +3914,7 @@
         "settings.langLabel": "界面语言",
         "settings.storageTitle": "本地数据与环境变量",
         "settings.storageSub": "零云账号、零常驻后台，全部配置保存在本机 SQLite（0600 权限）",
-        "settings.envHint": "高级环境变量：HRUN_TERMINAL（覆盖终端）、HRUN_REMOTE_MUX（auto / tmux / screen / direct）、HRUN_TMUX_MOUSE（1 开启 tmux 鼠标模式）",
+        "settings.envHint": "高级环境变量：HRUN_TERMINAL（覆盖终端）、HRUN_REMOTE_MUX（auto / tmux / screen / direct）、HRUN_TMUX_MOUSE（0 关闭 tmux 鼠标滚动模式）",
         "settings.raycastLabel": "Raycast",
         "settings.raycastHint": "仓库内置 scripts/raycast/hrun-launch.sh，加入 Raycast Script Directories 即可 Cmd+Space 一秒直连项目。",
         "live.radarBtn": "活跃会话",
@@ -4691,7 +4691,7 @@
         "settings.langLabel": "Language",
         "settings.storageTitle": "Local Storage & Env Overrides",
         "settings.storageSub": "Zero cloud accounts, zero daemons — everything lives in local SQLite (0600)",
-        "settings.envHint": "Env overrides: HRUN_TERMINAL (terminal runtime), HRUN_REMOTE_MUX (auto / tmux / screen / direct), HRUN_TMUX_MOUSE (1 for tmux mouse mode)",
+        "settings.envHint": "Env overrides: HRUN_TERMINAL (terminal runtime), HRUN_REMOTE_MUX (auto / tmux / screen / direct), HRUN_TMUX_MOUSE (0 to disable tmux mouse scroll mode)",
         "settings.raycastLabel": "Raycast",
         "settings.raycastHint": "Add scripts/raycast/hrun-launch.sh to Raycast Script Directories to launch any host project from Cmd+Space.",
         "live.radarBtn": "Live",
@@ -5458,7 +5458,7 @@
       localMux: "direct",
       hasLocalTmux: false,
       sshMultiplexEnabled: true,
-      version: "v2.4.2",
+      version: "v2.4.3",
       view: "projects", // "projects" | "sessions" | "groups" | "tags" | "hosts" | "harnesses" | "analytics" | "settings" | "guide" | "changelog" | "about"
       // Live Sessions Cockpit state
       sessionsData: null,
@@ -9480,6 +9480,19 @@
     }
 
     const CHANGELOG_ENTRIES = [
+      {
+        version: "v2.4.3",
+        date: "2026-12-03",
+        title: { zh: "修复上滑变成输入历史的问题，恢复平滑 5 万行滚屏 + OSC 52 自动复制", en: "Fix Trackpad Scroll Cycling Input History + Smooth 50k Scrollback & OSC 52 Copy" },
+        summary: {
+          zh: "修复 v2.4.2 关闭 tmux 鼠标模式后触控板上滑触发输入框翻历史、无法查看超屏输出的问题，恢复默认平滑滚屏并保留 OSC 52 拖选复制与超链接透传。",
+          en: "Fixed the v2.4.2 regression where trackpad scroll-up cycled input history instead of scrolling off-screen output; restored smooth tmux mouse scrollback with OSC 52 auto-copy and hyperlink passthrough."
+        },
+        changes: [
+          { kind: "fixed", zh: "默认恢复 tmux mouse on（移除 smcup@:rmcup@），避免已打开会话与重连会话在 Ghostty / iTerm2 等终端触发 Alternate Scroll Mode 把上滑翻译成方向键 ↑，同时完整可滚动查看 50,000 行超屏历史。", en: "Restored tmux mouse on (without smcup@:rmcup@) by default so trackpad scroll-up smoothly scrolls 50,000 lines of tmux history across TUI agents and reattaches instead of sending Up Arrow to prompt history." },
+          { kind: "improved", zh: "优化滚轮/触控板为首下即滚、每次 2 行平滑步进且滑到底自动退出 copy-mode；保留多终端 clipboard / hyperlinks / extkeys / RGB 与 allow-passthrough on（拖选即通过 OSC 52 自动复制，本机 macOS 同步 pbcopy 兼容 Terminal.app；Ghostty 用 Shift+⌘+点击 打开链接，iTerm2 直接 ⌘+点击），并保留 HRUN_TMUX_MOUSE=0 环境变量开关。", en: "Tuned WheelUpPane/WheelDownPane to scroll immediately by 2 lines per tick with auto-exit at bottom; kept OSC 52 auto-copy, OSC 8 hyperlinks, local macOS pbcopy fallback for Terminal.app, and HRUN_TMUX_MOUSE=0 opt-out." }
+        ]
+      },
       {
         version: "v2.4.2",
         date: "2026-12-03",

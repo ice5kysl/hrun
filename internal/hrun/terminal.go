@@ -144,7 +144,7 @@ func buildTerminalLaunchSpec(hrunBin string, target LaunchTarget) (title, initDi
 			if tmuxBin := resolveLocalTmuxBin(); tmuxBin != "" {
 				sessionName := SessionName(target.ProjectSlug, target.Harness)
 				confPath := filepath.Join(os.TempDir(), fmt.Sprintf(".hrun-tmux-%d.conf", os.Getuid()))
-				_ = os.WriteFile(confPath, []byte(hrunTmuxConf()), 0o600)
+				_ = os.WriteFile(confPath, []byte(hrunLocalTmuxConf()), 0o600)
 				tmuxArgs := []string{tmuxBin, "-L", "hrun", "-f", confPath, "new-session", "-A", "-s", sessionName, "-c", target.Path}
 				tmuxArgs = append(tmuxArgs, cmdParts...)
 				harnessCmd = fmt.Sprintf("(%s -L hrun source-file %s >/dev/null 2>&1 || true) && %s",

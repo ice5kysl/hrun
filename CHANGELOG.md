@@ -3,6 +3,14 @@
 All notable changes to **HRun** are documented in this file.
 We follow [Semantic Versioning](https://semver.org/) and keep release pacing calm and deliberate.
 
+## [v2.4.3] - 2026-12-03
+
+### Fixed
+- **Restore Smooth Trackpad Scrollback & Fix Up-Arrow History Regression**: Restored `mouse on` (removing `smcup@:rmcup@`) as HRun's default `tmux -L hrun` mode so macOS trackpad scrolling smoothly scrolls tmux's 50,000-line history across all TUI agents (`agy`, `claude`, `codex`, `opencode`) and reattached sessions without triggering terminal Alternate Scroll Mode (which cycled prompt input history).
+- **Tuned Trackpad Scroll Speed, OSC 52 Auto-Copy & Hyperlinks**: Tuned `WheelUpPane` / `WheelDownPane` to scroll immediately by 2 lines per tick and auto-exit copy-mode at the bottom; kept `set-clipboard on`, `allow-passthrough on`, and `clipboard` / `hyperlinks` / `extkeys` / `RGB` across `xterm*`, `wezterm*`, and `alacritty*` (plus local macOS `copy-command "pbcopy"` for Terminal.app). Drag-select / double-click / triple-click auto-copies via OSC 52; `Shift+Cmd+Click` (Ghostty/WezTerm/Kitty) or `Cmd+Click` (iTerm2) opens URLs. Opt-out remains available via `HRUN_TMUX_MOUSE=0`.
+
+---
+
 ## [v2.4.2] - 2026-12-03
 
 ### Fixed

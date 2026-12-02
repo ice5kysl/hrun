@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"syscall"
 	"time"
@@ -336,28 +337,13 @@ func buildRemoteProxySnippet(target LaunchTarget) string {
 }
 
 const (
-	// Default HRun tmux config keeps mouse off + smcup@:rmcup@ so native terminal
-	// selection (drag + Cmd+C), Cmd+Click URL opening, and native scrollback work
-	// identically to a normal Ghostty/iTerm2/WezTerm/Kitty/Terminal.app tab.
+	// Default HRun tmux config keeps mouse on so trackpad/wheel smoothly scrolls tmux's
+	// 50,000-line history across all TUI agents (agy/claude/codex/opencode) and reattaches
+	// without ever triggering terminal Alternate Scroll Mode (Up Arrow / input history).
+	// Mouse drag / double-click / triple-click auto-copies to the local system clipboard via
+	// OSC 52; Shift+Drag selects natively; Cmd+Click (iTerm2) or Shift+Cmd+Click (Ghostty/WezTerm/Kitty)
+	// opens URLs and OSC 8 hyperlinks.
 	hrunTmuxConfContent = `set -qs default-terminal "xterm-256color"
-set -qs terminal-overrides[0] "xterm*:Tc:smcup@:rmcup@"
-set -qs terminal-overrides[1] "wezterm*:Tc:smcup@:rmcup@"
-set -qs terminal-overrides[2] "alacritty*:Tc:smcup@:rmcup@"
-set -qs terminal-features[0] "xterm*:clipboard:ccolour:cstyle:focus:title:hyperlinks:extkeys:RGB"
-set -qs terminal-features[1] "wezterm*:clipboard:ccolour:cstyle:focus:title:hyperlinks:extkeys:RGB"
-set -qs terminal-features[2] "alacritty*:clipboard:ccolour:cstyle:focus:title:hyperlinks:extkeys:RGB"
-set -qg mouse off
-set -qg history-limit 50000
-set -qg status off
-set -qs escape-time 10
-set -qs focus-events on
-set -qs set-clipboard on
-set -qg allow-passthrough on
-set -qs extended-keys on
-`
-	// Opt-in tmux mouse mode (HRUN_TMUX_MOUSE=1): trackpad scrolls tmux's 50k history directly,
-	// OSC 52 copies dragged selection to system clipboard, and Shift+Cmd+Click opens URLs in Ghostty.
-	hrunTmuxConfMouseOn = `set -qs default-terminal "xterm-256color"
 set -qs terminal-overrides[0] "xterm*:Tc"
 set -qs terminal-overrides[1] "wezterm*:Tc"
 set -qs terminal-overrides[2] "alacritty*:Tc"
@@ -365,6 +351,30 @@ set -qs terminal-features[0] "xterm*:clipboard:ccolour:cstyle:focus:title:hyperl
 set -qs terminal-features[1] "wezterm*:clipboard:ccolour:cstyle:focus:title:hyperlinks:extkeys:RGB"
 set -qs terminal-features[2] "alacritty*:clipboard:ccolour:cstyle:focus:title:hyperlinks:extkeys:RGB"
 set -qg mouse on
+set -qg history-limit 50000
+set -qg status off
+set -qs escape-time 10
+set -qs focus-events on
+set -qs set-clipboard on
+set -qg allow-passthrough on
+set -qs extended-keys on
+bind-key -T root WheelUpPane if-shell -F "#{||:#{alternate_on},#{pane_in_mode},#{mouse_any_flag}}" "send-keys -M" "copy-mode -e; send-keys -X -N 2 scroll-up"
+bind-key -T copy-mode WheelUpPane select-pane \; send-keys -X -N 2 scroll-up
+bind-key -T copy-mode WheelDownPane select-pane \; send-keys -X -N 2 scroll-down
+bind-key -T copy-mode-vi WheelUpPane select-pane \; send-keys -X -N 2 scroll-up
+bind-key -T copy-mode-vi WheelDownPane select-pane \; send-keys -X -N 2 scroll-down
+`
+	// Opt-out native mouse mode (HRUN_TMUX_MOUSE=0): disables tmux mouse capture and strips
+	// smcup/rmcup so native terminal drag+Cmd+C and plain Cmd+Click work without Shift, at
+	// the cost of losing trackpad scrolling into tmux's internal scrollback history.
+	hrunTmuxConfMouseOff = `set -qs default-terminal "xterm-256color"
+set -qs terminal-overrides[0] "xterm*:Tc:smcup@:rmcup@"
+set -qs terminal-overrides[1] "wezterm*:Tc:smcup@:rmcup@"
+set -qs terminal-overrides[2] "alacritty*:Tc:smcup@:rmcup@"
+set -qs terminal-features[0] "xterm*:clipboard:ccolour:cstyle:focus:title:hyperlinks:extkeys:RGB"
+set -qs terminal-features[1] "wezterm*:clipboard:ccolour:cstyle:focus:title:hyperlinks:extkeys:RGB"
+set -qs terminal-features[2] "alacritty*:clipboard:ccolour:cstyle:focus:title:hyperlinks:extkeys:RGB"
+set -qg mouse off
 set -qg history-limit 50000
 set -qg status off
 set -qs escape-time 10
@@ -386,18 +396,28 @@ altscreen off
 
 func tmuxMouseEnabled() bool {
 	switch strings.ToLower(strings.TrimSpace(os.Getenv("HRUN_TMUX_MOUSE"))) {
-	case "1", "true", "on", "yes":
-		return true
-	default:
+	case "0", "false", "off", "no":
 		return false
+	default:
+		return true
 	}
 }
 
 func hrunTmuxConf() string {
-	if tmuxMouseEnabled() {
-		return hrunTmuxConfMouseOn
+	if !tmuxMouseEnabled() {
+		return hrunTmuxConfMouseOff
 	}
 	return hrunTmuxConfContent
+}
+
+func hrunLocalTmuxConf() string {
+	conf := hrunTmuxConf()
+	if tmuxMouseEnabled() && runtime.GOOS == "darwin" {
+		// On local macOS, also pipe tmux copy-mode selections to pbcopy so
+		// Terminal.app (which lacks OSC 52) copies dragged text to the clipboard.
+		conf += "set -qs copy-command \"pbcopy\"\n"
+	}
+	return conf
 }
 
 func buildRemoteInnerCommand(target LaunchTarget) (string, error) {
@@ -424,8 +444,8 @@ func buildRemoteInnerCommand(target LaunchTarget) (string, error) {
 	tmuxShellCmd := fmt.Sprintf(`RSH="${SHELL:-/bin/zsh}"; [ -x "$RSH" ] || RSH=/bin/sh; exec "$RSH" -lc %s`, ShellQuote(sessionCmd))
 
 	// Ensure remote TERM is valid (falls back to xterm-256color if remote lacks xterm-ghostty terminfo),
-	// then prefer tmux (native selection/Cmd+Click/scrollback via mouse off + smcup@:rmcup@ by default,
-	// or HRUN_TMUX_MOUSE=1 for tmux mouse scroll + OSC 52 clipboard, isolated -L hrun socket)
+	// then prefer tmux (smooth trackpad scroll across 50k history + OSC 52 auto-copy + OSC 8 hyperlinks
+	// by default, or HRUN_TMUX_MOUSE=0 for native mouse-off mode, isolated -L hrun socket)
 	// and fall back to screen with ti@:te@ + altscreen off so Ghostty native scroll & Cmd+Backspace work.
 	return fmt.Sprintf(
 		`PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"; `+
@@ -528,7 +548,7 @@ func RunSession(target LaunchTarget) error {
 			if tmuxBin := resolveLocalTmuxBin(); tmuxBin != "" {
 				sessionName := SessionName(target.ProjectSlug, target.Harness)
 				confPath := filepath.Join(os.TempDir(), fmt.Sprintf(".hrun-tmux-%d.conf", os.Getuid()))
-				_ = os.WriteFile(confPath, []byte(hrunTmuxConf()), 0o600)
+				_ = os.WriteFile(confPath, []byte(hrunLocalTmuxConf()), 0o600)
 				_ = exec.Command(tmuxBin, "-L", "hrun", "source-file", confPath).Run()
 				fmt.Printf("本机启动（tmux 可监控） %s · %s · %s\n", target.Path, target.Harness, proxyLabel)
 				tmuxArgs := []string{"tmux", "-L", "hrun", "-f", confPath, "new-session", "-A", "-s", sessionName, "-c", target.Path}

@@ -374,15 +374,17 @@ func TestProxyProfilesAutoDetectAndRemoteCommand(t *testing.T) {
 		t.Fatalf("直连模式不应导出代理：%s", cmdNone)
 	}
 	if !strings.Contains(cmdNone, "xterm-256color") ||
-		!strings.Contains(cmdNone, "mouse off") ||
-		!strings.Contains(cmdNone, "smcup@:rmcup@") ||
-		!strings.Contains(cmdNone, "wezterm*:Tc:smcup@:rmcup@") ||
-		!strings.Contains(cmdNone, "alacritty*:Tc:smcup@:rmcup@") ||
+		!strings.Contains(cmdNone, "mouse on") ||
+		strings.Contains(cmdNone, "smcup@:rmcup@") ||
+		!strings.Contains(cmdNone, "wezterm*:Tc") ||
+		!strings.Contains(cmdNone, "alacritty*:Tc") ||
+		!strings.Contains(cmdNone, "clipboard") ||
 		!strings.Contains(cmdNone, "hyperlinks") ||
 		!strings.Contains(cmdNone, "allow-passthrough on") ||
+		!strings.Contains(cmdNone, "WheelUpPane") ||
 		!strings.Contains(cmdNone, "source-file") ||
 		!strings.Contains(cmdNone, "ti@:te@") {
-		t.Fatalf("远端命令缺少多终端原生复制/链接/滚动兼容配置：%s", cmdNone)
+		t.Fatalf("远端命令缺少多终端滚动/OSC52复制/链接兼容配置：%s", cmdNone)
 	}
 	if args := shellLoginExecArgs("/bin/zsh", ""); len(args) != 2 || args[0] != "/bin/zsh" || args[1] != "-l" {
 		t.Fatalf("空 shellCmd 不应拼接分号语法：%v", args)
@@ -390,13 +392,13 @@ func TestProxyProfilesAutoDetectAndRemoteCommand(t *testing.T) {
 	if args := shellLoginExecArgs("/bin/zsh", "ssh box"); len(args) != 3 || !strings.HasPrefix(args[2], "ssh box; exec ") {
 		t.Fatalf("非空 shellCmd 启动参数不符：%v", args)
 	}
-	t.Setenv("HRUN_TMUX_MOUSE", "1")
-	cmdMouseOn, err := BuildRemoteCommand(remoteTarget)
+	t.Setenv("HRUN_TMUX_MOUSE", "0")
+	cmdMouseOff, err := BuildRemoteCommand(remoteTarget)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(cmdMouseOn, "mouse on") || strings.Contains(cmdMouseOn, "smcup@:rmcup@") || !strings.Contains(cmdMouseOn, "clipboard") {
-		t.Fatalf("HRUN_TMUX_MOUSE=1 未切换到 tmux 鼠标模式：%s", cmdMouseOn)
+	if !strings.Contains(cmdMouseOff, "mouse off") || !strings.Contains(cmdMouseOff, "smcup@:rmcup@") || !strings.Contains(cmdMouseOff, "clipboard") {
+		t.Fatalf("HRUN_TMUX_MOUSE=0 未切换到原生无鼠标模式：%s", cmdMouseOff)
 	}
 	t.Setenv("HRUN_TMUX_MOUSE", "")
 	remoteTarget.ProxyMode = ProxyModeAuto
