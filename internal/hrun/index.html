@@ -3066,7 +3066,7 @@
             </span>
             <span class="brand-title">HRun</span>
           </button>
-          <button class="status-pulse" id="brand-version" type="button" data-i18n-title="nav.changelog" title="更新日志">v2.4.1</button>
+          <button class="status-pulse" id="brand-version" type="button" data-i18n-title="nav.changelog" title="更新日志">v2.4.2</button>
         </div>
 
         <div class="nav-group">
@@ -3914,7 +3914,7 @@
         "settings.langLabel": "界面语言",
         "settings.storageTitle": "本地数据与环境变量",
         "settings.storageSub": "零云账号、零常驻后台，全部配置保存在本机 SQLite（0600 权限）",
-        "settings.envHint": "高级环境变量：HRUN_TERMINAL（覆盖终端）、HRUN_REMOTE_MUX（auto / tmux / screen / direct）",
+        "settings.envHint": "高级环境变量：HRUN_TERMINAL（覆盖终端）、HRUN_REMOTE_MUX（auto / tmux / screen / direct）、HRUN_TMUX_MOUSE（1 开启 tmux 鼠标模式）",
         "settings.raycastLabel": "Raycast",
         "settings.raycastHint": "仓库内置 scripts/raycast/hrun-launch.sh，加入 Raycast Script Directories 即可 Cmd+Space 一秒直连项目。",
         "live.radarBtn": "活跃会话",
@@ -4691,7 +4691,7 @@
         "settings.langLabel": "Language",
         "settings.storageTitle": "Local Storage & Env Overrides",
         "settings.storageSub": "Zero cloud accounts, zero daemons — everything lives in local SQLite (0600)",
-        "settings.envHint": "Env overrides: HRUN_TERMINAL (terminal runtime), HRUN_REMOTE_MUX (auto / tmux / screen / direct)",
+        "settings.envHint": "Env overrides: HRUN_TERMINAL (terminal runtime), HRUN_REMOTE_MUX (auto / tmux / screen / direct), HRUN_TMUX_MOUSE (1 for tmux mouse mode)",
         "settings.raycastLabel": "Raycast",
         "settings.raycastHint": "Add scripts/raycast/hrun-launch.sh to Raycast Script Directories to launch any host project from Cmd+Space.",
         "live.radarBtn": "Live",
@@ -5458,7 +5458,7 @@
       localMux: "direct",
       hasLocalTmux: false,
       sshMultiplexEnabled: true,
-      version: "v2.4.1",
+      version: "v2.4.2",
       view: "projects", // "projects" | "sessions" | "groups" | "tags" | "hosts" | "harnesses" | "analytics" | "settings" | "guide" | "changelog" | "about"
       // Live Sessions Cockpit state
       sessionsData: null,
@@ -9480,6 +9480,20 @@
     }
 
     const CHANGELOG_ENTRIES = [
+      {
+        version: "v2.4.2",
+        date: "2026-12-03",
+        title: { zh: "恢复全终端原生文本复制与 ⌘+点击打开链接，修复 WezTerm/Kitty 空壳启动", en: "Native Text Copy & Cmd+Click URLs Across All Terminals + WezTerm/Kitty Shell Fix" },
+        summary: {
+          zh: "修复在 Ghostty / iTerm2 / WezTerm / Kitty / Terminal.app 中通过 HRun 打开 tmux 会话时无法原生拖选复制与 ⌘+点击打开链接的问题，并支持热重载已有会话配置。",
+          en: "Fixed native text selection/Cmd+C and Cmd+Click URL opening inside HRun tmux sessions across Ghostty, iTerm2, WezTerm, Kitty, and Terminal.app, with live config reload."
+        },
+        changes: [
+          { kind: "fixed", zh: "默认 tmux 配置切换为 mouse off + smcup@:rmcup@，同时为 xterm*（Ghostty / iTerm2 / Kitty / Terminal.app）、wezterm* 与 alacritty* 完整开启 clipboard / hyperlinks / extkeys / RGB 及 allow-passthrough on，恢复原生拖选 + ⌘C 复制、直接 ⌘+鼠标打开链接与原生滚屏体验。", en: "Switched default HRun tmux config to mouse off + smcup@:rmcup@ with clipboard, hyperlinks, extkeys, RGB, and allow-passthrough across xterm* (Ghostty/iTerm2/Kitty/Terminal.app), wezterm*, and alacritty*, restoring native drag+Cmd+C copy, plain Cmd+Click URLs, and native scrollback." },
+          { kind: "improved", zh: "在连接 tmux -L hrun 前自动执行 source-file 热重载配置（无需杀掉运行中 Agent），并保留 HRUN_TMUX_MOUSE=1 环境变量供偏好 tmux 鼠标滚屏的用户按需切换。", en: "Automatically runs tmux -L hrun source-file before attaching so live tmux servers reload config immediately without killing running agents; retains HRUN_TMUX_MOUSE=1 for opt-in tmux mouse scroll with OSC 52 clipboard." },
+          { kind: "fixed", zh: "修复 WezTerm / Kitty 通过 /hosts 一键打开本机纯终端（空 shellCmd）时命令前缀多出分号导致 shell 语法报错的问题。", en: "Fixed WezTerm and Kitty launching a plain local terminal shell from /hosts with an empty shellCmd producing a leading semicolon syntax error." }
+        ]
+      },
       {
         version: "v2.4.1",
         date: "2026-12-03",

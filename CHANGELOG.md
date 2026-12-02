@@ -3,6 +3,15 @@
 All notable changes to **HRun** are documented in this file.
 We follow [Semantic Versioning](https://semver.org/) and keep release pacing calm and deliberate.
 
+## [v2.4.2] - 2026-12-03
+
+### Fixed
+- **Native Text Copy & `Cmd + Click` URLs Across All Terminals**: Switched HRun's default `tmux -L hrun` config to `mouse off` with `smcup@:rmcup@` and enabled `clipboard`, `hyperlinks`, `extkeys`, `RGB`, and `allow-passthrough on` across `xterm*` (Ghostty, iTerm2, Kitty, Terminal.app), `wezterm*`, and `alacritty*` (plus matching `screen` `ti@:te@` rules). Native mouse selection + `Cmd+C`, plain `Cmd+Click` link opening (including OSC 8 hyperlinks), and native scrollback now work out of the box without holding `Shift`.
+- **Automatic Live `tmux` Config Reload**: Runs `tmux -L hrun source-file "$TCFG"` before `new-session -A` on both remote SSH and local tmux launches so already-running sessions pick up config updates on reattach without killing active agents. Opt-in tmux mouse scroll remains available via `HRUN_TMUX_MOUSE=1`.
+- **WezTerm & Kitty Local Shell Launch**: Fixed a leading `;` shell syntax error when launching a plain local host terminal (`shellCmd == ""`) via WezTerm or Kitty.
+
+---
+
 ## [v2.4.1] - 2026-12-03
 
 ### Improved

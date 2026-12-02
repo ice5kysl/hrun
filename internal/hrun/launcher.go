@@ -338,10 +338,14 @@ func buildRemoteProxySnippet(target LaunchTarget) string {
 const (
 	// Default HRun tmux config keeps mouse off + smcup@:rmcup@ so native terminal
 	// selection (drag + Cmd+C), Cmd+Click URL opening, and native scrollback work
-	// identically to a normal Ghostty/iTerm2/Kitty/WezTerm tab.
+	// identically to a normal Ghostty/iTerm2/WezTerm/Kitty/Terminal.app tab.
 	hrunTmuxConfContent = `set -qs default-terminal "xterm-256color"
-set -qs terminal-overrides "xterm*:Tc:smcup@:rmcup@"
-set -qs terminal-features "xterm*:clipboard:ccolour:cstyle:focus:title:hyperlinks:extkeys:RGB"
+set -qs terminal-overrides[0] "xterm*:Tc:smcup@:rmcup@"
+set -qs terminal-overrides[1] "wezterm*:Tc:smcup@:rmcup@"
+set -qs terminal-overrides[2] "alacritty*:Tc:smcup@:rmcup@"
+set -qs terminal-features[0] "xterm*:clipboard:ccolour:cstyle:focus:title:hyperlinks:extkeys:RGB"
+set -qs terminal-features[1] "wezterm*:clipboard:ccolour:cstyle:focus:title:hyperlinks:extkeys:RGB"
+set -qs terminal-features[2] "alacritty*:clipboard:ccolour:cstyle:focus:title:hyperlinks:extkeys:RGB"
 set -qg mouse off
 set -qg history-limit 50000
 set -qg status off
@@ -354,8 +358,12 @@ set -qs extended-keys on
 	// Opt-in tmux mouse mode (HRUN_TMUX_MOUSE=1): trackpad scrolls tmux's 50k history directly,
 	// OSC 52 copies dragged selection to system clipboard, and Shift+Cmd+Click opens URLs in Ghostty.
 	hrunTmuxConfMouseOn = `set -qs default-terminal "xterm-256color"
-set -qs terminal-overrides "xterm*:Tc"
-set -qs terminal-features "xterm*:clipboard:ccolour:cstyle:focus:title:hyperlinks:extkeys:RGB"
+set -qs terminal-overrides[0] "xterm*:Tc"
+set -qs terminal-overrides[1] "wezterm*:Tc"
+set -qs terminal-overrides[2] "alacritty*:Tc"
+set -qs terminal-features[0] "xterm*:clipboard:ccolour:cstyle:focus:title:hyperlinks:extkeys:RGB"
+set -qs terminal-features[1] "wezterm*:clipboard:ccolour:cstyle:focus:title:hyperlinks:extkeys:RGB"
+set -qs terminal-features[2] "alacritty*:clipboard:ccolour:cstyle:focus:title:hyperlinks:extkeys:RGB"
 set -qg mouse on
 set -qg history-limit 50000
 set -qg status off
@@ -369,6 +377,8 @@ set -qs extended-keys on
 term xterm-256color
 termcapinfo xterm* ti@:te@
 termcapinfo xterm-ghostty ti@:te@
+termcapinfo wezterm* ti@:te@
+termcapinfo alacritty* ti@:te@
 defscrollback 50000
 altscreen off
 `

@@ -376,11 +376,19 @@ func TestProxyProfilesAutoDetectAndRemoteCommand(t *testing.T) {
 	if !strings.Contains(cmdNone, "xterm-256color") ||
 		!strings.Contains(cmdNone, "mouse off") ||
 		!strings.Contains(cmdNone, "smcup@:rmcup@") ||
+		!strings.Contains(cmdNone, "wezterm*:Tc:smcup@:rmcup@") ||
+		!strings.Contains(cmdNone, "alacritty*:Tc:smcup@:rmcup@") ||
 		!strings.Contains(cmdNone, "hyperlinks") ||
 		!strings.Contains(cmdNone, "allow-passthrough on") ||
 		!strings.Contains(cmdNone, "source-file") ||
 		!strings.Contains(cmdNone, "ti@:te@") {
-		t.Fatalf("远端命令缺少 Ghostty 原生复制/链接/滚动兼容配置：%s", cmdNone)
+		t.Fatalf("远端命令缺少多终端原生复制/链接/滚动兼容配置：%s", cmdNone)
+	}
+	if args := shellLoginExecArgs("/bin/zsh", ""); len(args) != 2 || args[0] != "/bin/zsh" || args[1] != "-l" {
+		t.Fatalf("空 shellCmd 不应拼接分号语法：%v", args)
+	}
+	if args := shellLoginExecArgs("/bin/zsh", "ssh box"); len(args) != 3 || !strings.HasPrefix(args[2], "ssh box; exec ") {
+		t.Fatalf("非空 shellCmd 启动参数不符：%v", args)
 	}
 	t.Setenv("HRUN_TMUX_MOUSE", "1")
 	cmdMouseOn, err := BuildRemoteCommand(remoteTarget)

@@ -367,15 +367,24 @@ func runAppleScript(script, arg1, arg2, arg3, appName string) error {
 	return nil
 }
 
+func shellLoginExecArgs(shBin, shellCmd string) []string {
+	if strings.TrimSpace(shellCmd) == "" {
+		return []string{shBin, "-l"}
+	}
+	return []string{shBin, "-lc", shellCmd + "; exec " + ShellQuote(shBin)}
+}
+
 func launchInWezTerm(initDir, shellCmd string) error {
 	shBin := os.Getenv("SHELL")
 	if shBin == "" {
 		shBin = "/bin/zsh"
 	}
+	shArgs := shellLoginExecArgs(shBin, shellCmd)
 	wezBin := resolveHarnessBinary("wezterm")
 	if wezBin != "" {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		c := exec.CommandContext(ctx, wezBin, "cli", "spawn", "--cwd", initDir, "--", shBin, "-lc", shellCmd+"; exec "+ShellQuote(shBin))
+		cliArgs := append([]string{"cli", "spawn", "--cwd", initDir, "--"}, shArgs...)
+		c := exec.CommandContext(ctx, wezBin, cliArgs...)
 		err := c.Run()
 		cancel()
 		if err == nil {
@@ -386,7 +395,8 @@ func launchInWezTerm(initDir, shellCmd string) error {
 		}
 	}
 	if runtime.GOOS == "darwin" {
-		cmd := exec.Command("open", "-na", "WezTerm", "--args", "start", "--cwd", initDir, "--", shBin, "-lc", shellCmd+"; exec "+ShellQuote(shBin))
+		openArgs := append([]string{"-na", "WezTerm", "--args", "start", "--cwd", initDir, "--"}, shArgs...)
+		cmd := exec.Command("open", openArgs...)
 		if out, err := cmd.CombinedOutput(); err != nil {
 			return fmt.Errorf("启动 WezTerm 失败：%s", strings.TrimSpace(string(out)))
 		}
@@ -395,7 +405,8 @@ func launchInWezTerm(initDir, shellCmd string) error {
 	if wezBin == "" {
 		return fmt.Errorf("未检测到 WezTerm")
 	}
-	return exec.Command(wezBin, "start", "--cwd", initDir, "--", shBin, "-lc", shellCmd).Start()
+	startArgs := append([]string{"start", "--cwd", initDir, "--"}, shArgs...)
+	return exec.Command(wezBin, startArgs...).Start()
 }
 
 func launchInKitty(title, initDir, shellCmd string) error {
@@ -403,10 +414,12 @@ func launchInKitty(title, initDir, shellCmd string) error {
 	if shBin == "" {
 		shBin = "/bin/zsh"
 	}
+	shArgs := shellLoginExecArgs(shBin, shellCmd)
 	kittyBin := resolveHarnessBinary("kitty")
 	if kittyBin != "" {
 		ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
-		c := exec.CommandContext(ctx, kittyBin, "@", "launch", "--type=tab", "--tab-title", title, "--cwd", initDir, shBin, "-lc", shellCmd+"; exec "+ShellQuote(shBin))
+		cliArgs := append([]string{"@", "launch", "--type=tab", "--tab-title", title, "--cwd", initDir}, shArgs...)
+		c := exec.CommandContext(ctx, kittyBin, cliArgs...)
 		err := c.Run()
 		cancel()
 		if err == nil {
@@ -417,7 +430,8 @@ func launchInKitty(title, initDir, shellCmd string) error {
 		}
 	}
 	if runtime.GOOS == "darwin" {
-		cmd := exec.Command("open", "-na", "kitty", "--args", "--title", title, "--directory", initDir, shBin, "-lc", shellCmd+"; exec "+ShellQuote(shBin))
+		openArgs := append([]string{"-na", "kitty", "--args", "--title", title, "--directory", initDir}, shArgs...)
+		cmd := exec.Command("open", openArgs...)
 		if out, err := cmd.CombinedOutput(); err != nil {
 			return fmt.Errorf("启动 Kitty 失败：%s", strings.TrimSpace(string(out)))
 		}
@@ -426,5 +440,6 @@ func launchInKitty(title, initDir, shellCmd string) error {
 	if kittyBin == "" {
 		return fmt.Errorf("未检测到 Kitty")
 	}
-	return exec.Command(kittyBin, "--title", title, "--directory", initDir, shBin, "-lc", shellCmd).Start()
+	startArgs := append([]string{"--title", title, "--directory", initDir}, shArgs...)
+	return exec.Command(kittyBin, startArgs...).Start()
 }
