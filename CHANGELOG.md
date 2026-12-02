@@ -1,0 +1,50 @@
+# Changelog
+
+All notable changes to **HRun** are documented in this file.
+We follow [Semantic Versioning](https://semver.org/) and keep release pacing calm and deliberate.
+
+## [v2.1.1] - 2026-12-02
+
+### Fixed
+- **Remote Ghostty Scroll & Shortcuts**: Fixed remote SSH sessions where Mac trackpad scroll cycled AI prompt history and `Cmd+Backspace` / `Option+Backspace` failed. HRun now prefers an isolated `tmux -L hrun` session (`mouse on`, 50k scrollback, `extended-keys on`, `set-clipboard on`), improves `screen` fallback with `ti@:te@` and `altscreen off`, and falls back to `TERM=xterm-256color` when remote hosts lack `xterm-ghostty` terminfo. Also supports `HRUN_REMOTE_MUX=auto|tmux|screen|direct`.
+- **Nested Workspace Directory Scanning**: Fixed local and remote directory scanners missing depth 3–4 Git repositories nested inside non-Git workspace folders (e.g., `Workspace/{apps,pipelines,hub,case}/*`). Preserves intermediate category prefixes to prevent slug collisions while skipping hidden/cache directories (`.tmp`, `node_modules`, `venv`, etc.).
+- **Analytics Accuracy**: Fixed 4 discrepancies in `/analytics`:
+  - Prevented duplicate launch logging when launching remote SSH sessions from the Web console (`HRUN_NO_LOG=1`).
+  - Converted SQLite UTC launch timestamps to local timezone for 14-day trend and 7-day launch counts.
+  - Unified Git coverage denominator between top KPI rings and per-group table (`gitEligibleCount`).
+  - Clarified multi-host endpoint distribution header (`N projects · M locs`).
+
+### Added
+- **Smart Directory Relocation & Stale Path Reconciliation**: Re-scanning now safely verifies existing paths on reachable hosts (never false-positiving on offline or permission-restricted folders). Moved folders are automatically detected as in-place **Relocate** proposals (even across workspace hierarchy levels via Git URL), preserving stars, tags, groups, descriptions, and launch logs. Truly dead paths appear in a **Stale Paths** review box with 1-click removal (`DELETE /api/locations/{id}`) or manual edit, alongside clearer macOS TCC permission hints.
+- **Built-in Changelog View**: Added a bilingual `/changelog` view in the local Web console and this repository `CHANGELOG.md`.
+
+---
+
+## [v2.1.0] - 2026-12-02
+
+### Added
+- **Multi-Host Project File Browser**: Browse project directories on Local Mac or remote SSH hosts right inside the project drawer with live Git status badges (`tracked`, `modified`, `untracked`, `ignored`).
+- **Drag & Drop Upload Over SSH**: Drop files or nested folders straight into Local Mac or remote SSH projects via a single `tar | ssh` pipe, plus 1-click `_local-docs/` setup auto-appended to `.git/info/exclude`.
+- **File Quick Actions**: Single-file download, safe delete (files and empty folders only), and 1-click path copy (`Shift+click` for relative path).
+
+### Improved
+- **Minimalist Icon Action Bars**: Replaced verbose repeated action labels across project/host drawers and the file browser with hover-reveal SVG icon buttons and instant tooltips.
+- **Refreshed Brand Identity**: Updated the Obsidian Black + Jiker Green (`#28cc18`) double-window terminal logo across Web UI, landing page, and launch assets.
+
+---
+
+## [v2.0.0] - 2026-12-01
+
+### Added
+- **Cross-Machine Project Pull**: Clone or sync any project onto another host from the project drawer via `git clone` (with live proxy detection) or `rsync` (automatically skipping build caches).
+- **One-Time Password SSH Onboarding**: Push your local Ed25519 key to a new host with a one-time password that is never saved to disk.
+- **Proxy Profile Auto-Probing**: Manage ordered VPN proxy profiles with automatic live port probing on both local Mac and remote SSH hosts.
+- **Organization & Analytics**: Added 1–5★ priorities, `active`/`archived`/`deprecated` lifecycle states, M:N tags, automatic README description extraction (`hrun enrich`), SVG Analytics dashboard, and full English/Chinese i18n.
+
+---
+
+## [v1.0.0] - 2026-11-28
+
+### Added
+- **Single-Binary Go Launcher**: 15 MB zero-CGO Go binary (`<10 ms` CLI startup) backed by local SQLite (`~/.hrun/hrun.db`) — zero Electron, zero cloud account, zero background daemon.
+- **Ghostty Integration & Local Web Console**: Instant Ghostty launch for `agy`, `claude`, and `kimi`, paired with a localhost-only 256-bit token-protected Web UI and directory scanner.

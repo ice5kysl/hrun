@@ -1,6 +1,7 @@
 package hrun
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net"
@@ -371,6 +372,35 @@ func TestProxyProfilesAutoDetectAndRemoteCommand(t *testing.T) {
 	if strings.Contains(cmdNone, "http_proxy=") {
 		t.Fatalf("直连模式不应导出代理：%s", cmdNone)
 	}
+	if !strings.Contains(cmdNone, "xterm-256color") || !strings.Contains(cmdNone, "mouse on") || !strings.Contains(cmdNone, "ti@:te@") {
+		t.Fatalf("远端命令缺少 Ghostty 滚动与快捷键兼容配置：%s", cmdNone)
+	}
+	remoteTarget.ProxyMode = ProxyModeAuto
+	innerAuto, err := buildRemoteInnerCommand(remoteTarget)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Verify both outer and inner generated remote shell commands parse cleanly in sh, zsh, and bash
+	for _, shBin := range []string{"/bin/sh", "/bin/zsh", "/bin/bash"} {
+		if _, err := os.Stat(shBin); err != nil {
+			continue
+		}
+		for label, script := range map[string]string{"outer": cmdAuto, "inner": innerAuto} {
+			chk := exec.Command(shBin, "-n", "-c", script)
+			if out, err := chk.CombinedOutput(); err != nil {
+				t.Fatalf("%s (%s) 语法校验失败: %v\n%s", shBin, label, err, string(out))
+			}
+		}
+	}
+
+	t.Setenv("HRUN_REMOTE_MUX", "direct")
+	innerDirect, err := buildRemoteInnerCommand(remoteTarget)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(innerDirect, "MUX='direct'") {
+		t.Fatalf("HRUN_REMOTE_MUX=direct 未注入远端命令：%s", innerDirect)
+	}
 
 	// Verify DetectLocalProxy picks an active listening TCP port
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
@@ -536,7 +566,7 @@ func TestSPARoutesReturnIndexWithAuth(t *testing.T) {
 		t.Fatal("未设置 hrun_token Cookie")
 	}
 
-	for _, path := range []string{"/projects", "/projects/1", "/groups", "/groups/2", "/groups/ungrouped", "/tags", "/hosts", "/hosts/1", "/harnesses", "/scan", "/analytics", "/about"} {
+	for _, path := range []string{"/projects", "/projects/1", "/groups", "/groups/2", "/groups/ungrouped", "/tags", "/hosts", "/hosts/1", "/harnesses", "/scan", "/analytics", "/changelog", "/about"} {
 		req := httptest.NewRequest(http.MethodGet, path, nil)
 		req.AddCookie(cookies[0])
 		rec := httptest.NewRecorder()
@@ -942,5 +972,201 @@ func TestProjectSyncGitAndRsync(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(rsyncDest, "node_modules")); !os.IsNotExist(err) {
 			t.Fatalf("excludeCaches=true 时不应复制 node_modules")
 		}
+	}
+}
+
+func TestScanNestedWorkspaceRepos(t *testing.T) {
+	root := t.TempDir()
+	mkGit := func(rel, remote string) {
+		t.Helper()
+		dir := filepath.Join(root, rel)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if out, err := exec.Command("git", "init", dir).CombinedOutput(); err != nil {
+			t.Fatalf("git init %s: %v %s", dir, err, string(out))
+		}
+		if remote != "" {
+			if out, err := exec.Command("git", "-C", dir, "remote", "add", "origin", remote).CombinedOutput(); err != nil {
+				t.Fatalf("git remote add %s: %v %s", dir, err, string(out))
+			}
+		}
+	}
+
+	// Non-git workspace folder (Yao.energy) with depth-2, depth-3, depth-4 repos + hidden .tmp
+	mkGit("Yao.energy/docs", "git@example.com:yao/docs.git")
+	mkGit("Yao.energy/apps/portal", "git@example.com:yao/portal.git")
+	mkGit("Yao.energy/hub/portal", "git@example.com:yao/hub-portal.git")
+	mkGit("Yao.energy/pipelines/era5-pipeline", "git@example.com:yao/era5-pipeline.git")
+	mkGit("Yao.energy/org/team/deep-svc", "git@example.com:yao/deep-svc.git")
+	mkGit("Yao.energy/.tmp/scratch-repo", "git@example.com:yao/scratch.git")
+
+	// Normal Git repo with a deep nested .git inside src/ — should NOT dig 3 levels deep
+	mkGit("NormalApp", "git@example.com:me/normal-app.git")
+	mkGit("NormalApp/src/nested/ignored-deep", "git@example.com:me/ignored-deep.git")
+
+	host := Host{ID: 1, Name: "Local", Kind: HostKindLocal}
+	found, err := scanLocalRoot(host, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	plan := BuildScanPlan(nil, found)
+	slugs := map[string]ScanItem{}
+	for _, it := range plan {
+		slugs[it.Slug] = it
+	}
+
+	wantSlugs := []string{
+		"yao.energy",
+		"yao.energy/docs",
+		"yao.energy/apps-portal",
+		"yao.energy/hub-portal",
+		"yao.energy/pipelines-era5-pipeline",
+		"yao.energy/org-team-deep-svc",
+		"normalapp",
+	}
+	for _, want := range wantSlugs {
+		if _, ok := slugs[want]; !ok {
+			t.Fatalf("缺少期望扫描到的项目 %q，实际得到：%+v", want, slugs)
+		}
+	}
+	for _, unexpected := range []string{"yao.energy/scratch", "yao.energy/.tmp-scratch-repo", "normalapp/src-nested-ignored-deep"} {
+		if _, exists := slugs[unexpected]; exists {
+			t.Fatalf("不应扫描到隐藏或普通 Git 仓深层目录：%s", unexpected)
+		}
+	}
+	if len(slugs) != len(wantSlugs) {
+		var got []string
+		for k := range slugs {
+			got = append(got, k)
+		}
+		t.Fatalf("期望扫描出 %d 个项目，实际得到 %d: %v", len(wantSlugs), len(slugs), got)
+	}
+}
+
+func TestScanPathRelocationAndStaleLocations(t *testing.T) {
+	store := newTestStore(t, "")
+	app, err := NewWebApp(store, "hrun")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	snap, err := store.Snapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	localHost := snap.Hosts[0]
+
+	rootA := t.TempDir()
+	rootB := t.TempDir()
+	if _, err := store.UpdateHost(localHost.ID, Host{
+		ID: localHost.ID, Name: localHost.Name, Kind: HostKindLocal,
+		ScanRoots: []string{rootA, rootB}, ProxyMode: ProxyModeNone,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	mkGit := func(base, rel, remote string) string {
+		t.Helper()
+		dir := filepath.Join(base, rel)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if out, err := exec.Command("git", "init", dir).CombinedOutput(); err != nil {
+			t.Fatalf("git init: %v %s", err, string(out))
+		}
+		if remote != "" {
+			if out, err := exec.Command("git", "-C", dir, "remote", "add", "origin", remote).CombinedOutput(); err != nil {
+				t.Fatalf("git remote add: %v %s", err, string(out))
+			}
+		}
+		return dir
+	}
+
+	// 1. Initial scan & import: repo "alpha" in rootA, repo "gone" in rootA
+	alphaOld := mkGit(rootA, "alpha", "git@github.com:demo/alpha.git")
+	goneDir := mkGit(rootA, "gone", "git@github.com:demo/gone.git")
+
+	res1, err := ScanHosts(context.Background(), store, []int64{localHost.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ApplyScanImport(store, ImportRequest{Items: res1.Items}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Star "alpha" to verify metadata survives relocation
+	snap, _ = store.Snapshot()
+	var alphaID int64
+	for _, p := range snap.Projects {
+		if p.Slug == "alpha" {
+			alphaID = p.ID
+		}
+	}
+	if alphaID == 0 {
+		t.Fatalf("未找到导入的 alpha 项目")
+	}
+	patchPrio := performAPI(t, app, http.MethodPatch, fmt.Sprintf("/api/projects/%d", alphaID), app.Token(), `{"priority":5}`)
+	if patchPrio.Code != http.StatusOK {
+		t.Fatalf("设置星级失败：%d %s", patchPrio.Code, patchPrio.Body.String())
+	}
+
+	// 2. Move "alpha" from rootA -> rootB/Workspace/alpha (cross-root + cross-hierarchy!), and delete "gone"
+	alphaNew := filepath.Join(rootB, "Workspace", "alpha")
+	if err := os.MkdirAll(filepath.Dir(alphaNew), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(alphaOld, alphaNew); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(goneDir); err != nil {
+		t.Fatal(err)
+	}
+
+	// 3. Rescan: expect "alpha" as Action="relocate" with RelocateFrom=alphaOld & RelocateParent=true, and "gone" in StaleLocations!
+	res2, err := ScanHosts(context.Background(), store, []int64{localHost.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var relocatedAlpha *ScanItem
+	for i := range res2.Items {
+		if res2.Items[i].ExistingProjectID == alphaID {
+			relocatedAlpha = &res2.Items[i]
+		}
+	}
+	if relocatedAlpha == nil {
+		t.Fatalf("迁移后的 alpha 未匹配回原项目 ID=%d，items=%+v", alphaID, res2.Items)
+	}
+	if relocatedAlpha.Action != "relocate" || !relocatedAlpha.RelocateParent {
+		t.Fatalf("期望 alpha 为 relocate + relocateParent=true，实际 action=%s parent=%v", relocatedAlpha.Action, relocatedAlpha.RelocateParent)
+	}
+	if len(relocatedAlpha.Locations) != 1 || relocatedAlpha.Locations[0].RelocateFrom != alphaOld || relocatedAlpha.Locations[0].Path != alphaNew {
+		t.Fatalf("alpha 迁移路径映射错误：%+v", relocatedAlpha.Locations)
+	}
+	if len(res2.StaleLocations) != 1 || res2.StaleLocations[0].ProjectSlug != "gone" {
+		t.Fatalf("期望 StaleLocations 包含 gone，实际：%+v", res2.StaleLocations)
+	}
+
+	// 4. Apply import: alpha updates in place (1 location = alphaNew, priority still 5, parent set to Workspace)
+	summary, err := ApplyScanImport(store, ImportRequest{Items: res2.Items})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if summary.RelocatedLocations != 1 {
+		t.Fatalf("期望 RelocatedLocations=1，实际 %+v", summary)
+	}
+	alphaAfter, err := store.GetProject(alphaID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if alphaAfter.Priority != 5 || alphaAfter.ParentID == nil || len(alphaAfter.Locations) != 1 || alphaAfter.Locations[0].Path != alphaNew {
+		t.Fatalf("迁移后 alpha 状态异常：prio=%d parent=%v locs=%+v", alphaAfter.Priority, alphaAfter.ParentID, alphaAfter.Locations)
+	}
+
+	// 5. Test DELETE /api/locations/{id} for the stale "gone" location
+	delResp := performAPI(t, app, http.MethodDelete, fmt.Sprintf("/api/locations/%d", res2.StaleLocations[0].LocationID), app.Token(), "")
+	if delResp.Code != http.StatusOK {
+		t.Fatalf("DELETE /api/locations 失败：%d %s", delResp.Code, delResp.Body.String())
 	}
 }

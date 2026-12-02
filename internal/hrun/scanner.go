@@ -3,6 +3,8 @@ package hrun
 import (
 	"bytes"
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -13,12 +15,12 @@ import (
 )
 
 type DiscoveredDir struct {
-	HostID     int64
-	HostName   string
-	Path       string
-	Name       string
-	ParentPath string
-	ParentName string
+	HostID      int64
+	HostName    string
+	Path        string
+	Name        string
+	ParentPath  string
+	ParentName  string
 	IsGit       bool
 	GitURL      string
 	GitKey      string
@@ -26,10 +28,11 @@ type DiscoveredDir struct {
 }
 
 type ScanLocationProposal struct {
-	HostID   int64  `json:"hostId"`
-	HostName string `json:"hostName"`
-	Path     string `json:"path"`
-	IsNew    bool   `json:"isNew"`
+	HostID       int64  `json:"hostId"`
+	HostName     string `json:"hostName"`
+	Path         string `json:"path"`
+	IsNew        bool   `json:"isNew"`
+	RelocateFrom string `json:"relocateFrom,omitempty"`
 }
 
 type ScanItem struct {
@@ -42,10 +45,21 @@ type ScanItem struct {
 	GitURL            string                 `json:"gitUrl"`
 	GitKey            string                 `json:"gitKey"`
 	Description       string                 `json:"description"`
-	Action            string                 `json:"action"` // "create" | "merge" | "exists"
+	Action            string                 `json:"action"` // "create" | "merge" | "relocate" | "exists"
 	ExistingProjectID int64                  `json:"existingProjectId"`
+	RelocateParent    bool                   `json:"relocateParent,omitempty"`
 	Locations         []ScanLocationProposal `json:"locations"`
 	HasChildren       bool                   `json:"hasChildren"`
+}
+
+type StaleLocation struct {
+	LocationID  int64  `json:"locationId"`
+	ProjectID   int64  `json:"projectId"`
+	ProjectSlug string `json:"projectSlug"`
+	ProjectName string `json:"projectName"`
+	HostID      int64  `json:"hostId"`
+	HostName    string `json:"hostName"`
+	Path        string `json:"path"`
 }
 
 type ScanHostStatus struct {
@@ -58,8 +72,9 @@ type ScanHostStatus struct {
 }
 
 type ScanResult struct {
-	Hosts []ScanHostStatus `json:"hosts"`
-	Items []ScanItem       `json:"items"`
+	Hosts          []ScanHostStatus `json:"hosts"`
+	Items          []ScanItem       `json:"items"`
+	StaleLocations []StaleLocation  `json:"staleLocations,omitempty"`
 }
 
 var ignoredDirNames = map[string]bool{
@@ -70,6 +85,10 @@ var ignoredDirNames = map[string]bool{
 	"target":       true,
 	"__pycache__":  true,
 	"tmp":          true,
+	"venv":         true,
+	"env":          true,
+	"out":          true,
+	"coverage":     true,
 }
 
 func shouldSkipDirName(name string) bool {
@@ -107,9 +126,51 @@ func readLocalGitOrigin(dir string) (bool, string) {
 	return true, ""
 }
 
+func scanLocalSubRepos(host Host, topDir, topName, curDir, relPrefix string, remainingDepth int, out *[]DiscoveredDir) {
+	if remainingDepth <= 0 {
+		return
+	}
+	entries, err := os.ReadDir(curDir)
+	if err != nil {
+		return
+	}
+	for _, entry := range entries {
+		if !entry.IsDir() || shouldSkipDirName(entry.Name()) {
+			continue
+		}
+		subPath := filepath.Join(curDir, entry.Name())
+		subRelName := entry.Name()
+		if relPrefix != "" {
+			subRelName = relPrefix + "/" + entry.Name()
+		}
+		subGit, subURL := readLocalGitOrigin(subPath)
+		if subGit {
+			*out = append(*out, DiscoveredDir{
+				HostID:      host.ID,
+				HostName:    host.Name,
+				Path:        subPath,
+				Name:        subRelName,
+				ParentPath:  topDir,
+				ParentName:  topName,
+				IsGit:       true,
+				GitURL:      subURL,
+				GitKey:      NormalizeGitURL(subURL),
+				Description: ExtractLocalDescription(subPath, entry.Name()),
+			})
+			continue
+		}
+		if remainingDepth > 1 {
+			scanLocalSubRepos(host, topDir, topName, subPath, subRelName, remainingDepth-1, out)
+		}
+	}
+}
+
 func scanLocalRoot(host Host, root string) ([]DiscoveredDir, error) {
 	entries, err := os.ReadDir(root)
 	if err != nil {
+		if errors.Is(err, os.ErrPermission) || strings.Contains(strings.ToLower(err.Error()), "operation not permitted") {
+			return nil, fmt.Errorf("权限受限（macOS 保护目录）：请在「系统设置 → 隐私与安全性 → 文件与文件夹」为当前终端授权访问后重启终端")
+		}
 		return nil, err
 	}
 	results := []DiscoveredDir{}
@@ -129,33 +190,13 @@ func scanLocalRoot(host Host, root string) ([]DiscoveredDir, error) {
 			GitKey:      NormalizeGitURL(gitURL),
 			Description: ExtractLocalDescription(dirPath, entry.Name()),
 		})
-		// Only inspect depth-2 sub-repositories inside composite/workspace parent folders (or even monorepos with nested git repos).
-		subEntries, subErr := os.ReadDir(dirPath)
-		if subErr != nil {
-			continue
+		// For workspace/container folders without .git (e.g. Yao.energy/{apps,pipelines,hub}/*),
+		// descend up to 3 levels to discover nested Git repos; for normal Git repos, only inspect direct children.
+		maxSubDepth := 3
+		if isGit {
+			maxSubDepth = 1
 		}
-		for _, sub := range subEntries {
-			if !sub.IsDir() || shouldSkipDirName(sub.Name()) {
-				continue
-			}
-			subPath := filepath.Join(dirPath, sub.Name())
-			subGit, subURL := readLocalGitOrigin(subPath)
-			if !subGit {
-				continue
-			}
-			results = append(results, DiscoveredDir{
-				HostID:      host.ID,
-				HostName:    host.Name,
-				Path:        subPath,
-				Name:        sub.Name(),
-				ParentPath:  dirPath,
-				ParentName:  entry.Name(),
-				IsGit:       true,
-				GitURL:      subURL,
-				GitKey:      NormalizeGitURL(subURL),
-				Description: ExtractLocalDescription(subPath, sub.Name()),
-			})
-		}
+		scanLocalSubRepos(host, dirPath, entry.Name(), dirPath, "", maxSubDepth, &results)
 	}
 	return results, nil
 }
@@ -172,10 +213,16 @@ get_git_url() {
   fi
   printf '%%s' "$u"
 }
+is_skip_dir() {
+  case "$1" in
+    .*|node_modules|vendor|dist|build|target|__pycache__|tmp|venv|env|out|coverage) return 0 ;;
+    *) return 1 ;;
+  esac
+}
 for d in "$root"/*; do
   [ -d "$d" ] || continue
   base=$(basename "$d")
-  case "$base" in .*|node_modules|vendor|dist|build|target|__pycache__|tmp) continue ;; esac
+  is_skip_dir "$base" && continue
   isgit=0
   url=""
   if [ -e "$d/.git" ]; then
@@ -186,10 +233,30 @@ for d in "$root"/*; do
   for s in "$d"/*; do
     [ -d "$s" ] || continue
     sbase=$(basename "$s")
-    case "$sbase" in .*|node_modules|vendor|dist|build|target|__pycache__|tmp) continue ;; esac
+    is_skip_dir "$sbase" && continue
     if [ -e "$s/.git" ]; then
       surl=$(get_git_url "$s")
       printf 'SUB\t%%s\t%%s\t%%s\t%%s\t%%s\n' "$s" "$sbase" "$d" "$base" "$surl"
+    elif [ "$isgit" -eq 0 ]; then
+      for s2 in "$s"/*; do
+        [ -d "$s2" ] || continue
+        s2base=$(basename "$s2")
+        is_skip_dir "$s2base" && continue
+        if [ -e "$s2/.git" ]; then
+          s2url=$(get_git_url "$s2")
+          printf 'SUB\t%%s\t%%s\t%%s\t%%s\t%%s\n' "$s2" "$sbase/$s2base" "$d" "$base" "$s2url"
+        else
+          for s3 in "$s2"/*; do
+            [ -d "$s3" ] || continue
+            s3base=$(basename "$s3")
+            is_skip_dir "$s3base" && continue
+            if [ -e "$s3/.git" ]; then
+              s3url=$(get_git_url "$s3")
+              printf 'SUB\t%%s\t%%s\t%%s\t%%s\t%%s\n' "$s3" "$sbase/$s2base/$s3base" "$d" "$base" "$s3url"
+            fi
+          done
+        fi
+      done
     fi
   done
 done
@@ -250,6 +317,48 @@ done
 	return results, nil
 }
 
+// checkRemotePathsExist verifies which existing project paths on an SSH host are genuinely missing
+// (FileNotFoundError / NotADirectoryError). Permission errors or SSH failures are conservatively treated
+// as "exists/unknown" so HRun never flags protected or unreachable folders as stale.
+func checkRemotePathsExist(ctx context.Context, host Host, paths []string) map[string]bool {
+	missing := map[string]bool{}
+	if len(paths) == 0 || host.Kind == HostKindLocal {
+		return missing
+	}
+	payload, err := json.Marshal(paths)
+	if err != nil {
+		return missing
+	}
+	pyScript := `import errno, json, os, stat, sys
+for p in json.load(sys.stdin):
+    try:
+        st = os.stat(p)
+        print(("1\t" if stat.S_ISDIR(st.st_mode) else "0\t") + p)
+    except OSError as e:
+        if e.errno in (errno.ENOENT, errno.ENOTDIR):
+            print("0\t" + p)
+        else:
+            print("1\t" + p)
+`
+	sshArgs := []string{"-o", "BatchMode=yes", "-o", "ConnectTimeout=8"}
+	sshArgs = append(sshArgs, host.SSHCommonArgs()...)
+	sshArgs = append(sshArgs, host.SSHTarget(), "python3 -c "+ShellQuote(pyScript))
+	cmd := exec.CommandContext(ctx, "ssh", sshArgs...)
+	cmd.Stdin = bytes.NewReader(payload)
+	var stdout bytes.Buffer
+	cmd.Stdout = &stdout
+	if err := cmd.Run(); err != nil {
+		return missing
+	}
+	for _, line := range strings.Split(stdout.String(), "\n") {
+		line = strings.TrimRight(line, "\r")
+		if strings.HasPrefix(line, "0\t") {
+			missing[line[2:]] = true
+		}
+	}
+	return missing
+}
+
 // ScanHosts discovers folders and git repos across selected hosts (all hosts if hostIDs is empty).
 func ScanHosts(ctx context.Context, store *Store, hostIDs []int64) (ScanResult, error) {
 	snapshot, err := store.Snapshot()
@@ -262,6 +371,11 @@ func ScanHosts(ctx context.Context, store *Store, hostIDs []int64) (ScanResult, 
 	}
 	var allDiscovered []DiscoveredDir
 	hostStatuses := []ScanHostStatus{}
+	cleanHosts := []Host{}
+	hostNameByID := map[int64]string{}
+	for _, h := range snapshot.Hosts {
+		hostNameByID[h.ID] = h.Name
+	}
 
 	for _, host := range snapshot.Hosts {
 		if len(filter) > 0 && !filter[host.ID] {
@@ -284,7 +398,7 @@ func ScanHosts(ctx context.Context, store *Store, hostIDs []int64) (ScanResult, 
 			if host.Kind == HostKindLocal {
 				found, scanErr = scanLocalRoot(host, root)
 			} else {
-				scanCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
+				scanCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 				found, scanErr = scanRemoteRoot(scanCtx, host, root)
 				cancel()
 				if scanErr == nil && len(found) > 0 {
@@ -292,7 +406,7 @@ func ScanHosts(ctx context.Context, store *Store, hostIDs []int64) (ScanResult, 
 					for _, d := range found {
 						pmap[d.Path] = d.Name
 					}
-					dctx, dcancel := context.WithTimeout(ctx, 20*time.Second)
+					dctx, dcancel := context.WithTimeout(ctx, 30*time.Second)
 					descs := ExtractRemoteDescriptions(dctx, host, pmap)
 					dcancel()
 					for i := range found {
@@ -311,16 +425,63 @@ func ScanHosts(ctx context.Context, store *Store, hostIDs []int64) (ScanResult, 
 		}
 		if len(errs) > 0 {
 			status.Error = strings.Join(errs, "; ")
+		} else {
+			cleanHosts = append(cleanHosts, host)
 		}
 		hostStatuses = append(hostStatuses, status)
 	}
 
-	items := BuildScanPlan(snapshot.Projects, allDiscovered)
-	return ScanResult{Hosts: hostStatuses, Items: items}, nil
+	// Only probe existing DB paths on hosts whose scan succeeded with zero errors (never false-positive on offline/permission-denied hosts).
+	missingLocs := map[string]bool{}
+	if len(cleanHosts) > 0 {
+		pathsByHost := map[int64][]string{}
+		seenPath := map[string]bool{}
+		for _, p := range snapshot.Projects {
+			for _, loc := range p.Locations {
+				lk := fmt.Sprintf("%d|%s", loc.HostID, loc.Path)
+				if seenPath[lk] {
+					continue
+				}
+				seenPath[lk] = true
+				pathsByHost[loc.HostID] = append(pathsByHost[loc.HostID], loc.Path)
+			}
+		}
+		for _, host := range cleanHosts {
+			paths := pathsByHost[host.ID]
+			if len(paths) == 0 {
+				continue
+			}
+			if host.Kind == HostKindLocal {
+				for _, p := range paths {
+					fi, statErr := os.Stat(p)
+					if os.IsNotExist(statErr) || (statErr == nil && !fi.IsDir()) {
+						missingLocs[fmt.Sprintf("%d|%s", host.ID, p)] = true
+					}
+				}
+			} else {
+				pctx, pcancel := context.WithTimeout(ctx, 15*time.Second)
+				remMissing := checkRemotePathsExist(pctx, host, paths)
+				pcancel()
+				for p := range remMissing {
+					missingLocs[fmt.Sprintf("%d|%s", host.ID, p)] = true
+				}
+			}
+		}
+	}
+
+	items, staleLocs := BuildScanPlanWithLiveness(snapshot.Projects, allDiscovered, missingLocs, hostNameByID)
+	return ScanResult{Hosts: hostStatuses, Items: items, StaleLocations: staleLocs}, nil
 }
 
 // BuildScanPlan merges cross-machine discoveries and compares them against existing projects.
 func BuildScanPlan(existingProjects []Project, discovered []DiscoveredDir) []ScanItem {
+	items, _ := BuildScanPlanWithLiveness(existingProjects, discovered, nil, nil)
+	return items
+}
+
+// BuildScanPlanWithLiveness reconciles discoveries against existing projects and missing path probes,
+// turning moved folders into in-place Relocate proposals and reporting remaining dead paths as StaleLocations.
+func BuildScanPlanWithLiveness(existingProjects []Project, discovered []DiscoveredDir, missingLocs map[string]bool, hostNameByID map[int64]string) ([]ScanItem, []StaleLocation) {
 	type cluster struct {
 		key         string
 		name        string
@@ -431,10 +592,22 @@ func BuildScanPlan(existingProjects []Project, discovered []DiscoveredDir) []Sca
 		if !ok {
 			displayName := d.Name
 			if d.GitKey != "" {
-				// Prefer the repo name from Git URL when cross-machine folder names differ (e.g., acme vs acme_api).
+				// Prefer the repo name from Git URL when cross-machine folder names differ (e.g., acme vs acme_api),
+				// while preserving intermediate category prefixes (e.g. apps/portal vs hub/portal) to avoid collisions.
 				parts := strings.Split(d.GitKey, "/")
 				if repoName := parts[len(parts)-1]; repoName != "" {
-					displayName = repoName
+					if slash := strings.LastIndex(d.Name, "/"); slash >= 0 {
+						prefixDir := d.Name[:slash]
+						lowRepo := strings.ToLower(repoName)
+						lowPref := strings.ToLower(strings.ReplaceAll(prefixDir, "/", "-"))
+						if strings.HasPrefix(lowRepo, lowPref+"-") || strings.HasPrefix(lowRepo, lowPref+"_") {
+							displayName = repoName
+						} else {
+							displayName = prefixDir + "/" + repoName
+						}
+					} else {
+						displayName = repoName
+					}
 				}
 			}
 			c = &cluster{
@@ -462,9 +635,28 @@ func BuildScanPlan(existingProjects []Project, discovered []DiscoveredDir) []Sca
 	// Match parent clusters to existing projects first so child clusters know existing parent IDs.
 	matchedParentID := map[string]int64{}
 	matchedParentSlug := map[string]string{}
+	reconciledMissing := map[string]bool{}
+	claimedMissing := map[string]bool{}
+
+	hasMissingOnSameHost := func(p Project, locs []DiscoveredDir) bool {
+		if len(missingLocs) == 0 {
+			return false
+		}
+		hostSet := map[int64]bool{}
+		for _, l := range locs {
+			hostSet[l.HostID] = true
+		}
+		for _, el := range p.Locations {
+			if hostSet[el.HostID] && missingLocs[fmt.Sprintf("%d|%s", el.HostID, el.Path)] {
+				return true
+			}
+		}
+		return false
+	}
 
 	buildItem := func(c *cluster) ScanItem {
 		var matched *Project
+		relocateParent := false
 		for _, loc := range c.locs {
 			if p, ok := existingByLoc[fmt.Sprintf("%d|%s", loc.HostID, loc.Path)]; ok {
 				cp := p
@@ -474,13 +666,17 @@ func BuildScanPlan(existingProjects []Project, discovered []DiscoveredDir) []Sca
 		}
 		if matched == nil && c.gitKey != "" {
 			if p, ok := existingByGit[c.gitKey]; ok {
-				// Only reuse git match if parent relationship is compatible.
+				// Prefer same-hierarchy match; allow cross-hierarchy relocation when the old path on the same host is confirmed missing.
 				if c.parentKey == "" && p.ParentID == nil {
 					cp := p
 					matched = &cp
 				} else if c.parentKey != "" && p.ParentID != nil && matchedParentID[c.parentKey] == *p.ParentID {
 					cp := p
 					matched = &cp
+				} else if hasMissingOnSameHost(p, c.locs) {
+					cp := p
+					matched = &cp
+					relocateParent = true
 				}
 			}
 		}
@@ -503,16 +699,17 @@ func BuildScanPlan(existingProjects []Project, discovered []DiscoveredDir) []Sca
 		}
 
 		item := ScanItem{
-			Key:         c.key,
-			Slug:        c.slug,
-			Name:        c.name,
-			ParentKey:   c.parentKey,
-			ParentSlug:  c.parentSlug,
-			ParentName:  c.parentName,
-			GitURL:      c.gitURL,
-			GitKey:      c.gitKey,
-			Description: c.description,
-			HasChildren: hasChildrenByParentKey[c.key],
+			Key:            c.key,
+			Slug:           c.slug,
+			Name:           c.name,
+			ParentKey:      c.parentKey,
+			ParentSlug:     c.parentSlug,
+			ParentName:     c.parentName,
+			GitURL:         c.gitURL,
+			GitKey:         c.gitKey,
+			Description:    c.description,
+			RelocateParent: relocateParent,
+			HasChildren:    hasChildrenByParentKey[c.key],
 		}
 		if c.parentKey != "" && matchedParentSlug[c.parentKey] != "" {
 			item.ParentSlug = matchedParentSlug[c.parentKey]
@@ -521,8 +718,9 @@ func BuildScanPlan(existingProjects []Project, discovered []DiscoveredDir) []Sca
 			}
 		}
 
-		// Deduplicate locations in cluster.
+		// Deduplicate locations in cluster and detect in-place path relocations on the same host.
 		existingLocSet := map[string]bool{}
+		missingByHost := map[int64][]string{}
 		if matched != nil {
 			item.ExistingProjectID = matched.ID
 			item.Slug = matched.Slug
@@ -532,12 +730,17 @@ func BuildScanPlan(existingProjects []Project, discovered []DiscoveredDir) []Sca
 				matchedParentSlug[c.key] = matched.Slug
 			}
 			for _, loc := range matched.Locations {
-				existingLocSet[fmt.Sprintf("%d|%s", loc.HostID, loc.Path)] = true
+				lk := fmt.Sprintf("%d|%s", loc.HostID, loc.Path)
+				existingLocSet[lk] = true
+				if missingLocs[lk] && !claimedMissing[lk] {
+					missingByHost[loc.HostID] = append(missingByHost[loc.HostID], loc.Path)
+				}
 			}
 		}
 
 		seenLoc := map[string]bool{}
 		newLocCount := 0
+		relocateCount := 0
 		for _, loc := range c.locs {
 			lk := fmt.Sprintf("%d|%s", loc.HostID, loc.Path)
 			if seenLoc[lk] {
@@ -545,14 +748,23 @@ func BuildScanPlan(existingProjects []Project, discovered []DiscoveredDir) []Sca
 			}
 			seenLoc[lk] = true
 			isNew := !existingLocSet[lk]
-			if isNew {
+			relocateFrom := ""
+			if isNew && len(missingByHost[loc.HostID]) > 0 {
+				relocateFrom = missingByHost[loc.HostID][0]
+				missingByHost[loc.HostID] = missingByHost[loc.HostID][1:]
+				oldKey := fmt.Sprintf("%d|%s", loc.HostID, relocateFrom)
+				claimedMissing[oldKey] = true
+				reconciledMissing[oldKey] = true
+				relocateCount++
+			} else if isNew {
 				newLocCount++
 			}
 			item.Locations = append(item.Locations, ScanLocationProposal{
-				HostID:   loc.HostID,
-				HostName: loc.HostName,
-				Path:     loc.Path,
-				IsNew:    isNew,
+				HostID:       loc.HostID,
+				HostName:     loc.HostName,
+				Path:         loc.Path,
+				IsNew:        isNew,
+				RelocateFrom: relocateFrom,
 			})
 		}
 
@@ -560,6 +772,8 @@ func BuildScanPlan(existingProjects []Project, discovered []DiscoveredDir) []Sca
 		needsDescBackfill := matched != nil && matched.Description == "" && c.description != ""
 		if matched == nil {
 			item.Action = "create"
+		} else if relocateCount > 0 || relocateParent {
+			item.Action = "relocate"
 		} else if newLocCount > 0 || needsGitBackfill || needsDescBackfill {
 			item.Action = "merge"
 		} else {
@@ -589,7 +803,39 @@ func BuildScanPlan(existingProjects []Project, discovered []DiscoveredDir) []Sca
 			items = append(items, buildItem(sc))
 		}
 	}
-	return items
+
+	// Collect remaining unreconciled missing paths as StaleLocations for explicit user review.
+	staleLocs := []StaleLocation{}
+	if len(missingLocs) > 0 {
+		for _, p := range existingProjects {
+			for _, loc := range p.Locations {
+				lk := fmt.Sprintf("%d|%s", loc.HostID, loc.Path)
+				if !missingLocs[lk] || reconciledMissing[lk] {
+					continue
+				}
+				hName := ""
+				if hostNameByID != nil {
+					hName = hostNameByID[loc.HostID]
+				}
+				staleLocs = append(staleLocs, StaleLocation{
+					LocationID:  loc.ID,
+					ProjectID:   p.ID,
+					ProjectSlug: p.Slug,
+					ProjectName: p.Name,
+					HostID:      loc.HostID,
+					HostName:    hName,
+					Path:        loc.Path,
+				})
+			}
+		}
+		sort.Slice(staleLocs, func(i, j int) bool {
+			if staleLocs[i].HostName != staleLocs[j].HostName {
+				return staleLocs[i].HostName < staleLocs[j].HostName
+			}
+			return strings.ToLower(staleLocs[i].ProjectSlug) < strings.ToLower(staleLocs[j].ProjectSlug)
+		})
+	}
+	return items, staleLocs
 }
 
 type ImportRequest struct {
@@ -599,10 +845,11 @@ type ImportRequest struct {
 }
 
 type ImportSummary struct {
-	CreatedProjects int `json:"createdProjects"`
-	MergedProjects  int `json:"mergedProjects"`
-	AddedLocations  int `json:"addedLocations"`
-	UpdatedGitURLs  int `json:"updatedGitUrls"`
+	CreatedProjects    int `json:"createdProjects"`
+	MergedProjects     int `json:"mergedProjects"`
+	AddedLocations     int `json:"addedLocations"`
+	RelocatedLocations int `json:"relocatedLocations"`
+	UpdatedGitURLs     int `json:"updatedGitUrls"`
 }
 
 func ApplyScanImport(store *Store, req ImportRequest) (ImportSummary, error) {
@@ -641,11 +888,30 @@ func ApplyScanImport(store *Store, req ImportRequest) (ImportSummary, error) {
 			if err == nil {
 				merged := false
 				for _, loc := range item.Locations {
+					if loc.RelocateFrom != "" {
+						if updated, err := store.RelocateProjectLocation(existing.ID, loc.HostID, loc.RelocateFrom, loc.Path); err == nil && updated {
+							summary.RelocatedLocations++
+							merged = true
+							continue
+						}
+					}
 					if !loc.IsNew {
 						continue
 					}
 					if err := store.AddProjectLocation(existing.ID, loc.HostID, loc.Path, ""); err == nil {
 						summary.AddedLocations++
+						merged = true
+					}
+				}
+				if item.RelocateParent {
+					var newParentID *int64
+					if item.ParentKey != "" {
+						if pid := parentIDByKey[item.ParentKey]; pid > 0 {
+							cp := pid
+							newParentID = &cp
+						}
+					}
+					if err := store.UpdateProjectParent(existing.ID, newParentID); err == nil {
 						merged = true
 					}
 				}

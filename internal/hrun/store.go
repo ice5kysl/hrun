@@ -17,7 +17,7 @@ import (
 )
 
 // Version can be overridden at build time via -ldflags "-X github.com/ice5kysl/hrun/internal/hrun.Version=v2.1.0".
-var Version = "v2.1.0"
+var Version = "v2.1.1"
 
 const (
 	HostKindLocal = "local"
@@ -1812,6 +1812,77 @@ func (s *Store) AddProjectLocation(projectID, hostID int64, path, harnessOverrid
 		projectID, hostID, path, strings.TrimSpace(harnessOverride),
 	)
 	return err
+}
+
+// RelocateProjectLocation updates an existing stale path on (projectID, hostID) to newPath in place,
+// preserving project metadata (stars, tags, group, launch logs, and harness_override).
+func (s *Store) RelocateProjectLocation(projectID, hostID int64, oldPath, newPath string) (bool, error) {
+	oldPath = strings.TrimSpace(oldPath)
+	newPath = strings.TrimSpace(newPath)
+	if oldPath != "/" {
+		oldPath = strings.TrimRight(oldPath, "/")
+	}
+	if newPath != "/" {
+		newPath = strings.TrimRight(newPath, "/")
+	}
+	if !strings.HasPrefix(newPath, "/") || oldPath == "" || oldPath == newPath {
+		return false, nil
+	}
+	// If newPath already exists on this project/host, simply delete the stale oldPath to deduplicate.
+	var exists int
+	if err := s.db.QueryRow(
+		"SELECT COUNT(*) FROM project_locations WHERE project_id = ? AND host_id = ? AND path = ?",
+		projectID, hostID, newPath,
+	).Scan(&exists); err == nil && exists > 0 {
+		res, err := s.db.Exec(
+			"DELETE FROM project_locations WHERE project_id = ? AND host_id = ? AND path = ?",
+			projectID, hostID, oldPath,
+		)
+		if err != nil {
+			return false, err
+		}
+		n, _ := res.RowsAffected()
+		return n > 0, nil
+	}
+	res, err := s.db.Exec(
+		"UPDATE project_locations SET path = ? WHERE project_id = ? AND host_id = ? AND path = ?",
+		newPath, projectID, hostID, oldPath,
+	)
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	if n > 0 {
+		_, _ = s.db.Exec("UPDATE projects SET updated_at = CURRENT_TIMESTAMP WHERE id = ?", projectID)
+		return true, nil
+	}
+	return false, nil
+}
+
+func (s *Store) UpdateProjectParent(projectID int64, parentID *int64) error {
+	if parentID != nil && *parentID == projectID {
+		return nil
+	}
+	_, err := s.db.Exec(
+		"UPDATE projects SET parent_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+		parentID, projectID,
+	)
+	return err
+}
+
+func (s *Store) DeleteProjectLocationByID(locationID int64) error {
+	if locationID <= 0 {
+		return NewAPIError(http.StatusBadRequest, "无效的路径 ID")
+	}
+	res, err := s.db.Exec("DELETE FROM project_locations WHERE id = ?", locationID)
+	if err != nil {
+		return err
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return NewAPIError(http.StatusNotFound, "路径记录不存在")
+	}
+	return nil
 }
 
 func (s *Store) UpdateProjectGitURL(projectID int64, gitURL string) error {

@@ -832,7 +832,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	if launchedProjectID > 0 {
+	if launchedProjectID > 0 && os.Getenv("HRUN_NO_LOG") != "1" {
 		store.RecordLaunch(launchedProjectID, target.Host.ID, target.Harness, "cli")
 	}
 	if err := hrun.RunSession(target); err != nil {

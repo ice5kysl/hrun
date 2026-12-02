@@ -230,7 +230,7 @@ func (a *WebApp) stopPreviousFile(rtFile string) error {
 }
 
 func isSPARoute(path string) bool {
-	if path == "/" || path == "/index.html" || path == "/projects" || path == "/groups" || path == "/tags" || path == "/hosts" || path == "/harnesses" || path == "/scan" || path == "/analytics" || path == "/about" {
+	if path == "/" || path == "/index.html" || path == "/projects" || path == "/groups" || path == "/tags" || path == "/hosts" || path == "/harnesses" || path == "/scan" || path == "/analytics" || path == "/changelog" || path == "/about" {
 		return true
 	}
 	for _, prefix := range []string{"/projects/", "/groups/", "/hosts/"} {
@@ -1336,6 +1336,29 @@ func (a *WebApp) handleScanImport(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, summary)
 }
 
+func (a *WebApp) handleLocation(w http.ResponseWriter, r *http.Request) {
+	if !a.requireToken(w, r) {
+		return
+	}
+	if r.Method != http.MethodDelete {
+		writeError(w, NewAPIError(http.StatusMethodNotAllowed, "请求方法不支持"))
+		return
+	}
+	id, err := strconv.ParseInt(strings.TrimPrefix(r.URL.Path, "/api/locations/"), 10, 64)
+	if err != nil || id <= 0 {
+		writeError(w, NewAPIError(http.StatusBadRequest, "无效的路径 ID"))
+		return
+	}
+	a.mu.Lock()
+	err = a.store.DeleteProjectLocationByID(id)
+	a.mu.Unlock()
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
 func (a *WebApp) handleShutdown(w http.ResponseWriter, r *http.Request) {
 	if !a.requireToken(w, r) {
 		return
@@ -1377,6 +1400,7 @@ func (a *WebApp) Routes() http.Handler {
 	mux.HandleFunc("/api/launch", a.handleLaunch)
 	mux.HandleFunc("/api/scan", a.handleScan)
 	mux.HandleFunc("/api/scan/import", a.handleScanImport)
+	mux.HandleFunc("/api/locations/", a.handleLocation)
 	mux.HandleFunc("/api/shutdown", a.handleShutdown)
 	return mux
 }

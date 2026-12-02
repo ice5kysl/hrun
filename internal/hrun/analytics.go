@@ -41,16 +41,17 @@ type HostStat struct {
 }
 
 type GroupStat struct {
-	GroupID         *int64 `json:"groupId"`
-	GroupName       string `json:"groupName"`
-	TopCount        int    `json:"topCount"`
-	SubCount        int    `json:"subCount"`
-	TotalCount      int    `json:"totalCount"`
-	MultiHostCnt    int    `json:"multiHostCount"`
-	WithGitCount    int    `json:"withGitCount"`
-	WithDescCount   int    `json:"withDescCount"`
-	StarredCount    int    `json:"starredCount"`
-	DeprecatedCount int    `json:"deprecatedCount"`
+	GroupID          *int64 `json:"groupId"`
+	GroupName        string `json:"groupName"`
+	TopCount         int    `json:"topCount"`
+	SubCount         int    `json:"subCount"`
+	TotalCount       int    `json:"totalCount"`
+	MultiHostCnt     int    `json:"multiHostCount"`
+	WithGitCount     int    `json:"withGitCount"`
+	GitEligibleCount int    `json:"gitEligibleCount"`
+	WithDescCount    int    `json:"withDescCount"`
+	StarredCount     int    `json:"starredCount"`
+	DeprecatedCount  int    `json:"deprecatedCount"`
 }
 
 type HarnessStat struct {
@@ -292,6 +293,7 @@ func (s *Store) ComputeAnalytics() (AnalyticsReport, error) {
 			overview.WithGitCount++
 			if gs != nil {
 				gs.WithGitCount++
+				gs.GitEligibleCount++
 			}
 			provider := "other"
 			if p.GitKey != "" {
@@ -304,6 +306,9 @@ func (s *Store) ComputeAnalytics() (AnalyticsReport, error) {
 			gitProviderMap[provider]++
 		} else if !parentHasChildGit[p.ID] {
 			overview.MissingGitCount++
+			if gs != nil {
+				gs.GitEligibleCount++
+			}
 			if len(missingGitList) < 30 {
 				missingGitList = append(missingGitList, ProjectAuditItem{
 					ID:        p.ID,
@@ -384,13 +389,23 @@ func (s *Store) ComputeAnalytics() (AnalyticsReport, error) {
 		}
 	}
 
-	// Launch log aggregations
+	// Launch log aggregations (parse SQLite UTC timestamps into local timezone for accurate daily bucketing)
 	launchByProject := map[int64]int{}
 	lastLaunchByProject := map[int64]string{}
 	dailyMap := map[string]int{}
 	recentLaunches := []RecentLaunchEvent{}
 
-	cutoff7d := time.Now().UTC().AddDate(0, 0, -7).Format("2006-01-02 15:04:05")
+	nowLocal := time.Now()
+	cutoff7dTime := nowLocal.AddDate(0, 0, -7)
+	parseLaunchTime := func(raw string) (time.Time, bool) {
+		for _, layout := range []string{"2006-01-02 15:04:05", time.RFC3339, "2006-01-02T15:04:05Z"} {
+			if parsed, err := time.ParseInLocation(layout, raw, time.UTC); err == nil {
+				return parsed.In(time.Local), true
+			}
+		}
+		return time.Time{}, false
+	}
+
 	rows, err := s.db.Query(`
 		SELECT id, COALESCE(project_id, 0), COALESCE(host_id, 0), harness, source, launched_at
 		FROM launch_logs
@@ -405,11 +420,20 @@ func (s *Store) ComputeAnalytics() (AnalyticsReport, error) {
 				continue
 			}
 			overview.TotalLaunches++
-			if launchedAt >= cutoff7d {
-				overview.LaunchesLast7d++
-			}
-			if len(launchedAt) >= 10 {
-				dailyMap[launchedAt[:10]]++
+			displayTime := launchedAt
+			if ts, ok := parseLaunchTime(launchedAt); ok {
+				if !ts.Before(cutoff7dTime) {
+					overview.LaunchesLast7d++
+				}
+				dailyMap[ts.Format("2006-01-02")]++
+				displayTime = ts.Format("2006-01-02 15:04:05")
+			} else {
+				if launchedAt >= cutoff7dTime.UTC().Format("2006-01-02 15:04:05") {
+					overview.LaunchesLast7d++
+				}
+				if len(launchedAt) >= 10 {
+					dailyMap[launchedAt[:10]]++
+				}
 			}
 			if hs, ok := hostStatMap[hid]; ok {
 				hs.LaunchCount++
@@ -420,7 +444,7 @@ func (s *Store) ComputeAnalytics() (AnalyticsReport, error) {
 			if pid > 0 {
 				launchByProject[pid]++
 				if _, ok := lastLaunchByProject[pid]; !ok {
-					lastLaunchByProject[pid] = launchedAt
+					lastLaunchByProject[pid] = displayTime
 				}
 			}
 			if len(recentLaunches) < 15 {
@@ -434,17 +458,16 @@ func (s *Store) ComputeAnalytics() (AnalyticsReport, error) {
 					HostName:    h.Name,
 					Harness:     harness,
 					Source:      source,
-					LaunchedAt:  launchedAt,
+					LaunchedAt:  displayTime,
 				})
 			}
 		}
 	}
 
-	// Build 14-day trend
-	now := time.Now().UTC()
+	// Build 14-day trend in local timezone
 	dailyTrend := make([]DailyLaunchPoint, 0, 14)
 	for i := 13; i >= 0; i-- {
-		d := now.AddDate(0, 0, -i).Format("2006-01-02")
+		d := nowLocal.AddDate(0, 0, -i).Format("2006-01-02")
 		dailyTrend = append(dailyTrend, DailyLaunchPoint{Date: d, Count: dailyMap[d]})
 	}
 

@@ -1690,6 +1690,126 @@
     .audit-item:last-child { border-bottom: 0; }
     .trend-svg { width: 100%; height: 156px; display: block; }
 
+    /* Changelog View */
+    .cl-shell { max-width: 860px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+    .cl-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      padding: 18px 22px;
+      border-radius: 12px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+      box-shadow: var(--shadow-surface);
+    }
+    .cl-header-title { font-size: 16px; font-weight: 620; color: var(--text-primary); display: flex; align-items: center; gap: 9px; }
+    .cl-header-sub { margin-top: 4px; font-size: 12.5px; color: var(--text-tertiary); line-height: 1.55; }
+    .cl-timeline { display: flex; flex-direction: column; gap: 14px; }
+    .cl-entry {
+      border-radius: 12px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+      overflow: hidden;
+      box-shadow: var(--shadow-surface);
+    }
+    .cl-entry.is-latest { border-color: rgba(40, 204, 24, 0.35); }
+    .cl-entry-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 13px 20px;
+      border-bottom: 1px solid var(--border-subtle);
+      background: var(--bg-surface-head);
+    }
+    .cl-entry-left { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+    .cl-ver {
+      font-family: var(--font-mono);
+      font-size: 13.5px;
+      font-weight: 650;
+      color: var(--text-primary);
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-default);
+    }
+    .cl-entry.is-latest .cl-ver {
+      color: var(--accent);
+      border-color: rgba(40, 204, 24, 0.38);
+      background: rgba(40, 204, 24, 0.08);
+    }
+    .cl-title { font-size: 13.5px; font-weight: 560; color: var(--text-primary); }
+    .cl-date { font-family: var(--font-mono); font-size: 11.5px; color: var(--text-quaternary); }
+    .cl-entry-body { padding: 14px 20px 16px; display: flex; flex-direction: column; gap: 10px; }
+    .cl-summary { font-size: 12.5px; color: var(--text-tertiary); line-height: 1.6; }
+    .cl-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+    .cl-item { display: flex; align-items: flex-start; gap: 9px; font-size: 12.8px; color: var(--text-secondary); line-height: 1.55; }
+    .cl-badge {
+      flex-shrink: 0;
+      margin-top: 2px;
+      font-size: 10.5px;
+      font-weight: 560;
+      padding: 1px 6px;
+      border-radius: 4px;
+      letter-spacing: 0.01em;
+    }
+    .cl-badge[data-kind="added"] { background: rgba(40, 204, 24, 0.13); color: #1ea812; }
+    [data-theme="dark"] .cl-badge[data-kind="added"] { color: #54e846; }
+    .cl-badge[data-kind="improved"] { background: rgba(14, 165, 233, 0.13); color: #0284c7; }
+    [data-theme="dark"] .cl-badge[data-kind="improved"] { color: #38bdf8; }
+    .cl-badge[data-kind="fixed"] { background: rgba(245, 158, 11, 0.14); color: #b45309; }
+    [data-theme="dark"] .cl-badge[data-kind="fixed"] { color: #fbbf24; }
+
+    .tag-relocate {
+      background: rgba(245, 158, 11, 0.14);
+      border-color: rgba(245, 158, 11, 0.35);
+      color: #b45309;
+    }
+    [data-theme="dark"] .tag-relocate { color: #fbbf24; }
+    .scan-relocate-diff {
+      margin-top: 3px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-tertiary);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
+      overflow-wrap: anywhere;
+    }
+    .scan-relocate-old { text-decoration: line-through; color: var(--text-quaternary); }
+    .scan-relocate-new { color: var(--accent); font-weight: 520; }
+    .scan-stale-box {
+      margin-top: 16px;
+      border: 1px solid rgba(245, 158, 11, 0.32);
+      border-radius: 10px;
+      background: var(--bg-surface);
+      overflow: hidden;
+    }
+    .scan-stale-head {
+      padding: 10px 14px;
+      background: rgba(245, 158, 11, 0.08);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .scan-stale-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 14px;
+      border-bottom: 1px solid var(--border-subtle);
+      font-size: 12.5px;
+    }
+    .scan-stale-row:last-child { border-bottom: 0; }
+
     /* About View */
     .about-shell { max-width: 920px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
     .about-hero {
@@ -2499,6 +2619,12 @@
               <span class="nav-item-text" data-i18n="nav.analytics">数据分析</span>
             </span>
           </button>
+          <button class="nav-item" id="nav-changelog" type="button">
+            <span class="nav-item-main">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M3.2 4.2h9.6M3.2 8h9.6M3.2 11.8h6.2" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/><circle cx="12.2" cy="11.8" r="1.4" fill="currentColor"/></svg>
+              <span class="nav-item-text" data-i18n="nav.changelog">更新日志</span>
+            </span>
+          </button>
           <button class="nav-item" id="nav-about" type="button">
             <span class="nav-item-main">
               <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="5.6" stroke="currentColor" stroke-width="1.3"/><path d="M8 7.4v3.4M8 5.2h.01" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
@@ -2564,6 +2690,7 @@
           <button class="chip" id="mobile-hosts" type="button" data-i18n="nav.hosts">端与机器</button>
           <button class="chip" id="mobile-harnesses" type="button">Harness</button>
           <button class="chip" id="mobile-analytics" type="button" data-i18n="nav.analytics">数据分析</button>
+          <button class="chip" id="mobile-changelog" type="button" data-i18n="nav.changelog">更新日志</button>
           <button class="chip" id="mobile-about" type="button" data-i18n="nav.about">关于</button>
         </div>
 
@@ -2643,6 +2770,11 @@
         <!-- Analytics View -->
         <section id="analytics-view" hidden>
           <div id="analytics-content"></div>
+        </section>
+
+        <!-- Changelog View -->
+        <section id="changelog-view" hidden>
+          <div id="changelog-content"></div>
         </section>
 
         <!-- About View -->
@@ -3092,7 +3224,17 @@
         "nav.hosts": "端与机器",
         "nav.scan": "目录扫描导入",
         "nav.analytics": "数据分析",
+        "nav.changelog": "更新日志",
         "nav.about": "关于",
+        "an.endpointsTotal": "{projects} 项目 · {locs} 端路径",
+        "changelog.title": "版本更新日志",
+        "changelog.subtitle": "记录每个正式版本的核心能力与关键修复，保持克制的语义化发版节奏。",
+        "changelog.count": "{count} 个版本",
+        "changelog.latest": "当前版本",
+        "changelog.githubReleases": "GitHub Releases ↗",
+        "changelog.added": "新增",
+        "changelog.improved": "优化",
+        "changelog.fixed": "修复",
         "nav.groups": "项目分组",
         "nav.tags": "标签",
         "nav.byHost": "按端筛选",
@@ -3245,7 +3387,13 @@
         "scan.badgeCreate": "新增项目",
         "scan.badgeCreateChild": "新增子项目",
         "scan.badgeMerge": "归并补充",
+        "scan.badgeRelocate": "迁移路径",
         "scan.badgeExists": "已收录",
+        "scan.relocateParent": "同步调整层级",
+        "scan.staleTitle": "发现失效路径（磁盘目录已不存在）",
+        "scan.staleSub": "不会自动删除，可编辑重指路径或手动移除失效端目录。",
+        "scan.staleRemove": "移除失效路径",
+        "scan.staleRemoved": "已移除失效路径",
         "analytics.count": "{count} 项",
         "analytics.empty": "暂无分析数据",
         "analytics.kpiTotal": "项目总规模",
@@ -3388,6 +3536,7 @@
         "toast.scanPickHost": "请至少勾选一个已配置代码根目录的端",
         "toast.scanPickItem": "请先勾选要导入的项目",
         "toast.scanImported": "导入完成：新增 {created} 个项目，归并 {merged} 项，补充 {locs} 个端目录",
+        "toast.scanImportedRelocated": "导入完成：新增 {created}，迁移路径 {relocated}，归并 {merged}，新增目录 {locs}",
         "toast.copiedUrl": "已复制当前页面链接",
         "toast.copiedCmd": "已复制命令：{cmd}",
         "toast.copiedGit": "已复制 Git 地址",
@@ -3683,7 +3832,17 @@
         "nav.hosts": "Endpoints",
         "nav.scan": "Scan & Import",
         "nav.analytics": "Analytics",
+        "nav.changelog": "Changelog",
         "nav.about": "About",
+        "an.endpointsTotal": "{projects} projects · {locs} locs",
+        "changelog.title": "Release Changelog",
+        "changelog.subtitle": "Core features, refinements, and fixes across releases — paced calmly with semantic versioning.",
+        "changelog.count": "{count} releases",
+        "changelog.latest": "Current",
+        "changelog.githubReleases": "GitHub Releases ↗",
+        "changelog.added": "Added",
+        "changelog.improved": "Improved",
+        "changelog.fixed": "Fixed",
         "nav.groups": "Groups",
         "nav.tags": "Tags",
         "nav.byHost": "By Endpoint",
@@ -3836,7 +3995,13 @@
         "scan.badgeCreate": "New",
         "scan.badgeCreateChild": "New Sub",
         "scan.badgeMerge": "Merge",
+        "scan.badgeRelocate": "Relocate",
         "scan.badgeExists": "Tracked",
+        "scan.relocateParent": "Update hierarchy",
+        "scan.staleTitle": "Stale Paths (Folder No Longer Exists)",
+        "scan.staleSub": "Never auto-deleted. Re-point the path in Edit or remove the stale endpoint path.",
+        "scan.staleRemove": "Remove Path",
+        "scan.staleRemoved": "Stale path removed",
         "analytics.count": "{count} items",
         "analytics.empty": "No analytics data yet",
         "analytics.kpiTotal": "Total Projects",
@@ -3979,6 +4144,7 @@
         "toast.scanPickHost": "Select at least one endpoint with configured scan roots",
         "toast.scanPickItem": "Select at least one item to import",
         "toast.scanImported": "Imported: {created} new, {merged} merged, {locs} location(s) added",
+        "toast.scanImportedRelocated": "Imported: {created} new, {relocated} relocated, {merged} merged, {locs} added",
         "toast.copiedUrl": "Copied current page URL",
         "toast.copiedCmd": "Copied command: {cmd}",
         "toast.copiedGit": "Copied Git URL",
@@ -4547,6 +4713,8 @@
         state.pendingDeepLink = { type: "scan" };
       } else if (parts[0] === "analytics") {
         state.view = "analytics";
+      } else if (parts[0] === "changelog") {
+        state.view = "changelog";
       } else if (parts[0] === "about") {
         state.view = "about";
       } else {
@@ -4599,6 +4767,8 @@
         path = "/harnesses";
       } else if (state.view === "analytics") {
         path = "/analytics";
+      } else if (state.view === "changelog") {
+        path = "/changelog";
       } else if (state.view === "about") {
         path = "/about";
       } else if (state.filterGroups.size === 1) {
@@ -7115,7 +7285,7 @@
         state.scanResult = res;
         state.scanCheckedKeys = new Set();
         (res.items || []).forEach(item => {
-          if (item.action === "create" || item.action === "merge") {
+          if (item.action === "create" || item.action === "merge" || item.action === "relocate") {
             state.scanCheckedKeys.add(item.key);
           }
         });
@@ -7153,11 +7323,20 @@
           })
         });
         await loadWorkspace(true);
-        showToast(t("toast.scanImported", {
-          created: summary.createdProjects,
-          merged: summary.mergedProjects,
-          locs: summary.addedLocations
-        }));
+        if ((summary.relocatedLocations || 0) > 0) {
+          showToast(t("toast.scanImportedRelocated", {
+            created: summary.createdProjects,
+            relocated: summary.relocatedLocations,
+            merged: summary.mergedProjects,
+            locs: summary.addedLocations
+          }));
+        } else {
+          showToast(t("toast.scanImported", {
+            created: summary.createdProjects,
+            merged: summary.mergedProjects,
+            locs: summary.addedLocations
+          }));
+        }
         // Re-run scan preview to reflect updated status
         await runDirectoryScan();
       } catch (error) {
@@ -7490,7 +7669,7 @@
       };
 
       // 3. Stacked Proportion Bar helper
-      const renderStackBlock = (label, items) => {
+      const renderStackBlock = (label, items, totalText = "") => {
         const sum = items.reduce((acc, it) => acc + it.value, 0);
         if (sum === 0) {
           return `
@@ -7502,7 +7681,7 @@
         }
         return `
           <div class="stack-block">
-            <div class="stack-head"><span>${escapeHTML(label)}</span><span class="mono">${sum}</span></div>
+            <div class="stack-head"><span>${escapeHTML(label)}</span><span class="mono">${escapeHTML(totalText || String(sum))}</span></div>
             <div class="stack-bar">
               ${items.map(it => {
                 const w = Math.max(2, (it.value / sum) * 100);
@@ -7708,7 +7887,7 @@
               <span class="mono" style="font-size:11px;color:var(--text-quaternary);">${escapeHTML(t("analytics.clickFilter"))}</span>
             </div>
             <div class="an-card-body">
-              ${renderStackBlock(t("an.endpointsMix"), hostStackItems)}
+              ${renderStackBlock(t("an.endpointsMix"), hostStackItems, t("an.endpointsTotal", { projects: ov.totalProjects, locs: hostStackItems.reduce((a, b) => a + b.value, 0) }))}
               ${renderStackBlock(t("an.harnessMix"), harnessStackItems)}
               ${renderStackBlock(t("an.gitSourceMix"), providerStackItems)}
             </div>
@@ -7863,7 +8042,8 @@
                 ${(data.byGroup || []).map((g, idx) => {
                   const color = g.groupId ? GROUP_PALETTE[idx % GROUP_PALETTE.length] : "#94a3b8";
                   const sharePct = Math.round((g.totalCount / totalProj) * 100);
-                  const gGitPct = g.totalCount > 0 ? Math.round(((g.withGitCount || 0) / g.totalCount) * 100) : 0;
+                  const gGitDenom = g.gitEligibleCount ?? g.totalCount;
+                  const gGitPct = gGitDenom > 0 ? Math.round(((g.withGitCount || 0) / gGitDenom) * 100) : 0;
                   const gDescPct = g.totalCount > 0 ? Math.round(((g.withDescCount || 0) / g.totalCount) * 100) : 0;
                   return `
                     <tr data-filter-group="${g.groupId ? g.groupId : "ungrouped"}">
@@ -7954,6 +8134,111 @@
       `;
     }
 
+    const CHANGELOG_ENTRIES = [
+      {
+        version: "v2.1.1",
+        date: "2026-12-02",
+        title: { zh: "远程 Ghostty 体验、深层工作区扫描、统计修复与更新日志", en: "Remote Ghostty UX, Nested Workspace Scan, Analytics Fixes & Changelog" },
+        summary: {
+          zh: "针对真实多机开发场景的集中质量修复与版本追踪增强。",
+          en: "Focused reliability and polish patch for real multi-host workflows, plus a built-in Changelog view."
+        },
+        changes: [
+          { kind: "fixed", zh: "修复远端 SSH 会话在 Ghostty 中无法触控板上滑滚屏及 Cmd+Backspace / Option+Backspace 快捷键失效问题：优先启用独立 tmux -L hrun（支持 mouse、5 万行回滚、extended-keys、剪贴板同步），并在 screen 兜底中配置 ti@:te@ 与 xterm-256color 自动降级。", en: "Fixed remote SSH sessions in Ghostty where trackpad scroll cycled prompt history and Cmd+Backspace / Option+Backspace failed: prefers an isolated tmux -L hrun socket (mouse, 50k scrollback, extended-keys, OSC 52 clipboard) with improved screen ti@:te@ and TERM=xterm-256color fallback." },
+          { kind: "fixed", zh: "修复多层级工作区容器（如 Yao.energy/{apps,pipelines,hub,case}/*）漏扫第 3–4 层子仓库的问题，自动保留分类前缀防重名冲突，同时跳过 .tmp 等隐藏目录。", en: "Fixed directory scanner missing depth 3–4 Git repos inside non-Git workspace containers (e.g. apps/, pipelines/, hub/), preserving category prefixes to prevent slug collisions while skipping hidden/cache folders." },
+          { kind: "fixed", zh: "修复数据分析 4 处统计偏差：消除 Web 远程启动的双倍计数、近 14 天趋势改用本地时区、统一顶栏与分组表的 Git 覆盖率口径、明确各端分布的独立项目数与端路径数。", en: "Fixed 4 Analytics discrepancies: prevented double-counted remote Web launches, bucketed 14-day trends in local timezone, unified Git coverage denominators across KPI and group table, and clarified multi-host endpoint counts." },
+          { kind: "added", zh: "扫描新增「路径迁移（Relocate）」与「失效路径（Stale）」对账：挪动文件夹（含跨层级挪进/移出工作区）时原地更新路径并完整保留星级/标签/分组/启动记录；无法匹配的死路径单独列出供手动编辑或一键移除，并优化 macOS 受保护目录的权限引导提示。", en: "Added smart Path Relocation & Stale Path reconciliation in Scan: moved folders (including cross-hierarchy moves) update in place while preserving stars, tags, groups, and launch history; unreconciled dead paths appear in a dedicated Stale Paths review panel, alongside clearer macOS permission hints." },
+          { kind: "added", zh: "新增本地「更新日志」页面（/changelog）与仓库 CHANGELOG.md，记录每个版本的核心变化。", en: "Added dedicated Changelog view (/changelog) and repository CHANGELOG.md to track release history cleanly." }
+        ]
+      },
+      {
+        version: "v2.1.0",
+        date: "2026-12-02",
+        title: { zh: "多机项目文件浏览、拖拽上传与极简图标交互", en: "Multi-Host File Browser, Drag & Drop Upload & Minimalist Icon Actions" },
+        summary: {
+          zh: "让不在 Git 中的本地资料（PDF、数据集、设计稿）也能跨机直达 AI 编程助手。",
+          en: "Manage non-Git assets (PDFs, datasets, specs) across Local Mac and remote SSH hosts right inside the project drawer."
+        },
+        changes: [
+          { kind: "added", zh: "项目抽屉内置多机文件浏览器：实时显示每项 Git 状态（已跟踪 / 已修改 / 未跟踪 / 已忽略），支持单文件下载、安全删除与一键复制路径（Shift+点击复制相对路径）。", en: "Added Multi-Host Project File Browser with live Git status badges (tracked, modified, untracked, ignored), single-file download, safe delete, and 1-click path copy (Shift+click for relative path)." },
+          { kind: "added", zh: "支持拖拽上传文件与多层文件夹到本机或远端 SSH 主机（单条 tar-over-SSH 管道），并支持一键初始化 _local-docs/（自动写入 .git/info/exclude 不污染仓库）。", en: "Added drag-and-drop upload for files and nested folders over a single tar-over-SSH pipe, plus 1-click _local-docs/ setup auto-appended to .git/info/exclude." },
+          { kind: "improved", zh: "重构项目/端抽屉与文件列表操作栏为悬停显示的极简 SVG 图标按钮 + 即时 Tooltip，并升级黑曜石黑 + 极客绿双窗品牌 Logo。", en: "Refined project, host, and file browser actions into hover-reveal minimalist SVG icon buttons with instant tooltips, alongside the refreshed Obsidian Black + Green double-window logo." }
+        ]
+      },
+      {
+        version: "v2.0.0",
+        date: "2026-12-01",
+        title: { zh: "多机控制面全面升级：跨机同步、健康分析与中英双语", en: "Multi-Host Control Plane: Cross-Machine Sync, Analytics & Bilingual UI" },
+        summary: {
+          zh: "从单机快速启动器演进为覆盖 Mac + 远端 SSH / GPU 节点的本地优先 AI 编程工作台。",
+          en: "Evolved into a complete local-first AI coding workspace spanning Local Mac and remote SSH/GPU hosts."
+        },
+        changes: [
+          { kind: "added", zh: "支持项目跨机一键拉取（Git clone 自动代理探测 / rsync 自动跳过 node_modules、.venv、target 等缓存目录）。", en: "Added 1-click cross-machine project pull via Git clone (with live proxy detection) or rsync (excluding build caches)." },
+          { kind: "added", zh: "新增一次性密码 SSH 免密初始化（推送本机 Ed25519 公钥并即时丢弃密码）、独立代理方案库与自动端口探测。", en: "Added one-time password SSH Ed25519 onboarding (password never persisted) and ordered VPN proxy profile auto-probing." },
+          { kind: "added", zh: "新增项目星级（1–5★）、状态生命周期（活跃 / 归档 / 待清理）、M:N 标签、README 简介自动提取、SVG 数据分析仪表盘及中英双语界面。", en: "Added 1–5★ priorities, active/archived/deprecated lifecycle statuses, M:N tags, automatic README description extraction, SVG Analytics dashboard, and full English/Chinese i18n." }
+        ]
+      },
+      {
+        version: "v1.0.0",
+        date: "2026-11-28",
+        title: { zh: "单文件 Go 启动器与本地 SQLite 索引初版", en: "Initial Single-Binary Go Launcher & Local SQLite Registry" },
+        summary: {
+          zh: "零 Electron、零云账号、零常驻后台的极简 Ghostty + AI Harness 启动体验。",
+          en: "Zero-Electron, zero-cloud, zero-daemon Ghostty launcher for AI coding agents."
+        },
+        changes: [
+          { kind: "added", zh: "15 MB 无 CGO 单文件 Go 二进制（<10 ms CLI 启动）+ 纯本地 SQLite（~/.hrun/hrun.db），支持通过 Ghostty 一键启动 agy / claude / kimi。", en: "Shipped 15 MB zero-CGO Go binary (<10 ms CLI startup) with local SQLite (~/.hrun/hrun.db) launching agy, claude, and kimi straight into Ghostty." },
+          { kind: "added", zh: "内置仅监听 localhost 的 256-bit Token 保护 Web 控制台与多端目录扫描导入。", en: "Built localhost-only 256-bit token-protected Web workspace and initial directory scan & import." }
+        ]
+      }
+    ];
+
+    function renderChangelogView() {
+      const container = document.querySelector("#changelog-content");
+      const lang = state.lang === "en" ? "en" : "zh";
+      const kindLabel = kind => t(kind === "added" ? "changelog.added" : (kind === "improved" ? "changelog.improved" : "changelog.fixed"));
+      container.innerHTML = `
+        <div class="cl-shell">
+          <div class="cl-header">
+            <div>
+              <div class="cl-header-title">
+                <span>${escapeHTML(t("changelog.title"))}</span>
+                <span class="tag-pill mono">${escapeHTML(state.version || "v2.1.1")}</span>
+              </div>
+              <div class="cl-header-sub">${escapeHTML(t("changelog.subtitle"))}</div>
+            </div>
+            <a class="btn btn-sm" href="https://github.com/ice5kysl/hrun/releases" target="_blank" rel="noopener" style="text-decoration:none;">${escapeHTML(t("changelog.githubReleases"))}</a>
+          </div>
+          <div class="cl-timeline">
+            ${CHANGELOG_ENTRIES.map((entry, idx) => `
+              <article class="cl-entry${idx === 0 ? " is-latest" : ""}">
+                <div class="cl-entry-head">
+                  <div class="cl-entry-left">
+                    <span class="cl-ver">${escapeHTML(entry.version)}</span>
+                    ${idx === 0 ? `<span class="tag-pill tag-create">${escapeHTML(t("changelog.latest"))}</span>` : ""}
+                    <span class="cl-title">${escapeHTML(entry.title[lang] || entry.title.en)}</span>
+                  </div>
+                  <span class="cl-date">${escapeHTML(entry.date)}</span>
+                </div>
+                <div class="cl-entry-body">
+                  <div class="cl-summary">${escapeHTML(entry.summary[lang] || entry.summary.en)}</div>
+                  <ul class="cl-list">
+                    ${entry.changes.map(c => `
+                      <li class="cl-item">
+                        <span class="cl-badge" data-kind="${escapeHTML(c.kind)}">${escapeHTML(kindLabel(c.kind))}</span>
+                        <span>${escapeHTML(c[lang] || c.en)}</span>
+                      </li>
+                    `).join("")}
+                  </ul>
+                </div>
+              </article>
+            `).join("")}
+          </div>
+        </div>
+      `;
+    }
+
     function renderAboutView() {
       const container = document.querySelector("#about-content");
       const activeProxy = state.activeLocalProxyId ? proxyById(state.activeLocalProxyId) : null;
@@ -8018,7 +8303,7 @@
             <div style="flex:1;min-width:240px;">
               <div class="about-hero-title">
                 <span>HRun</span>
-                <span class="tag-pill mono">${escapeHTML(state.version || "v2.1.0")}</span>
+                <button class="tag-pill mono" type="button" data-jump-changelog style="cursor:pointer;" title="${escapeHTML(t("nav.changelog"))}">${escapeHTML(state.version || "v2.1.1")}</button>
                 <a class="tag-pill" href="https://github.com/ice5kysl/hrun" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;gap:5px;">
                   <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
                   <span>ice5kysl/hrun</span>
@@ -8191,7 +8476,8 @@
       ).join(`<span style="opacity:.4;">·</span>`);
 
       const items = state.scanResult.items || [];
-      if (items.length === 0) {
+      const staleLocs = state.scanResult.staleLocations || [];
+      if (items.length === 0 && staleLocs.length === 0) {
         importBar.hidden = true;
         resultsEl.innerHTML = `<div class="empty-state"><div class="empty-state-title">${escapeHTML(t("scan.noneTitle"))}</div><div class="empty-state-sub">${escapeHTML(t("scan.noneSub"))}</div></div>`;
         return;
@@ -8201,25 +8487,40 @@
       importBar.hidden = actionableCount === 0;
       document.querySelector("#apply-scan-import").textContent = t("scan.importCount", { count: state.scanCheckedKeys.size });
 
-      resultsEl.innerHTML = items.map(item => {
+      const itemsHTML = items.map(item => {
         const isChild = Boolean(item.parentKey);
         const isExists = item.action === "exists";
         const checked = state.scanCheckedKeys.has(item.key) ? "checked" : "";
         const badge = item.action === "create"
           ? `<span class="tag-pill tag-create">${escapeHTML(isChild ? t("scan.badgeCreateChild") : t("scan.badgeCreate"))}</span>`
-          : (item.action === "merge"
-            ? `<span class="tag-pill tag-merge">${escapeHTML(t("scan.badgeMerge"))}</span>`
-            : `<span class="tag-pill">${escapeHTML(t("scan.badgeExists"))}</span>`);
-        const locsHTML = (item.locations || []).map(loc =>
-          `<span class="tag-pill" style="${loc.isNew ? "border-color:var(--accent-bright);color:var(--text-primary);" : ""}" title="${escapeHTML(loc.path)}">${loc.isNew ? "+ " : ""}${escapeHTML(loc.hostName)}</span>`
-        ).join(" ");
+          : (item.action === "relocate"
+            ? `<span class="tag-pill tag-relocate">${escapeHTML(t("scan.badgeRelocate"))}</span>`
+            : (item.action === "merge"
+              ? `<span class="tag-pill tag-merge">${escapeHTML(t("scan.badgeMerge"))}</span>`
+              : `<span class="tag-pill">${escapeHTML(t("scan.badgeExists"))}</span>`));
+        const locsHTML = (item.locations || []).map(loc => {
+          if (loc.relocateFrom) {
+            return `<span class="tag-pill tag-relocate" title="${escapeHTML(loc.relocateFrom + " → " + loc.path)}">⇄ ${escapeHTML(loc.hostName)}</span>`;
+          }
+          return `<span class="tag-pill" style="${loc.isNew ? "border-color:var(--accent-bright);color:var(--text-primary);" : ""}" title="${escapeHTML(loc.path)}">${loc.isNew ? "+ " : ""}${escapeHTML(loc.hostName)}</span>`;
+        }).join(" ");
+        const relocateDiffs = (item.locations || []).filter(loc => loc.relocateFrom).map(loc => `
+          <div class="scan-relocate-diff">
+            <span>${escapeHTML(loc.hostName)}:</span>
+            <span class="scan-relocate-old">${escapeHTML(loc.relocateFrom)}</span>
+            <span>→</span>
+            <span class="scan-relocate-new">${escapeHTML(loc.path)}</span>
+          </div>
+        `).join("");
         return `
           <div class="scan-row${isChild ? " is-child" : ""}${isExists ? " is-exists" : ""}">
             <input type="checkbox" data-scan-item-check="${escapeHTML(item.key)}" ${checked} ${isExists ? "disabled" : ""}>
             <div style="min-width:0;">
               <div style="font-weight:550;color:var(--text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
                 ${escapeHTML(item.name)} <span class="mono" style="font-size:11px;color:var(--text-quaternary);font-weight:400;">${escapeHTML(item.slug)}</span>
+                ${item.relocateParent ? `<span class="tag-pill tag-relocate" style="margin-left:4px;font-size:10px;">${escapeHTML(t("scan.relocateParent"))}</span>` : ""}
               </div>
+              ${relocateDiffs}
               ${item.description ? `<div style="font-size:11.5px;color:var(--text-tertiary);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHTML(item.description)}</div>` : ""}
               ${item.gitUrl ? `<div class="mono" style="font-size:11px;color:var(--text-quaternary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHTML(item.gitUrl)}</div>` : ""}
             </div>
@@ -8228,6 +8529,37 @@
           </div>
         `;
       }).join("");
+
+      const staleHTML = staleLocs.length > 0 ? `
+        <div class="scan-stale-box">
+          <div class="scan-stale-head">
+            <div>
+              <div style="font-size:12.5px;font-weight:600;color:var(--text-primary);">${escapeHTML(t("scan.staleTitle"))} (${staleLocs.length})</div>
+              <div style="font-size:11.5px;color:var(--text-tertiary);margin-top:2px;">${escapeHTML(t("scan.staleSub"))}</div>
+            </div>
+          </div>
+          <div>
+            ${staleLocs.map(sl => `
+              <div class="scan-stale-row">
+                <div style="min-width:0;flex:1;">
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    <span style="font-weight:550;color:var(--text-primary);">${escapeHTML(sl.projectName)}</span>
+                    <span class="mono" style="font-size:11px;color:var(--text-quaternary);">${escapeHTML(sl.projectSlug)}</span>
+                    <span class="tag-pill">${escapeHTML(sl.hostName || ("#" + sl.hostId))}</span>
+                  </div>
+                  <div class="mono" style="font-size:11px;color:var(--text-quaternary);margin-top:2px;overflow-wrap:anywhere;">${escapeHTML(sl.path)}</div>
+                </div>
+                <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+                  <button class="btn btn-ghost btn-xs" type="button" data-action="edit" data-id="${sl.projectId}">${escapeHTML(t("common.edit"))}</button>
+                  <button class="btn btn-ghost btn-xs" style="color:var(--danger);" type="button" data-remove-stale-loc="${sl.locationId}">${escapeHTML(t("scan.staleRemove"))}</button>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      ` : "";
+
+      resultsEl.innerHTML = itemsHTML + staleHTML;
     }
 
     function renderGroupsView() {
@@ -8483,6 +8815,7 @@
       const isHosts = state.view === "hosts";
       const isHarnesses = state.view === "harnesses";
       const isAnalytics = state.view === "analytics";
+      const isChangelog = state.view === "changelog";
       const isAbout = state.view === "about";
 
       document.querySelector("#nav-all").classList.toggle("active", isProjects);
@@ -8491,6 +8824,7 @@
       document.querySelector("#nav-hosts").classList.toggle("active", isHosts);
       document.querySelector("#nav-harnesses").classList.toggle("active", isHarnesses);
       document.querySelector("#nav-analytics").classList.toggle("active", isAnalytics);
+      document.querySelector("#nav-changelog").classList.toggle("active", isChangelog);
       document.querySelector("#nav-about").classList.toggle("active", isAbout);
 
       document.querySelector("#mobile-projects").classList.toggle("active", isProjects);
@@ -8499,6 +8833,7 @@
       document.querySelector("#mobile-hosts").classList.toggle("active", isHosts);
       document.querySelector("#mobile-harnesses").classList.toggle("active", isHarnesses);
       document.querySelector("#mobile-analytics").classList.toggle("active", isAnalytics);
+      document.querySelector("#mobile-changelog").classList.toggle("active", isChangelog);
       document.querySelector("#mobile-about").classList.toggle("active", isAbout);
 
       document.querySelector("#projects-view").hidden = !isProjects;
@@ -8507,6 +8842,7 @@
       document.querySelector("#hosts-view").hidden = !isHosts;
       document.querySelector("#harnesses-view").hidden = !isHarnesses;
       document.querySelector("#analytics-view").hidden = !isAnalytics;
+      document.querySelector("#changelog-view").hidden = !isChangelog;
       document.querySelector("#about-view").hidden = !isAbout;
       document.querySelector("#search-wrap").style.visibility = isProjects ? "visible" : "hidden";
 
@@ -8542,9 +8878,15 @@
         renderAnalyticsView();
         return;
       }
+      if (isChangelog) {
+        titleEl.textContent = t("nav.changelog");
+        countEl.textContent = t("changelog.count", { count: CHANGELOG_ENTRIES.length });
+        renderChangelogView();
+        return;
+      }
       if (isAbout) {
         titleEl.textContent = t("nav.about");
-        countEl.textContent = "v2.0";
+        countEl.textContent = state.version || "v2.1.1";
         renderAboutView();
         return;
       }
@@ -9413,6 +9755,7 @@
     document.querySelector("#nav-hosts").addEventListener("click", () => navigateView("hosts"));
     document.querySelector("#nav-harnesses").addEventListener("click", () => navigateView("harnesses"));
     document.querySelector("#nav-analytics").addEventListener("click", () => navigateView("analytics"));
+    document.querySelector("#nav-changelog").addEventListener("click", () => navigateView("changelog"));
     document.querySelector("#nav-about").addEventListener("click", () => navigateView("about"));
     document.querySelector("#mobile-projects").addEventListener("click", () => navigateView("projects"));
     document.querySelector("#mobile-groups").addEventListener("click", () => navigateView("groups"));
@@ -9420,7 +9763,32 @@
     document.querySelector("#mobile-hosts").addEventListener("click", () => navigateView("hosts"));
     document.querySelector("#mobile-harnesses").addEventListener("click", () => navigateView("harnesses"));
     document.querySelector("#mobile-analytics").addEventListener("click", () => navigateView("analytics"));
+    document.querySelector("#mobile-changelog").addEventListener("click", () => navigateView("changelog"));
     document.querySelector("#mobile-about").addEventListener("click", () => navigateView("about"));
+    document.addEventListener("click", async event => {
+      if (event.target.closest("[data-jump-changelog]")) {
+        navigateView("changelog");
+        return;
+      }
+      const removeStaleBtn = event.target.closest("[data-remove-stale-loc]");
+      if (removeStaleBtn) {
+        const locId = Number(removeStaleBtn.dataset.removeStaleLoc || "0");
+        if (!locId) return;
+        removeStaleBtn.disabled = true;
+        try {
+          await api(`/api/locations/${locId}`, { method: "DELETE" });
+          if (state.scanResult && Array.isArray(state.scanResult.staleLocations)) {
+            state.scanResult.staleLocations = state.scanResult.staleLocations.filter(x => x.locationId !== locId);
+          }
+          await loadWorkspace(true);
+          renderScanView();
+          showToast(t("scan.staleRemoved"));
+        } catch (err) {
+          showToast(err.message, true);
+          removeStaleBtn.disabled = false;
+        }
+      }
+    });
 
     document.querySelector("#btn-hosts-enrich").addEventListener("click", e => enrichDescriptions(0, false, e.currentTarget));
     document.querySelector("#btn-hosts-scan").addEventListener("click", () => openScanDrawer());

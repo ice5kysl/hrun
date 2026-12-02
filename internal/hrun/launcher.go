@@ -304,7 +304,27 @@ func buildRemoteProxySnippet(target LaunchTarget) string {
 	}
 }
 
-func BuildRemoteCommand(target LaunchTarget) (string, error) {
+const (
+	hrunTmuxConfContent = `set -qg default-terminal "xterm-256color"
+set -qas terminal-overrides ",xterm*:Tc"
+set -qg mouse on
+set -qg history-limit 50000
+set -qg status off
+set -qg escape-time 10
+set -qg focus-events on
+set -qg set-clipboard on
+set -qs extended-keys on
+set -qas terminal-features ",xterm*:extkeys"
+`
+	hrunScreenRCContent = `term xterm-256color
+termcapinfo xterm* ti@:te@
+termcapinfo xterm-ghostty ti@:te@
+defscrollback 50000
+altscreen off
+`
+)
+
+func buildRemoteInnerCommand(target LaunchTarget) (string, error) {
 	cmdParts, err := HarnessCommand(target.Harness)
 	if err != nil {
 		return "", err
@@ -319,16 +339,54 @@ func BuildRemoteCommand(target LaunchTarget) (string, error) {
 		sessionCmd = fmt.Sprintf("cd %s && exec %s", ShellQuote(target.Path), ShellJoin(cmdParts))
 	}
 
-	remoteInner := fmt.Sprintf(
-		"if ! command -v screen >/dev/null 2>&1; then echo '远程主机未安装 screen。' >&2; exit 127; fi; "+
-			"if ! command -v %s >/dev/null 2>&1; then echo '远程主机未安装 Harness：%s' >&2; exit 127; fi; "+
-			"exec screen -xRR %s /bin/zsh -lc %s",
+	muxInit := `MUX="${HRUN_REMOTE_MUX:-auto}"`
+	switch localMux := strings.ToLower(strings.TrimSpace(os.Getenv("HRUN_REMOTE_MUX"))); localMux {
+	case "auto", "tmux", "screen", "direct":
+		muxInit = "MUX=" + ShellQuote(localMux)
+	}
+
+	tmuxShellCmd := fmt.Sprintf(`RSH="${SHELL:-/bin/zsh}"; [ -x "$RSH" ] || RSH=/bin/sh; exec "$RSH" -lc %s`, ShellQuote(sessionCmd))
+
+	// Ensure remote TERM is valid (falls back to xterm-256color if remote lacks xterm-ghostty terminfo),
+	// then prefer tmux (mouse trackpad scroll + extended keys + 50k scrollback, isolated -L hrun socket)
+	// and fall back to screen with ti@:te@ + altscreen off so Ghostty native scroll & Cmd+Backspace work.
+	return fmt.Sprintf(
+		`PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"; `+
+			`infocmp "$TERM" >/dev/null 2>&1 || export TERM=xterm-256color; `+
+			`if ! command -v %s >/dev/null 2>&1; then echo '远程主机未安装 Harness：%s' >&2; exit 127; fi; `+
+			`RSH="${SHELL:-/bin/zsh}"; [ -x "$RSH" ] || RSH=/bin/sh; `+
+			`%s; `+
+			`if [ "$MUX" = "direct" ]; then exec "$RSH" -lc %s; fi; `+
+			`if [ "$MUX" != "screen" ] && command -v tmux >/dev/null 2>&1; then `+
+			`  TCFG="/tmp/.hrun-tmux-$(id -u).conf"; `+
+			`  printf '%%s' %s > "$TCFG"; `+
+			`  exec tmux -L hrun -f "$TCFG" new-session -A -s %s %s; `+
+			`fi; `+
+			`if command -v screen >/dev/null 2>&1; then `+
+			`  SCFG="/tmp/.hrun-screenrc-$(id -u)"; `+
+			`  printf '%%s' %s > "$SCFG"; `+
+			`  exec screen -c "$SCFG" -xRR %s "$RSH" -lc %s; `+
+			`fi; `+
+			`echo '远程主机未安装 tmux 或 screen。' >&2; exit 127`,
 		ShellQuote(cmdParts[0]),
 		target.Harness,
+		muxInit,
+		ShellQuote(sessionCmd),
+		ShellQuote(hrunTmuxConfContent),
+		ShellQuote(sessionName),
+		ShellQuote(tmuxShellCmd),
+		ShellQuote(hrunScreenRCContent),
 		ShellQuote(sessionName),
 		ShellQuote(sessionCmd),
-	)
-	return "/bin/zsh -ic " + ShellQuote(remoteInner), nil
+	), nil
+}
+
+func BuildRemoteCommand(target LaunchTarget) (string, error) {
+	remoteInner, err := buildRemoteInnerCommand(target)
+	if err != nil {
+		return "", err
+	}
+	return "sh -c " + ShellQuote(`if [ -x /bin/zsh ]; then exec /bin/zsh -ic `+ShellQuote(remoteInner)+`; else exec /bin/bash -ic `+ShellQuote(remoteInner)+`; fi`), nil
 }
 
 func applyEnvOverrides(base []string, overrides map[string]string) []string {
@@ -397,7 +455,7 @@ func RunSession(target LaunchTarget) error {
 		return fmt.Errorf("未找到 ssh 命令：%w", err)
 	}
 	SetTabTitle(TabTitle(target))
-	fmt.Printf("连接 %s · %s · %s（Ctrl+A 后按 D 脱离）\n", target.Host.Destination, target.Path, target.Harness)
+	fmt.Printf("连接 %s · %s · %s（断线保活：tmux Ctrl+B D / screen Ctrl+A D）\n", target.Host.Destination, target.Path, target.Harness)
 	sshArgs := []string{"ssh", "-t"}
 	sshArgs = append(sshArgs, target.Host.SSHCommonArgs()...)
 	sshArgs = append(sshArgs, target.Host.SSHTarget(), remoteCmd)
@@ -438,7 +496,8 @@ func LaunchInGhostty(hrunBin string, target LaunchTarget) (string, string, error
 			args = append(args, target.Path)
 			displayCmd = fmt.Sprintf("hrun -H %s -a %s %s", ShellQuote(target.Host.Destination), ShellQuote(target.Harness), ShellQuote(target.Path))
 		}
-		shellCmd = ShellJoin(args)
+		// Web handler already records the launch event; suppress duplicate CLI launch log.
+		shellCmd = "HRUN_NO_LOG=1 " + ShellJoin(args)
 		switch target.ProxyMode {
 		case ProxyModeNone:
 			proxyLabel = "直连"
