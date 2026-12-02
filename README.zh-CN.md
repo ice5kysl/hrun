@@ -61,7 +61,15 @@
 
 ## 快速安装
 
-### 方式一：一键安装脚本（推荐）
+### 方式一：Homebrew（macOS / Linux 推荐）
+
+```bash
+brew install ice5kysl/tap/hrun
+```
+
+后续升级只需 `brew upgrade hrun`。
+
+### 方式二：一键安装脚本
 
 自动识别 macOS / Linux（`arm64` / `amd64`），优先下载 GitHub Releases 预编译单二进制，若未发布则自动回退 `go install`：
 
@@ -69,13 +77,13 @@
 curl -fsSL https://raw.githubusercontent.com/ice5kysl/hrun/main/install.sh | bash
 ```
 
-### 方式二：`go install`（需 Go 1.22+）
+### 方式三：`go install`（需 Go 1.22+）
 
 ```bash
 go install github.com/ice5kysl/hrun/cmd/hrun@latest
 ```
 
-### 方式三：源码编译安装
+### 方式四：源码编译安装
 
 ```bash
 git clone https://github.com/ice5kysl/hrun.git

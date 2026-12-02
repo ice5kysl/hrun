@@ -56,7 +56,15 @@ When you develop with AI coding harnesses (`agy`, `claude`, `codex`, `gemini`, `
 
 ## Quick Install
 
-### Option 1: One-Line Installer (Recommended)
+### Option 1: Homebrew (Recommended on macOS / Linux)
+
+```bash
+brew install ice5kysl/tap/hrun
+```
+
+Upgrade anytime with `brew upgrade hrun`.
+
+### Option 2: One-Line Installer
 
 Downloads the prebuilt binary for macOS/Linux (`arm64` / `amd64`), or automatically falls back to `go install`:
 
@@ -64,13 +72,13 @@ Downloads the prebuilt binary for macOS/Linux (`arm64` / `amd64`), or automatica
 curl -fsSL https://raw.githubusercontent.com/ice5kysl/hrun/main/install.sh | bash
 ```
 
-### Option 2: `go install` (Go 1.22+)
+### Option 3: `go install` (Go 1.22+)
 
 ```bash
 go install github.com/ice5kysl/hrun/cmd/hrun@latest
 ```
 
-### Option 3: Build from Source
+### Option 4: Build from Source
 
 ```bash
 git clone https://github.com/ice5kysl/hrun.git
