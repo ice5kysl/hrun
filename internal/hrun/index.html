@@ -2622,6 +2622,10 @@
             </span>
             <span class="nav-count" id="count-tags">–</span>
           </button>
+        </div>
+
+        <div class="nav-group">
+          <div class="nav-label" data-i18n="nav.runtime">运行环境</div>
           <button class="nav-item" id="nav-hosts" type="button">
             <span class="nav-item-main">
               <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="2" y="2.5" width="12" height="4.5" rx="1.2" stroke="currentColor" stroke-width="1.3"/><rect x="2" y="9" width="12" height="4.5" rx="1.2" stroke="currentColor" stroke-width="1.3"/><circle cx="4.5" cy="4.75" r=".8" fill="currentColor"/><circle cx="4.5" cy="11.25" r=".8" fill="currentColor"/></svg>
@@ -2639,11 +2643,17 @@
         </div>
 
         <div class="nav-group">
-          <div class="nav-label" data-i18n="nav.insights">洞察</div>
+          <div class="nav-label" data-i18n="nav.system">系统</div>
           <button class="nav-item" id="nav-analytics" type="button">
             <span class="nav-item-main">
               <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2.5 13V8.5M6.2 13V5.5M9.8 13V7M13.5 13V3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
               <span class="nav-item-text" data-i18n="nav.analytics">数据分析</span>
+            </span>
+          </button>
+          <button class="nav-item" id="nav-settings" type="button">
+            <span class="nav-item-main">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="2.2" stroke="currentColor" stroke-width="1.3"/><path d="M8 2.2v1.4M8 12.4v1.4M2.2 8h1.4M12.4 8h1.4M3.9 3.9l1 1M11.1 11.1l1 1M12.1 3.9l-1 1M4.9 11.1l-1 1" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+              <span class="nav-item-text" data-i18n="nav.settings">设置</span>
             </span>
           </button>
           <button class="nav-item" id="nav-changelog" type="button">
@@ -2717,6 +2727,7 @@
           <button class="chip" id="mobile-hosts" type="button" data-i18n="nav.hosts">端与机器</button>
           <button class="chip" id="mobile-harnesses" type="button">Harness</button>
           <button class="chip" id="mobile-analytics" type="button" data-i18n="nav.analytics">数据分析</button>
+          <button class="chip" id="mobile-settings" type="button" data-i18n="nav.settings">设置</button>
           <button class="chip" id="mobile-changelog" type="button" data-i18n="nav.changelog">更新日志</button>
           <button class="chip" id="mobile-about" type="button" data-i18n="nav.about">关于</button>
         </div>
@@ -2797,6 +2808,11 @@
         <!-- Analytics View -->
         <section id="analytics-view" hidden>
           <div id="analytics-content"></div>
+        </section>
+
+        <!-- Settings View -->
+        <section id="settings-view" hidden>
+          <div id="settings-content"></div>
         </section>
 
         <!-- Changelog View -->
@@ -3350,12 +3366,26 @@
         "auth.expired": "管理令牌已失效（服务可能已重启），请在终端重新运行 <code>hrun web</code> 并打开新地址。",
         "nav.aria": "工作台导航",
         "nav.workspace": "工作区",
+        "nav.runtime": "运行环境",
+        "nav.system": "系统",
         "nav.projects": "全部项目",
         "nav.hosts": "端与机器",
         "nav.scan": "目录扫描导入",
         "nav.analytics": "数据分析",
+        "nav.settings": "设置",
         "nav.changelog": "更新日志",
         "nav.about": "关于",
+        "settings.subtitle": "本机工作台偏好 · 终端启动器、默认 AI 代理与界面外观",
+        "settings.defaultHarnessTitle": "默认 AI Harness",
+        "settings.defaultHarnessSub": "新建项目或未指定 Harness 时的默认选择，可在各端位置单独覆盖",
+        "settings.manageHarnesses": "管理与探测 Harness →",
+        "settings.appearanceTitle": "外观与语言",
+        "settings.appearanceSub": "主题与界面语言保存在本机浏览器，实时同步顶栏快捷切换",
+        "settings.themeLabel": "界面主题",
+        "settings.langLabel": "界面语言",
+        "settings.storageTitle": "本地数据与环境变量",
+        "settings.storageSub": "零云账号、零常驻后台，全部配置保存在本机 SQLite（0600 权限）",
+        "settings.envHint": "高级环境变量：HRUN_TERMINAL（覆盖终端）、HRUN_REMOTE_MUX（auto / tmux / screen / direct）",
         "terminal.title": "终端启动器（Terminal Runtime）",
         "terminal.subtitle": "Web 点击启动时优先使用的本机终端 · 支持自动探测或指定默认终端",
         "terminal.auto": "自动探测",
@@ -3985,12 +4015,26 @@
         "auth.expired": "Session token expired (server may have restarted). Run <code>hrun web</code> in your terminal and open the new URL.",
         "nav.aria": "Workspace navigation",
         "nav.workspace": "Workspace",
+        "nav.runtime": "Runtime",
+        "nav.system": "System",
         "nav.projects": "All Projects",
         "nav.hosts": "Endpoints",
         "nav.scan": "Scan & Import",
         "nav.analytics": "Analytics",
+        "nav.settings": "Settings",
         "nav.changelog": "Changelog",
         "nav.about": "About",
+        "settings.subtitle": "Local workspace preferences · Terminal runtime, default AI harness & appearance",
+        "settings.defaultHarnessTitle": "Default AI Harness",
+        "settings.defaultHarnessSub": "Default coding agent for new projects (overridable per project and per endpoint)",
+        "settings.manageHarnesses": "Manage & Probe Harnesses →",
+        "settings.appearanceTitle": "Appearance & Language",
+        "settings.appearanceSub": "Theme and language preferences are stored locally and stay synced with the topbar",
+        "settings.themeLabel": "Theme",
+        "settings.langLabel": "Language",
+        "settings.storageTitle": "Local Storage & Env Overrides",
+        "settings.storageSub": "Zero cloud accounts, zero daemons — everything lives in local SQLite (0600)",
+        "settings.envHint": "Env overrides: HRUN_TERMINAL (terminal runtime), HRUN_REMOTE_MUX (auto / tmux / screen / direct)",
         "terminal.title": "Terminal Runtime",
         "terminal.subtitle": "Preferred terminal app when launching from Web · Auto-detect or pin a specific terminal",
         "terminal.auto": "Auto",
@@ -4897,6 +4941,8 @@
         state.pendingDeepLink = { type: "scan" };
       } else if (parts[0] === "analytics") {
         state.view = "analytics";
+      } else if (parts[0] === "settings") {
+        state.view = "settings";
       } else if (parts[0] === "changelog") {
         state.view = "changelog";
       } else if (parts[0] === "about") {
@@ -4951,6 +4997,8 @@
         path = "/harnesses";
       } else if (state.view === "analytics") {
         path = "/analytics";
+      } else if (state.view === "settings") {
+        path = "/settings";
       } else if (state.view === "changelog") {
         path = "/changelog";
       } else if (state.view === "about") {
@@ -8937,41 +8985,12 @@
             };
           });
 
-      const terms = state.terminals || [];
-      const curTerm = state.defaultTerminal || "auto";
-      const resolvedTermObj = terms.find(x => x.id === state.resolvedTerminal);
-      const resolvedName = resolvedTermObj ? resolvedTermObj.name : (state.resolvedTerminal || "Ghostty");
-
       const descOf = h => {
         const key = `harnessesPage.desc.${h.id}`;
         return I18N[state.lang]?.[key] ? t(key) : t("harnessesPage.desc.custom");
       };
 
       container.innerHTML = `
-        <div class="group-panel" style="margin-bottom:14px;">
-          <div class="group-head">
-            <div class="group-title">
-              <span>${escapeHTML(t("terminal.title"))}</span>
-              <span style="font-size:11.5px;color:var(--text-quaternary);font-weight:400;">${escapeHTML(t("terminal.subtitle"))}</span>
-            </div>
-            <span class="tag-pill tag-create">${escapeHTML(t("terminal.activeHint", { name: resolvedName }))}</span>
-          </div>
-          <div class="term-bar">
-            <button class="term-pill${curTerm === "auto" ? " active" : ""}" type="button" data-set-default-terminal="auto">
-              <span class="term-pill-dot is-installed"></span>
-              <span>${escapeHTML(t("terminal.auto"))}</span>
-              <span class="mono" style="font-size:11px;color:var(--text-quaternary);">(${escapeHTML(resolvedName)})</span>
-            </button>
-            ${terms.map(tm => `
-              <button class="term-pill${curTerm === tm.id ? " active" : ""}" type="button" data-set-default-terminal="${escapeHTML(tm.id)}">
-                <span class="term-pill-dot${tm.installed ? " is-installed" : ""}"></span>
-                <span>${escapeHTML(tm.name)}</span>
-                ${!tm.installed ? `<span style="font-size:10.5px;color:var(--text-quaternary);">(${escapeHTML(t("harnessesPage.notInstalled"))})</span>` : ""}
-              </button>
-            `).join("")}
-          </div>
-        </div>
-
         <div class="group-panel" style="margin-bottom:14px;">
           <div class="group-head">
             <div class="group-title">
@@ -9074,6 +9093,122 @@
       `;
     }
 
+    function renderSettingsView() {
+      const container = document.querySelector("#settings-content");
+      const terms = state.terminals || [];
+      const curTerm = state.defaultTerminal || "auto";
+      const resolvedTermObj = terms.find(x => x.id === state.resolvedTerminal);
+      const resolvedName = resolvedTermObj ? resolvedTermObj.name : (state.resolvedTerminal || "Ghostty");
+      const curTheme = state.themePref || "auto";
+      const curLang = state.lang || "zh";
+
+      container.innerHTML = `
+        <div class="cl-shell">
+          <div class="group-panel">
+            <div class="group-head">
+              <div class="group-title">
+                <span>${escapeHTML(t("terminal.title"))}</span>
+                <span style="font-size:11.5px;color:var(--text-quaternary);font-weight:400;">${escapeHTML(t("terminal.subtitle"))}</span>
+              </div>
+              <span class="tag-pill tag-create">${escapeHTML(t("terminal.activeHint", { name: resolvedName }))}</span>
+            </div>
+            <div class="term-bar">
+              <button class="term-pill${curTerm === "auto" ? " active" : ""}" type="button" data-set-default-terminal="auto">
+                <span class="term-pill-dot is-installed"></span>
+                <span>${escapeHTML(t("terminal.auto"))}</span>
+                <span class="mono" style="font-size:11px;color:var(--text-quaternary);">(${escapeHTML(resolvedName)})</span>
+              </button>
+              ${terms.map(tm => `
+                <button class="term-pill${curTerm === tm.id ? " active" : ""}" type="button" data-set-default-terminal="${escapeHTML(tm.id)}">
+                  <span class="term-pill-dot${tm.installed ? " is-installed" : ""}"></span>
+                  <span>${escapeHTML(tm.name)}</span>
+                  ${!tm.installed ? `<span style="font-size:10.5px;color:var(--text-quaternary);">(${escapeHTML(t("harnessesPage.notInstalled"))})</span>` : ""}
+                </button>
+              `).join("")}
+            </div>
+          </div>
+
+          <div class="group-panel">
+            <div class="group-head">
+              <div class="group-title">
+                <span>${escapeHTML(t("settings.defaultHarnessTitle"))}</span>
+                <span style="font-size:11.5px;color:var(--text-quaternary);font-weight:400;">${escapeHTML(t("settings.defaultHarnessSub"))}</span>
+              </div>
+              <button class="btn btn-ghost btn-xs" type="button" data-jump-harnesses>${escapeHTML(t("settings.manageHarnesses"))}</button>
+            </div>
+            <div class="term-bar">
+              ${Object.keys(HARNESS_META).map(id => {
+                const m = HARNESS_META[id];
+                const active = state.defaultHarness === id;
+                return `
+                  <button class="term-pill${active ? " active" : ""}" type="button" data-set-default-harness="${escapeHTML(id)}">
+                    <span class="h-dot" data-h="${escapeHTML(id)}" style="background:${escapeHTML(m.color || harnessColor(id))};"></span>
+                    <span class="mono">${escapeHTML(id)}</span>
+                    <span style="font-size:11px;color:var(--text-quaternary);">${escapeHTML(m.full)}</span>
+                  </button>
+                `;
+              }).join("")}
+            </div>
+          </div>
+
+          <div class="group-panel">
+            <div class="group-head">
+              <div class="group-title">
+                <span>${escapeHTML(t("settings.appearanceTitle"))}</span>
+                <span style="font-size:11.5px;color:var(--text-quaternary);font-weight:400;">${escapeHTML(t("settings.appearanceSub"))}</span>
+              </div>
+            </div>
+            <div class="detail-meta-list" style="border:0;border-radius:0;">
+              <div class="detail-meta-row">
+                <div class="detail-meta-key">${escapeHTML(t("settings.themeLabel"))}</div>
+                <div class="detail-meta-val" style="gap:6px;flex-wrap:wrap;">
+                  <button class="term-pill${curTheme === "light" ? " active" : ""}" type="button" data-settings-theme="light">${escapeHTML(t("theme.light"))}</button>
+                  <button class="term-pill${curTheme === "auto" ? " active" : ""}" type="button" data-settings-theme="auto">${escapeHTML(t("theme.auto"))}</button>
+                  <button class="term-pill${curTheme === "dark" ? " active" : ""}" type="button" data-settings-theme="dark">${escapeHTML(t("theme.dark"))}</button>
+                </div>
+              </div>
+              <div class="detail-meta-row">
+                <div class="detail-meta-key">${escapeHTML(t("settings.langLabel"))}</div>
+                <div class="detail-meta-val" style="gap:6px;flex-wrap:wrap;">
+                  <button class="term-pill${curLang === "zh" ? " active" : ""}" type="button" data-settings-lang="zh">中文</button>
+                  <button class="term-pill${curLang === "en" ? " active" : ""}" type="button" data-settings-lang="en">English</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="group-panel">
+            <div class="group-head">
+              <div class="group-title">
+                <span>${escapeHTML(t("settings.storageTitle"))}</span>
+                <span style="font-size:11.5px;color:var(--text-quaternary);font-weight:400;">${escapeHTML(t("settings.storageSub"))}</span>
+              </div>
+            </div>
+            <div class="detail-meta-list" style="border:0;border-radius:0;">
+              <div class="detail-meta-row">
+                <div class="detail-meta-key">${escapeHTML(t("about.dbPath"))}</div>
+                <div class="detail-meta-val" style="justify-content:space-between;">
+                  <span class="mono" style="font-size:11.5px;overflow-wrap:anywhere;">${escapeHTML(state.databaseFile || "–")}</span>
+                  ${state.databaseFile ? `<button class="btn btn-ghost btn-xs" type="button" data-copy-cli-snip="${escapeHTML(state.databaseFile)}">${escapeHTML(t("common.copy"))}</button>` : ""}
+                </div>
+              </div>
+              <div class="detail-meta-row">
+                <div class="detail-meta-key">${escapeHTML(t("about.version"))}</div>
+                <div class="detail-meta-val" style="justify-content:space-between;">
+                  <span class="mono">${escapeHTML(state.version || "v2.2.0")}</span>
+                  <button class="btn btn-ghost btn-xs" type="button" data-jump-changelog>${escapeHTML(t("nav.changelog"))} →</button>
+                </div>
+              </div>
+              <div class="detail-meta-row">
+                <div class="detail-meta-key">ENV</div>
+                <div class="detail-meta-val" style="font-size:11.5px;color:var(--text-tertiary);">${escapeHTML(t("settings.envHint"))}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
     function render() {
       const searchInput = document.querySelector("#search");
       if (searchInput.value !== state.query) searchInput.value = state.query;
@@ -9089,6 +9224,7 @@
       const isHosts = state.view === "hosts";
       const isHarnesses = state.view === "harnesses";
       const isAnalytics = state.view === "analytics";
+      const isSettings = state.view === "settings";
       const isChangelog = state.view === "changelog";
       const isAbout = state.view === "about";
 
@@ -9098,6 +9234,7 @@
       document.querySelector("#nav-hosts").classList.toggle("active", isHosts);
       document.querySelector("#nav-harnesses").classList.toggle("active", isHarnesses);
       document.querySelector("#nav-analytics").classList.toggle("active", isAnalytics);
+      document.querySelector("#nav-settings").classList.toggle("active", isSettings);
       document.querySelector("#nav-changelog").classList.toggle("active", isChangelog);
       document.querySelector("#nav-about").classList.toggle("active", isAbout);
 
@@ -9107,6 +9244,7 @@
       document.querySelector("#mobile-hosts").classList.toggle("active", isHosts);
       document.querySelector("#mobile-harnesses").classList.toggle("active", isHarnesses);
       document.querySelector("#mobile-analytics").classList.toggle("active", isAnalytics);
+      document.querySelector("#mobile-settings").classList.toggle("active", isSettings);
       document.querySelector("#mobile-changelog").classList.toggle("active", isChangelog);
       document.querySelector("#mobile-about").classList.toggle("active", isAbout);
 
@@ -9116,6 +9254,7 @@
       document.querySelector("#hosts-view").hidden = !isHosts;
       document.querySelector("#harnesses-view").hidden = !isHarnesses;
       document.querySelector("#analytics-view").hidden = !isAnalytics;
+      document.querySelector("#settings-view").hidden = !isSettings;
       document.querySelector("#changelog-view").hidden = !isChangelog;
       document.querySelector("#about-view").hidden = !isAbout;
       document.querySelector("#search-wrap").style.visibility = isProjects ? "visible" : "hidden";
@@ -9150,6 +9289,12 @@
         titleEl.textContent = t("nav.analytics");
         countEl.textContent = t("analytics.count", { count: state.projects.length });
         renderAnalyticsView();
+        return;
+      }
+      if (isSettings) {
+        titleEl.textContent = t("nav.settings");
+        countEl.textContent = state.resolvedTerminal || "ghostty";
+        renderSettingsView();
         return;
       }
       if (isChangelog) {
@@ -10029,6 +10174,7 @@
     document.querySelector("#nav-hosts").addEventListener("click", () => navigateView("hosts"));
     document.querySelector("#nav-harnesses").addEventListener("click", () => navigateView("harnesses"));
     document.querySelector("#nav-analytics").addEventListener("click", () => navigateView("analytics"));
+    document.querySelector("#nav-settings").addEventListener("click", () => navigateView("settings"));
     document.querySelector("#nav-changelog").addEventListener("click", () => navigateView("changelog"));
     document.querySelector("#nav-about").addEventListener("click", () => navigateView("about"));
     document.querySelector("#mobile-projects").addEventListener("click", () => navigateView("projects"));
@@ -10037,6 +10183,7 @@
     document.querySelector("#mobile-hosts").addEventListener("click", () => navigateView("hosts"));
     document.querySelector("#mobile-harnesses").addEventListener("click", () => navigateView("harnesses"));
     document.querySelector("#mobile-analytics").addEventListener("click", () => navigateView("analytics"));
+    document.querySelector("#mobile-settings").addEventListener("click", () => navigateView("settings"));
     document.querySelector("#mobile-changelog").addEventListener("click", () => navigateView("changelog"));
     document.querySelector("#mobile-about").addEventListener("click", () => navigateView("about"));
     async function setWorkspaceDefaultTerminal(termId) {
@@ -10048,6 +10195,7 @@
         state.defaultTerminal = res.defaultTerminal || termId;
         state.resolvedTerminal = res.resolvedTerminal || state.resolvedTerminal;
         if (res.terminals) state.terminals = res.terminals;
+        if (state.view === "settings") render();
         if (state.view === "harnesses") renderHarnessesView();
         showToast(t("toast.terminalSaved", { terminal: state.defaultTerminal }));
       } catch (error) {
@@ -10104,6 +10252,22 @@
     document.addEventListener("click", async event => {
       if (event.target.closest("[data-jump-changelog]")) {
         navigateView("changelog");
+        return;
+      }
+      if (event.target.closest("[data-jump-harnesses]")) {
+        navigateView("harnesses");
+        return;
+      }
+      const sTheme = event.target.closest("[data-settings-theme]");
+      if (sTheme) {
+        applyTheme(sTheme.dataset.settingsTheme, true);
+        if (state.view === "settings") renderSettingsView();
+        return;
+      }
+      const sLang = event.target.closest("[data-settings-lang]");
+      if (sLang) {
+        setLang(sLang.dataset.settingsLang, true);
+        if (state.view === "settings") renderSettingsView();
         return;
       }
       const termBtn = event.target.closest("[data-set-default-terminal]");
@@ -10544,6 +10708,7 @@
         if (k === "h") { event.preventDefault(); navigateView(state.view === "hosts" ? "projects" : "hosts"); return; }
         if (k === "s") { event.preventDefault(); openScanDrawer(); return; }
         if (k === "a") { event.preventDefault(); navigateView(state.view === "analytics" ? "projects" : "analytics"); return; }
+        if (event.key === ",") { event.preventDefault(); navigateView(state.view === "settings" ? "projects" : "settings"); return; }
       }
 
       if (state.view !== "projects") return;

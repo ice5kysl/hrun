@@ -230,7 +230,7 @@ func (a *WebApp) stopPreviousFile(rtFile string) error {
 }
 
 func isSPARoute(path string) bool {
-	if path == "/" || path == "/index.html" || path == "/projects" || path == "/groups" || path == "/tags" || path == "/hosts" || path == "/harnesses" || path == "/scan" || path == "/analytics" || path == "/changelog" || path == "/about" {
+	if path == "/" || path == "/index.html" || path == "/projects" || path == "/groups" || path == "/tags" || path == "/hosts" || path == "/harnesses" || path == "/scan" || path == "/analytics" || path == "/settings" || path == "/changelog" || path == "/about" {
 		return true
 	}
 	for _, prefix := range []string{"/projects/", "/groups/", "/hosts/"} {
