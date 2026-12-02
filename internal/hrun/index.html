@@ -573,9 +573,19 @@
       display: inline-flex;
       align-items: center;
       gap: 5px;
+      padding: 2px 6px;
+      border: 0;
+      border-radius: 999px;
+      background: transparent;
       font-family: var(--font-mono);
       font-size: 10.5px;
       color: var(--text-quaternary);
+      cursor: pointer;
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+    .status-pulse:hover {
+      background: var(--bg-hover);
+      color: var(--text-secondary);
     }
     .status-pulse::before {
       content: "";
@@ -2785,7 +2795,7 @@
             </span>
             <span class="brand-title">HRun</span>
           </button>
-          <span class="status-pulse">v2</span>
+          <button class="status-pulse" id="brand-version" type="button" data-i18n-title="nav.changelog" title="更新日志">v2.3.0</button>
         </div>
 
         <div class="nav-group">
@@ -5823,6 +5833,8 @@
         state.terminals = snap.terminals || [];
         state.hasMum = Boolean(snap.hasMum);
         if (snap.version) state.version = snap.version;
+        const brandVerEl = document.querySelector("#brand-version");
+        if (brandVerEl && state.version) brandVerEl.textContent = state.version;
         if (state.scanSelectedHostIds.size === 0) {
           state.hosts.filter(h => (h.scanRoots || []).length > 0).forEach(h => state.scanSelectedHostIds.add(h.id));
         }
@@ -8930,7 +8942,7 @@
             <div>
               <div class="cl-header-title">
                 <span>${escapeHTML(t("changelog.title"))}</span>
-                <span class="tag-pill mono">${escapeHTML(state.version || "v2.1.1")}</span>
+                <span class="tag-pill mono">${escapeHTML(state.version || "v2.3.0")}</span>
               </div>
               <div class="cl-header-sub">${escapeHTML(t("changelog.subtitle"))}</div>
             </div>
@@ -9677,7 +9689,7 @@
               <div class="detail-meta-row">
                 <div class="detail-meta-key">${escapeHTML(t("about.version"))}</div>
                 <div class="detail-meta-val" style="justify-content:space-between;">
-                  <span class="mono">${escapeHTML(state.version || "v2.2.0")}</span>
+                  <span class="mono">${escapeHTML(state.version || "v2.3.0")}</span>
                   <button class="btn btn-ghost btn-xs" type="button" data-jump-changelog>${escapeHTML(t("nav.changelog"))} →</button>
                 </div>
               </div>
@@ -10054,7 +10066,7 @@
       }
       if (isAbout) {
         titleEl.textContent = t("nav.about");
-        countEl.textContent = state.version || "v2.1.1";
+        countEl.textContent = state.version || "v2.3.0";
         renderAboutView();
         return;
       }
@@ -10918,6 +10930,7 @@
     // Topbar & Sidebar Static Buttons
     document.querySelector("#toggle-sidebar").addEventListener("click", () => setSidebarCollapsed(!state.sidebarCollapsed));
     document.querySelector("#brand-about-btn").addEventListener("click", () => navigateView("about"));
+    document.querySelector("#brand-version").addEventListener("click", () => navigateView("changelog"));
     document.querySelector("#nav-all").addEventListener("click", () => navigateView("projects", { resetFilters: true }));
     document.querySelector("#nav-groups").addEventListener("click", () => navigateView("groups"));
     document.querySelector("#nav-tags").addEventListener("click", () => navigateView("tags"));
