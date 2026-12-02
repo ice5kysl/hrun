@@ -34,6 +34,10 @@ When you develop with AI coding harnesses (`agy`, `claude`, `codex`, `gemini`, `
 - **Local + Remote Multi-Endpoint & Multi-Terminal**:
   - **Local Mac (`local`)**: Launches directly in your chosen terminal (`Ghostty`, `iTerm2`, `WezTerm`, `Kitty`, or `Terminal.app` — auto-detected or configured in `/settings`).
   - **Remote SSH (`ssh`)**: Prefers an isolated `tmux -L hrun` session (`mouse on`, 50k scrollback, `extended-keys`, OSC 52 clipboard) with automatic `screen` fallback so closing your laptop or losing Wi-Fi never kills your agent session.
+- **Live Sessions Cockpit, Quick Reply, SSH ControlMaster & Per-Host Standard Root (`v2.4.0`)**:
+  - **Live Sessions Cockpit (`/sessions`, shortcut `L`)**: Zero-daemon centralized monitoring wall capturing live terminal output from all HRun-managed `tmux` and `screen` sessions across Local Mac and SSH hosts. Automatically flags **Waiting for Input** (approval prompts + opt-in desktop alerts), **Running**, and **Idle**, distinguishes **Attached** vs **Background**, and lets you send safe 1-click replies (`Yes` / `No` / `Enter` / `1` / `2` / `Esc` / `Ctrl+C` or text) or **re-focus your existing Ghostty/iTerm2 tab** without opening duplicate connections.
+  - **SSH ControlMaster Multiplexing**: Automatic 5-minute socket reuse (`~/.hrun/sockets/%C`) cuts remote session capture, file browser, and health probe latency to ~15ms with zero remote daemon (`HRUN_SSH_MULTIPLEX=0` to disable).
+  - **Per-Host Standard Code Root & 1-Click Host Shell**: Configure a preferred `standardRoot` (`/` or `~/`) per machine to drive multi-host Workspace Advisor move commands, cross-host pull defaults, and auto-included scans; plus 1-click `>_ SSH` / terminal shell launch from `/hosts` and optional Local Mac `tmux` monitoring in `/settings`.
 - **Live Session Radar, Context Sync, Workspace Advisor & Visual Guide (`v2.3.0`)**:
   - **Live Session Radar (`GET /api/sessions`)**: Zero-daemon on-demand probing of active `tmux`/`screen` sessions across Local Mac and SSH hosts — running projects light up with breathing green `Live · Host · harness` pills for 1-click reattach, plus a `Live` filter.
   - **Cross-Host Non-Git Context Sync**: Push `.env`, `_local-docs/`, or any untracked/ignored file or folder directly between two endpoints of a project over a single `tar | ssh` pipe without polluting Git.
@@ -122,6 +126,8 @@ hrun --version                                   # Print version
 | `HRUN_HARNESS` | Default CLI harness (`agy` / `claude` / `codex` / `gemini` / `opencode` / `kimi` / `aider` / custom) | `agy` |
 | `HRUN_TERMINAL` | Override terminal app (`auto` / `ghostty` / `iterm2` / `wezterm` / `kitty` / `terminal`) | Auto-detect |
 | `HRUN_REMOTE_MUX` | Remote session multiplexer (`auto` / `tmux` / `screen` / `direct`) | `auto` (`tmux` preferred) |
+| `HRUN_LOCAL_MUX` | Local Mac launch mode (`direct` / `tmux` for `/sessions` cockpit) | `direct` |
+| `HRUN_SSH_MULTIPLEX` | Set to `0` to disable SSH ControlMaster socket reuse | Enabled (`1`) |
 | `HRUN_PROXY` | Override proxy policy (`auto` / `none` / profile) | Per-host setting |
 | `HRUN_TAB_TITLE` | Set to `0` to disable automatic tab titles | Enabled |
 

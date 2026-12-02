@@ -9406,17 +9406,17 @@
     const CHANGELOG_ENTRIES = [
       {
         version: "v2.4.0",
-        date: "2026-12-02",
-        title: { zh: "Live Sessions 监控墙、人工确认识别、快捷回复与 SSH ControlMaster 加速", en: "Live Sessions Cockpit, Waiting-Input Detection, Quick Reply & SSH ControlMaster" },
+        date: "2026-12-03",
+        title: { zh: "Live Sessions 监控墙、快捷回复、SSH ControlMaster 加速与多机标准目录", en: "Live Sessions Cockpit, Quick Reply, SSH ControlMaster & Per-Host Standard Root" },
         summary: {
-          zh: "把所有存活的 AI Agent 会话汇集到一个监控墙：实时抓屏、一眼识别等待确认的会话、网页快捷回复或一键切回真终端，同时通过 SSH ControlMaster 将远端探测加速至 ~15ms。",
-          en: "Monitor all running AI agent terminals in one cockpit with live pane snapshots, waiting-for-input alerts, quick reply via tmux send-keys, and ~15ms multiplexed SSH probes."
+          zh: "把所有存活的 AI Agent 会话汇集到一个零后台监控墙：实时抓屏、一眼识别等待确认的会话、网页快捷回复或自动切回已有终端 Tab，并打通 SSH 长连接复用与每机标准代码目录。",
+          en: "Monitor all running tmux/screen AI sessions in one zero-daemon cockpit with waiting-for-input alerts, safe quick reply, existing-tab focus, ~15ms multiplexed SSH probes, and per-host standard code roots."
         },
         changes: [
-          { kind: "added", zh: "新增「活跃会话（/sessions）」集中监控墙（快捷键 L）：并行抓取所有 HRun 托管 tmux 会话的最新终端输出，自动识别「等待人工确认 / 运行中 / 空闲」状态并置顶提醒，支持浏览器桌面通知。", en: "Added Live Sessions Cockpit (/sessions, shortcut L): captures live terminal output from all HRun tmux sessions in parallel, flags Waiting for Input / Running / Idle states, pins waiting sessions to the top, and supports opt-in desktop alerts." },
-          { kind: "added", zh: "支持网页快捷确认与指令回复（POST /api/sessions/input）：一键发送 Yes / No / Enter / 1 / 2 / Esc / Ctrl+C 或任意短指令（安全字面量 tmux send-keys -l），也可一键切回原生终端或结束会话。", en: "Added safe web quick-reply controls (POST /api/sessions/input): 1-click Yes / No / Enter / 1 / 2 / Esc / Ctrl+C or literal text reply via tmux send-keys -l, plus 1-click terminal reattach and session termination." },
-          { kind: "added", zh: "全链路启用 SSH ControlMaster 长连接复用（5 分钟自动回收，支持 HRUN_SSH_MULTIPLEX=0 关闭），将远端会话抓屏、目录浏览与主机体检延迟降至 ~15ms，且远端零安装。", en: "Enabled SSH ControlMaster socket multiplexing across non-interactive SSH probes (5-min auto-persist, disable with HRUN_SSH_MULTIPLEX=0), cutting probe and file-browser latency to ~15ms with zero remote daemon." },
-          { kind: "added", zh: "设置中心新增「本机 tmux 可监控模式（PUT /api/settings/local-mux）」：按需开启后，本机 Mac 启动的 AI 会话也可与远端 SSH 会话一起接入 /sessions 监控墙。", en: "Added optional Local Mac tmux mode in Settings (PUT /api/settings/local-mux) so local sessions can join remote SSH sessions in the /sessions cockpit." }
+          { kind: "added", zh: "新增「活跃会话（/sessions）」集中监控墙（快捷键 L）：并行抓取所有 HRun 托管 tmux/screen 会话的最新终端输出，识别「等待人工确认 / 运行中 / 空闲」与「终端已连接 / 后台保活」，支持固定顺序防抖、悬停选区锁定与桌面通知。", en: "Added Live Sessions Cockpit (/sessions, shortcut L): captures live output from all HRun tmux & screen sessions in parallel, classifies Waiting / Running / Idle and Attached / Background states, keeps deterministic card order with hover/selection freeze, and supports opt-in desktop alerts." },
+          { kind: "added", zh: "支持网页快捷确认与指令回复（POST /api/sessions/input）：一键发送 Yes / No / Enter / 1 / 2 / Esc / Ctrl+C 或任意短指令；点「切回终端」在 Ghostty / iTerm2 中优先聚焦已打开的原 Tab，不再重复建连接。", en: "Added safe web quick-reply (POST /api/sessions/input) for tmux & screen sessions, plus automatic existing-tab focusing in Ghostty and iTerm2 when reattaching." },
+          { kind: "added", zh: "全链路启用 SSH ControlMaster 长连接复用（~/.hrun/sockets/%C，5 分钟自动回收，HRUN_SSH_MULTIPLEX=0 可关闭），将远端探测与抓屏延迟降至 ~15ms，远端零安装。", en: "Enabled SSH ControlMaster socket multiplexing (~/.hrun/sockets/%C, 5-min auto-persist, HRUN_SSH_MULTIPLEX=0 to disable) cutting remote probe latency to ~15ms with zero remote daemon." },
+          { kind: "added", zh: "新增每机「标准代码目录（standardRoot）」并全面支持 ~/ 路径：自动纳入目录扫描、作为跨机拉取默认目标与多机 Workspace Advisor 分主机迁移目标；/hosts 新增一键 SSH / 终端快捷入口；设置中心新增可选「本机 tmux 可监控模式」。", en: "Added per-host Standard Code Root with full ~/ path support (auto-included in scans, cross-host pull, and multi-host Workspace Advisor commands), 1-click SSH/terminal shell on /hosts, and optional Local Mac tmux mode in /settings." }
         ]
       },
       {

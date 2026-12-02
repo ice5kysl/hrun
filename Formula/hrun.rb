@@ -1,7 +1,7 @@
 class Hrun < Formula
   desc "Launch AI coding sessions across Local Mac and remote SSH hosts in 1 click"
   homepage "https://ice5kysl.github.io/hrun/"
-  version "2.3.0"
+  version "2.4.0"
   license "MIT"
 
   on_macos do

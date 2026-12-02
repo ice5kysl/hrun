@@ -30,6 +30,10 @@
 - **本机 + 远端多端协同与多终端适配**：
   - **本机端（`local`）**：直接在你偏好的终端（`Ghostty` / `iTerm2` / `WezTerm` / `Kitty` / `Terminal.app`）打开项目目录启动 Harness。
   - **远端 SSH 端（`ssh`）**：优先启用独立 `tmux -L hrun` 会话（支持触控板滚屏、5 万行回滚、扩展按键与剪贴板），自动兜底 `screen`，合盖或断网后一键恢复。
+- **Live Sessions 集中监控墙、快捷回复、SSH 长连接加速与多机标准目录（`v2.4.0`）**：
+  - **活跃会话监控墙（`/sessions`，快捷键 `L`）**：零常驻后台，按需并行抓取本机与远端全部 HRun 托管 `tmux`/`screen` 会话的实时终端画面；自动识别 **等待人工确认**（附桌面通知）、**运行中**、**空闲**，清晰区分 **终端已连接** 与 **后台保活**；支持网页一键快捷按键（`Yes` / `No` / `Enter` / `1` / `2` / `Esc` / `Ctrl+C`）或发送短指令，点「切回终端」在 Ghostty / iTerm2 中**自动聚焦原 Tab** 不重复开连接。
+  - **SSH `ControlMaster` 长连接复用**：自动复用 5 分钟持久化 Socket（`~/.hrun/sockets/%C`），远端零安装即可将抓屏、文件浏览与体检延迟降至 ~15ms（`HRUN_SSH_MULTIPLEX=0` 可关闭）。
+  - **每机标准代码目录与一键 SSH 直连**：为每台主机设定标准代码目录（全面支持 `/` 与 `~/` 路径，自动纳入扫描，联动跨机拉取与多机 Workspace Advisor 独立迁移命令）；`/hosts` 新增一键 `>_ SSH` / `>_ 终端` 快捷入口，`/settings` 支持开启可选本机 `tmux` 监控模式。
 - **Live 会话雷达、跨机上下文同步、工作区建议与可视化指南（`v2.3.0`）**：
   - **Live Session Radar（活跃会话雷达）**：零常驻守护进程，按需并行探测本机与远端 SSH 存活的 `tmux`/`screen` 会话，项目行亮起呼吸绿点 `Live · 主机 · harness` 一键重连，支持「运行中」筛选。
   - **跨机非 Git 上下文同步**：在项目文件浏览器中，把 `.env`、`_local-docs/` 或任意未入库文件/目录通过单条 `tar | ssh` 管道定向推到另一台机器的同项目目录，不污染 Git。
@@ -127,6 +131,8 @@ hrun --version                                   # 查看版本号
 | `HRUN_HARNESS` | CLI 默认 Harness（`agy` / `claude` / `codex` / `gemini` / `opencode` / `kimi` / `aider` / 自定义） | `agy` |
 | `HRUN_TERMINAL` | 指定默认终端（`auto` / `ghostty` / `iterm2` / `wezterm` / `kitty` / `terminal`） | 自动探测 |
 | `HRUN_REMOTE_MUX` | 远端会话复用方式（`auto` / `tmux` / `screen` / `direct`） | `auto`（优先 `tmux`） |
+| `HRUN_LOCAL_MUX` | 本机 Mac 启动模式（`direct` 直启 / `tmux` 接入 `/sessions`） | `direct` |
+| `HRUN_SSH_MULTIPLEX` | 设为 `0` 可关闭 SSH ControlMaster 复用 Socket | 开启（`1`） |
 | `HRUN_PROXY` | 临时覆盖代理策略（`auto` / `none` / 方案名） | 按端配置 |
 | `HRUN_TAB_TITLE` | 设为 `0` 可关闭自动 Tab 标题 | 开启 |
 
