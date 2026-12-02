@@ -1165,6 +1165,7 @@ func (a *WebApp) handleLaunch(w http.ResponseWriter, r *http.Request) {
 					Path:        loc.Path,
 					Harness:     harness,
 					HarnessCmd:  hcmd,
+					LocalMux:    a.store.LocalMux(),
 				}
 				err = PopulateTargetProxy(a.store, &target, req.Proxy)
 			}

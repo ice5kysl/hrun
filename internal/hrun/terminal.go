@@ -136,6 +136,20 @@ func buildTerminalLaunchSpec(hrunBin string, target LaunchTarget) (title, initDi
 		proxyLabel, httpVal, httpsVal, allVal = resolveLocalProxyValues(target)
 		exports := proxyExportArgs(httpVal, httpsVal, allVal)
 		harnessCmd := ShellJoin(cmdParts)
+		localMux := strings.ToLower(strings.TrimSpace(os.Getenv("HRUN_LOCAL_MUX")))
+		if localMux == "" {
+			localMux = strings.ToLower(strings.TrimSpace(target.LocalMux))
+		}
+		if localMux == "tmux" {
+			if tmuxBin := resolveLocalTmuxBin(); tmuxBin != "" {
+				sessionName := SessionName(target.ProjectSlug, target.Harness)
+				confPath := filepath.Join(os.TempDir(), fmt.Sprintf(".hrun-tmux-%d.conf", os.Getuid()))
+				_ = os.WriteFile(confPath, []byte(hrunTmuxConfContent), 0o600)
+				tmuxArgs := []string{tmuxBin, "-L", "hrun", "-f", confPath, "new-session", "-A", "-s", sessionName, "-c", target.Path}
+				tmuxArgs = append(tmuxArgs, cmdParts...)
+				harnessCmd = ShellJoin(tmuxArgs)
+			}
+		}
 		if len(exports) > 0 {
 			shellCmd = fmt.Sprintf("export %s && %s", strings.Join(exports, " "), harnessCmd)
 		} else {
@@ -202,6 +216,16 @@ func launchInGhosttyApp(title, initDir, shellCmd string) error {
 	script := `on run argv
   tell application "Ghostty"
     activate
+    repeat with w in windows
+      repeat with tb in tabs of w
+        if (name of tb) is (item 1 of argv) then
+          select tab tb
+          activate window w
+          focus (focused terminal of tb)
+          return "focused"
+        end if
+      end repeat
+    end repeat
     set cfg to new surface configuration
     set initial working directory of cfg to item 3 of argv
     if (count of windows) > 0 then
@@ -225,6 +249,18 @@ func launchInITerm2(title, initDir, shellCmd string) error {
 	script := `on run argv
   tell application "iTerm"
     activate
+    repeat with w in windows
+      repeat with tb in tabs of w
+        repeat with s in sessions of tb
+          if (name of s) is (item 1 of argv) then
+            select w
+            select tb
+            select s
+            return "focused"
+          end if
+        end repeat
+      end repeat
+    end repeat
     if (count of windows) > 0 then
       tell current window
         create tab with default profile

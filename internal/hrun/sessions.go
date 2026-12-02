@@ -351,6 +351,44 @@ func CleanTerminalPane(raw string, maxLines int) []string {
 	return lines
 }
 
+func isRuleRune(r rune) bool {
+	switch r {
+	case '─', '━', '═', '┄', '┈', '-', '=', '_', '~', '·', '•', '*':
+		return true
+	}
+	return false
+}
+
+// shortenHorizontalRules caps long repeated TUI divider lines (e.g. 160-col "────...")
+// to maxLen runes so they fit cleanly on a single line inside compact monitor cards.
+func shortenHorizontalRules(s string, maxLen int) string {
+	runes := []rune(s)
+	if len(runes) <= maxLen {
+		return s
+	}
+	out := make([]rune, 0, len(runes))
+	for i := 0; i < len(runes); {
+		r := runes[i]
+		j := i + 1
+		if isRuleRune(r) {
+			for j < len(runes) && runes[j] == r {
+				j++
+			}
+			runLen := j - i
+			if runLen > maxLen {
+				for k := 0; k < maxLen; k++ {
+					out = append(out, r)
+				}
+				i = j
+				continue
+			}
+		}
+		out = append(out, runes[i:j]...)
+		i = j
+	}
+	return string(out)
+}
+
 // collapseScreenCorruptLine removes isolated 1-2 char ASCII artifacts left over when legacy macOS
 // screen 4.00.03 truncates CJK characters to 8-bit bytes (half fall in 0x80-0xFF, half in 0x20-0x7E).
 // Only applied to individual lines that actually contained >= 2 invalid UTF-8 runs.
@@ -446,6 +484,7 @@ func cleanTerminalPaneWithMeta(raw string, maxLines int) ([]string, bool) {
 		for wideInnerSpaceRe.MatchString(s) {
 			s = wideInnerSpaceRe.ReplaceAllString(s, "$1   $2")
 		}
+		s = shortenHorizontalRules(s, 36)
 		if badRuns >= 2 {
 			s = collapseScreenCorruptLine(s)
 		}

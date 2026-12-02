@@ -1472,6 +1472,10 @@ func TestV240SessionCockpitAndSSHMultiplex(t *testing.T) {
 	if !strings.Contains(cleanLines[1], "matou_trigger_patrol") || strings.Contains(cleanLines[1], "6 * M w") {
 		t.Fatalf("screen 残渣碎片未折叠：%q", cleanLines[1])
 	}
+	ruleLines := CleanTerminalPane("  有什么需要我帮忙的。\n"+strings.Repeat("─", 160)+"\n>\n"+strings.Repeat("─", 160), 10)
+	if len(ruleLines) != 4 || len([]rune(ruleLines[1])) != 36 {
+		t.Fatalf("超长横分割线未折叠为 36 字符：%#v", ruleLines)
+	}
 	stIdle, _, _ := AnalyzeSessionPane(99, "hrun-idle-agy", []string{"All tests passed.", "❯"}, now)
 	if stIdle != SessionStatusIdle {
 		t.Fatalf("期望识别为 idle，实际 %q", stIdle)
