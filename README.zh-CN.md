@@ -1,6 +1,6 @@
 # HRun
 
-> **Harness Run** — 面向多机 AI 编程工作流的单二进制 Go CLI 与 Linear 风格本机 Web 工作台，在本机 Mac 与远端 SSH 机器间无缝管理项目并启动 AI Harness（`agy`、`kimi`、`claude`）。
+> **Harness Run** — 面向多机 AI 编程工作流的单二进制 Go CLI 与 Linear 风格本机 Web 工作台，在本机 Mac 与远端 SSH 机器间无缝管理项目并启动主流 AI Harness（`agy`、`claude`、`codex`、`gemini`、`opencode`、`kimi`、`aider` 及自定义工具）。
 
 [English](./README.md) · [简体中文](./README.zh-CN.md) · [官网与界面预览](https://ice5kysl.github.io/hrun/)
 
@@ -26,11 +26,16 @@
 
 ## 核心特性
 
-- **单二进制 `hrun` + 零 CGO SQLite**：CLI 与内嵌 Web 工作台（`hrun web`）完全合二为一，共用 `~/.hrun/hrun.db`（权限 `0600`），无外部服务与 CDN 依赖。
-- **本机 + 远端多端协同**：
-  - **本机端（`local`）**：直接在 Ghostty 中打开项目目录启动 Harness，不经 SSH、不套 `screen`。
-  - **远端 SSH 端（`ssh`）**：通过 `screen -xRR` 保持会话，本机合盖或断网后重连自动恢复。
-- **自定义 Harness、多终端适配与设置中心（`v2.2.0`）**：内置 7 大主流 AI Agent 预设（`agy` / `claude` / `codex` / `gemini` / `opencode` / `kimi` / `aider`）与自定义命令模板，支持本机与远端 SSH 并行安装探测；支持 `Ghostty` / `iTerm2` / `WezTerm` / `Kitty` / `Terminal.app` 自动探测与切换；新增独立「设置（`/settings`）」与「更新日志（`/changelog`）」页面及 Homebrew 自动化发版流水线。
+- **单二进制 `hrun` + 零 CGO SQLite**：CLI 与内嵌 Web 工作台（`hrun web`）完全合二为一，共用 `~/.hrun/hrun.db`（权限 `0600`），无常驻后台、无外部服务与 CDN 依赖。
+- **本机 + 远端多端协同与多终端适配**：
+  - **本机端（`local`）**：直接在你偏好的终端（`Ghostty` / `iTerm2` / `WezTerm` / `Kitty` / `Terminal.app`）打开项目目录启动 Harness。
+  - **远端 SSH 端（`ssh`）**：优先启用独立 `tmux -L hrun` 会话（支持触控板滚屏、5 万行回滚、扩展按键与剪贴板），自动兜底 `screen`，合盖或断网后一键恢复。
+- **Live 会话雷达、跨机上下文同步、工作区建议与可视化指南（`v2.3.0`）**：
+  - **Live Session Radar（活跃会话雷达）**：零常驻守护进程，按需并行探测本机与远端 SSH 存活的 `tmux`/`screen` 会话，项目行亮起呼吸绿点 `Live · 主机 · harness` 一键重连，支持「运行中」筛选。
+  - **跨机非 Git 上下文同步**：在项目文件浏览器中，把 `.env`、`_local-docs/` 或任意未入库文件/目录通过单条 `tar | ssh` 管道定向推到另一台机器的同项目目录，不污染 Git。
+  - **工作区整理建议（Workspace Advisor）**：在 `/analytics` 中自动识别 iCloud / macOS 受保护目录风险（附安全 `mv` 命令）、单机无 Git 孤本风险、根目录碎片化、同机重复路径与待整理资产。
+  - **可视化使用指南（`/guide`）与生态联动**：内置 SVG 架构流程图、4 步实时引导、6 大场景卡片与 `?` 快捷键；侧边栏重构为「工作区 / 环境与配置 / 帮助与版本」三组；CLI 支持按最近启动与星级智能排序，附带 Raycast 脚本（`scripts/raycast/hrun-launch.sh`）及 MuM Markdown 阅读器轻量联动。
+- **自定义 Harness、多终端适配与设置中心（`v2.2.0`）**：内置 7 大主流 AI Agent 预设（`agy` / `claude` / `codex` / `gemini` / `opencode` / `kimi` / `aider`）与自定义命令模板，支持本机与远端 SSH 并行安装探测；支持多终端自动探测与切换；新增独立「设置（`/settings`）」与「更新日志（`/changelog`）」页面及 Homebrew 自动化发版流水线。
 - **跨机项目文件浏览器与非 Git 资料直传（`v2.1.0`）**：
   - 无需手工 `scp` / `sftp`，直接在 Web 界面浏览本机或任意 SSH 机器上的项目目录，并实时标注每个条目的 Git 状态（`Git 已跟踪` / `Git 已修改` / `未入 Git` / `Git 已忽略`）。
   - 支持多选或从 Finder 直接拖拽文件/整文件夹通过单条 `tar | ssh` 管道直传，一键初始化专用非 Git 资料目录 `_local-docs/`（自动写入 `.git/info/exclude`，不污染项目 `.gitignore`），支持单文件下载、文件/空目录安全删除，以及一键复制完整/相对路径发给 AI 模型。
@@ -39,14 +44,14 @@
 - **新建 SSH 端一键密码免密初始化**：
   - 首次接入新服务器时填写一次 SSH 登录密码，HRun 会自动选用本机密钥（或自动生成 `~/.ssh/id_ed25519`）、写入远端 `~/.ssh/authorized_keys` 并立即验证免密连通；**密码绝不写入数据库或日志**，后续全程走 SSH Key 免密登录。
 - **独立业务页 + 顶部多维筛选**：
-  - 侧边栏聚焦一级业务页面：全部项目（`/projects`）、项目分组（`/groups`）、标签（`/tags`）、端与机器（`/hosts`）、Harness 工具链（`/harnesses`）、数据分析（`/analytics`）、关于（`/about`），所有页面与详情抽屉均拥有独立可分享 URL。
-  - `/projects` 顶部支持按分组、标签、端、Harness 及关键词组合筛选，目录扫描以宽版右侧拉抽屉形式按需呼出。
+  - 侧边栏清晰分为三组：工作区（`/projects`、`/groups`、`/tags`、`/analytics`）、环境与配置（`/hosts`、`/harnesses`、`/settings`）、帮助与版本（`/guide`、`/changelog`、`/about`），所有页面与详情抽屉均拥有独立可分享 URL。
+  - `/projects` 顶部支持按运行状态（Live）、分组、标签、端、Harness 及关键词组合筛选，目录扫描支持智能路径迁移对账（Relocate）与深层嵌套工作区扫描。
 - **父子项目树 · 单归属分组 · 多对多标签 · 自动简介提取**：
   - 支持一项目多机目录、2 级父/子项目结构、智能语义分组、多对多彩色标签与本地技术栈自动打标，并在扫描或 `hrun enrich` 时自动从 `README.md` / `package.json` / `pyproject.toml` / `Cargo.toml` 提取项目简介。
 - **多 VPN 代理自动探测**：
   - 维护可复用代理方案库（默认预置 Clash / V2Ray 等），支持自动探测当前活跃端口并自动注入环境变量。
 - **可视化分析看板 + 中英双语 + 三态主题**：
-  - 纯内置 SVG 多图看板（分组环形图、4 项健康度径向环、多维堆叠占比条、14 天启动趋势面积图、分组明细表、配置健康审计），支持中文 / English 与浅色 / 跟随系统 / 深色无缝切换。
+  - 纯内置 SVG 多图看板（分组环形图、4 项健康度径向环、多维堆叠占比条、14 天启动趋势面积图、分组明细表、配置健康审计与工作区整理建议），支持中文 / English 与浅色 / 跟随系统 / 深色无缝切换。
 
 ---
 
@@ -119,7 +124,9 @@ hrun --version                                   # 查看版本号
 | `HRUN_HOME` | 数据目录路径 | `~/.hrun` |
 | `HRUN_DB_FILE` | 直接指定 SQLite 数据库路径 | `~/.hrun/hrun.db` |
 | `HRUN_HOST` | CLI 默认目标端 | `user@dev-server` |
-| `HRUN_HARNESS` | CLI 默认 Harness（`agy` / `kimi` / `claude`） | `agy` |
+| `HRUN_HARNESS` | CLI 默认 Harness（`agy` / `claude` / `codex` / `gemini` / `opencode` / `kimi` / `aider` / 自定义） | `agy` |
+| `HRUN_TERMINAL` | 指定默认终端（`auto` / `ghostty` / `iterm2` / `wezterm` / `kitty` / `terminal`） | 自动探测 |
+| `HRUN_REMOTE_MUX` | 远端会话复用方式（`auto` / `tmux` / `screen` / `direct`） | `auto`（优先 `tmux`） |
 | `HRUN_PROXY` | 临时覆盖代理策略（`auto` / `none` / 方案名） | 按端配置 |
 | `HRUN_TAB_TITLE` | 设为 `0` 可关闭自动 Tab 标题 | 开启 |
 
