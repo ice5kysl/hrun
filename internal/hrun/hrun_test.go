@@ -1443,6 +1443,28 @@ func TestV240SessionCockpitAndSSHMultiplex(t *testing.T) {
 	if stRun != SessionStatusRunning {
 		t.Fatalf("期望识别为 running，实际 %q", stRun)
 	}
+	// Real-world agy captures: "Do you trust..." is waiting; "Running command..." + "esc to cancel" is running.
+	stTrust, reasonTrust, _ := AnalyzeSessionPane(99, "hrun-dsh-agy", []string{
+		"Do you trust the contents of this project?",
+		"Antigravity CLI requires permission to read, edit, and execute files here.",
+		"> Yes, I trust this folder",
+		"  No, exit",
+		"  Navigate enter Confirm",
+	}, now)
+	if stTrust != SessionStatusWaiting || !strings.Contains(reasonTrust, "Do you trust") {
+		t.Fatalf("期望 agy trust 弹窗识别为 waiting，实际 status=%q reason=%q", stTrust, reasonTrust)
+	}
+	stAgyRun, _, _ := AnalyzeSessionPane(99, "hrun-llmpool-agy", []string{
+		"Running command...",
+		"esc to cancel   auto Gemini 4 Neon high",
+	}, now)
+	if stAgyRun != SessionStatusRunning {
+		t.Fatalf("期望 agy Running command + esc to cancel 识别为 running，实际 %q", stAgyRun)
+	}
+	cleanLines, hadBad := cleanTerminalPaneWithMeta("esc to cancel                    auto \xb7 Gemini\xff\xfe", 10)
+	if !hadBad || len(cleanLines) != 1 || strings.ContainsRune(cleanLines[0], '\ufffd') || strings.Contains(cleanLines[0], "          ") {
+		t.Fatalf("乱码清洗与宽空白压缩未生效：hadBad=%v lines=%#v", hadBad, cleanLines)
+	}
 	stIdle, _, _ := AnalyzeSessionPane(99, "hrun-idle-agy", []string{"All tests passed.", "❯"}, now)
 	if stIdle != SessionStatusIdle {
 		t.Fatalf("期望识别为 idle，实际 %q", stIdle)

@@ -2766,7 +2766,7 @@
     .sess-dot.running { background: #28cc18; box-shadow: 0 0 0 3px rgba(40, 204, 24, 0.22); animation: livePulse 2s ease-in-out infinite; }
     .sess-dot.idle { background: var(--text-quaternary); }
     .sess-dot.unknown { background: #64748b; }
-    .sess-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .sess-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: stretch; }
     .sess-card {
       border-radius: 12px;
       border: 1px solid var(--border-subtle);
@@ -2774,6 +2774,7 @@
       display: flex;
       flex-direction: column;
       overflow: hidden;
+      min-width: 0;
       transition: border-color 0.16s ease, box-shadow 0.16s ease;
     }
     .sess-card.is-waiting {
@@ -2781,15 +2782,15 @@
       box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.16), 0 8px 24px rgba(245, 158, 11, 0.08);
     }
     .sess-card-head {
-      padding: 11px 13px;
+      padding: 10px 13px 8px;
+      min-height: 42px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      border-bottom: 1px solid var(--border-subtle);
       background: var(--bg-surface-head);
     }
-    .sess-card-title-wrap { display: flex; align-items: center; gap: 7px; min-width: 0; flex-wrap: wrap; }
+    .sess-card-title-wrap { display: flex; align-items: center; gap: 7px; min-width: 0; flex: 1; }
     .sess-card-proj {
       font-size: 13.5px;
       font-weight: 600;
@@ -2798,15 +2799,27 @@
       border: 0;
       padding: 0;
       cursor: pointer;
-      max-width: 220px;
+      min-width: 0;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+      text-align: left;
     }
     .sess-card-proj:hover { color: var(--accent); text-decoration: underline; }
+    .sess-meta-bar {
+      padding: 0 13px 9px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: nowrap;
+      overflow: hidden;
+      border-bottom: 1px solid var(--border-subtle);
+      background: var(--bg-surface-head);
+    }
+    .sess-meta-bar .tag-pill { flex-shrink: 0; }
     .sess-card-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
     .sess-alert-bar {
-      padding: 8px 13px;
+      padding: 7px 13px;
       background: rgba(245, 158, 11, 0.12);
       border-bottom: 1px solid rgba(245, 158, 11, 0.25);
       color: #92400e;
@@ -2824,16 +2837,33 @@
       color: #d6dde6;
       font-family: var(--font-mono);
       font-size: 11.5px;
-      line-height: 1.48;
+      line-height: 1.5;
       padding: 10px 12px;
       margin: 0;
-      height: 220px;
+      flex: 1;
+      min-height: 210px;
+      max-height: 245px;
       overflow-y: auto;
-      overflow-x: auto;
-      white-space: pre;
-      tab-size: 4;
+      overflow-x: hidden;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      tab-size: 2;
     }
-    .sess-term.expanded { height: 390px; }
+    .sess-term.expanded { min-height: 360px; max-height: 440px; }
+    .sess-enc-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      background: rgba(245, 158, 11, 0.08);
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
     .sess-term-empty { color: #64748b; font-style: italic; white-space: normal; }
     .sess-dock {
       padding: 9px 12px 11px;
@@ -3859,6 +3889,7 @@
         "sessions.notifyTitle": "HRun · 会话等待人工确认",
         "sessions.notifyBody": "{project} ({host})：{reason}",
         "sessions.notifyDenied": "浏览器未授予系统通知权限，请在浏览器设置中允许通知",
+        "sessions.screenUtf8Hint": "当前存在旧版 macOS screen 会话（4.00.03 的 hardcopy 抓屏会截断中文 UTF-8）；在对应主机安装 tmux 后，新开会话即可完美显示中文与 5 万行回滚。",
         "settings.muxTitle": "会话监控与 SSH 加速",
         "settings.muxSub": "配置本机启动模式与 SSH ControlMaster 连接复用",
         "settings.localMuxLabel": "本机启动模式",
@@ -4616,6 +4647,7 @@
         "sessions.notifyTitle": "HRun · Session Needs Attention",
         "sessions.notifyBody": "{project} ({host}): {reason}",
         "sessions.notifyDenied": "Browser notification permission was denied",
+        "sessions.screenUtf8Hint": "Legacy macOS screen 4.00.03 hardcopy truncates non-ASCII/CJK bytes. Install tmux on the remote host (brew install tmux) for crisp UTF-8 previews on new sessions.",
         "settings.muxTitle": "Session Cockpit & SSH Multiplexing",
         "settings.muxSub": "Configure Local Mac tmux mode and SSH ControlMaster reuse",
         "settings.localMuxLabel": "Local Launch Mode",
@@ -10097,15 +10129,18 @@
                 ${s.projectId > 0
                   ? `<button class="sess-card-proj" type="button" data-sess-open-proj="${s.projectId}" title="${escapeHTML(projLabel)}">${escapeHTML(projLabel)}</button>`
                   : `<span class="sess-card-proj" style="cursor:default;">${escapeHTML(projLabel)}</span>`}
-                <span class="tag-pill">${escapeHTML(s.hostName || "")}</span>
-                ${s.harness ? `<span class="tag-pill mono" style="display:inline-flex;align-items:center;gap:4px;"><span class="h-dot" style="background:${escapeHTML(hMeta.color || harnessColor(s.harness))};"></span>${escapeHTML(s.harness)}</span>` : ""}
-                ${s.attached ? `<span class="tag-pill">${escapeHTML(t("sessions.attached"))}</span>` : ""}
-                ${st !== "running" && s.idleSeconds >= 5 ? `<span style="font-size:11px;color:var(--text-quaternary);" class="mono">${escapeHTML(t("sessions.idleFor", { sec: s.idleSeconds }))}</span>` : ""}
               </div>
               <div class="sess-card-actions">
                 ${canReattach ? `<button class="btn btn-primary btn-xs" type="button" data-sess-reattach data-proj-id="${s.projectId}" data-host-id="${s.hostId}" data-harness="${escapeHTML(s.harness || "")}">${escapeHTML(t("sessions.reattach"))}</button>` : ""}
                 ${s.canInteract ? `<button class="btn btn-ghost btn-xs" type="button" data-sess-kill data-host-id="${s.hostId}" data-host-name="${escapeHTML(s.hostName || "")}" data-sess-name="${escapeHTML(s.sessionName)}" data-sess-mux="${escapeHTML(s.mux || "")}" title="${escapeHTML(t("sessions.kill"))}">×</button>` : ""}
               </div>
+            </div>
+            <div class="sess-meta-bar">
+              <span class="tag-pill">${escapeHTML(s.hostName || "")}</span>
+              ${s.harness ? `<span class="tag-pill mono" style="display:inline-flex;align-items:center;gap:4px;"><span class="h-dot" style="background:${escapeHTML(hMeta.color || harnessColor(s.harness))};"></span>${escapeHTML(s.harness)}</span>` : ""}
+              <span class="tag-pill mono" style="opacity:.78;">${escapeHTML(s.mux || "tmux")}</span>
+              ${s.attached ? `<span class="tag-pill">${escapeHTML(t("sessions.attached"))}</span>` : ""}
+              ${st !== "running" && s.idleSeconds >= 5 ? `<span style="font-size:11px;color:var(--text-quaternary);margin-left:auto;white-space:nowrap;" class="mono">${escapeHTML(t("sessions.idleFor", { sec: s.idleSeconds }))}</span>` : ""}
             </div>
             ${st === "waiting" ? `
               <div class="sess-alert-bar">
@@ -10190,6 +10225,13 @@
           </div>
 
           ${hostChips ? `<div class="sess-host-strip">${hostChips}</div>` : ""}
+
+          ${all.some(s => s.encodingWarn) ? `
+            <div class="sess-enc-banner">
+              <span>${escapeHTML(t("sessions.screenUtf8Hint"))}</span>
+              <button class="btn btn-ghost btn-xs mono" type="button" data-copy-cli-snip="brew install tmux">brew install tmux</button>
+            </div>
+          ` : ""}
 
           ${!data && state.sessionsLoading ? `
             <div class="empty-state" style="padding:48px 20px;">

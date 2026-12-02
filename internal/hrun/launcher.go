@@ -347,7 +347,8 @@ set -qg set-clipboard on
 set -qs extended-keys on
 set -qas terminal-features ",xterm*:extkeys"
 `
-	hrunScreenRCContent = `term xterm-256color
+	hrunScreenRCContent = `defutf8 on
+term xterm-256color
 termcapinfo xterm* ti@:te@
 termcapinfo xterm-ghostty ti@:te@
 defscrollback 50000
@@ -396,7 +397,7 @@ func buildRemoteInnerCommand(target LaunchTarget) (string, error) {
 			`if command -v screen >/dev/null 2>&1; then `+
 			`  SCFG="/tmp/.hrun-screenrc-$(id -u)"; `+
 			`  printf '%%s' %s > "$SCFG"; `+
-			`  exec screen -c "$SCFG" -xRR %s "$RSH" -lc %s; `+
+			`  exec screen -U -c "$SCFG" -xRR %s "$RSH" -lc %s; `+
 			`fi; `+
 			`echo '远程主机未安装 tmux 或 screen。' >&2; exit 127`,
 		ShellQuote(cmdParts[0]),

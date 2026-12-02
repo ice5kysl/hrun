@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 )
 
 const (
@@ -24,22 +25,23 @@ const (
 )
 
 type LiveSession struct {
-	SessionName  string   `json:"sessionName"`
-	ProjectID    int64    `json:"projectId"`
-	ProjectSlug  string   `json:"projectSlug"`
-	ProjectName  string   `json:"projectName"`
-	HostID       int64    `json:"hostId"`
-	HostName     string   `json:"hostName"`
-	Harness      string   `json:"harness"`
-	Mux          string   `json:"mux"` // "tmux" | "screen"
-	Status       string   `json:"status,omitempty"`
-	StatusReason string   `json:"statusReason,omitempty"`
-	CanInteract  bool     `json:"canInteract"`
-	TailLines    []string `json:"tailLines,omitempty"`
-	IdleSeconds  int      `json:"idleSeconds,omitempty"`
-	UpdatedAt    string   `json:"updatedAt,omitempty"`
-	Attached     bool     `json:"attached,omitempty"`
-	CreatedUnix  int64    `json:"createdUnix,omitempty"`
+	SessionName    string   `json:"sessionName"`
+	ProjectID      int64    `json:"projectId"`
+	ProjectSlug    string   `json:"projectSlug"`
+	ProjectName    string   `json:"projectName"`
+	HostID         int64    `json:"hostId"`
+	HostName       string   `json:"hostName"`
+	Harness        string   `json:"harness"`
+	Mux            string   `json:"mux"` // "tmux" | "screen"
+	Status         string   `json:"status,omitempty"`
+	StatusReason   string   `json:"statusReason,omitempty"`
+	CanInteract    bool     `json:"canInteract"`
+	EncodingWarn   bool     `json:"encodingWarn,omitempty"` // true when legacy macOS screen 4.00.03 hardcopy truncated non-ASCII bytes
+	TailLines      []string `json:"tailLines,omitempty"`
+	IdleSeconds    int      `json:"idleSeconds,omitempty"`
+	UpdatedAt      string   `json:"updatedAt,omitempty"`
+	Attached       bool     `json:"attached,omitempty"`
+	CreatedUnix    int64    `json:"createdUnix,omitempty"`
 }
 
 type SessionProbeHost struct {
@@ -89,6 +91,8 @@ var (
 	ansiOSCRe              = regexp.MustCompile(`\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)`)
 	ansiCSIRe              = regexp.MustCompile(`\x1b\[[0-9;?]*[ -/]*[@-~]`)
 	ansiSingleRe           = regexp.MustCompile(`\x1b[@-Z\\-_]`)
+	wideInnerSpaceRe       = regexp.MustCompile(`(\S)[ ]{10,}(\S)`)
+	wideLeadingSpaceRe     = regexp.MustCompile(`^[ ]{24,}`)
 )
 
 // ValidateHRunSessionName ensures only HRun-managed session names can be targeted for input/kill.
@@ -276,12 +280,55 @@ fi
 `, captureTmuxBeginMarker, lines, captureTmuxEndMarker, captureScreenBeginMarker, captureScreenEndMarker)
 }
 
-// CleanTerminalPane strips ANSI escape codes and trims trailing blank lines from a captured tmux pane.
+// sanitizePaneUTF8 strips invalid UTF-8 byte runs (commonly produced by legacy macOS screen 4.00.03 hardcopy
+// which truncates non-ASCII code points to 8-bit bytes) without emitting ugly U+FFFD replacement glyphs.
+func sanitizePaneUTF8(raw string) (string, bool) {
+	if utf8.ValidString(raw) && !strings.ContainsRune(raw, utf8.RuneError) {
+		return raw, false
+	}
+	var sb strings.Builder
+	sb.Grow(len(raw))
+	hadBad := false
+	inBadRun := false
+	for i := 0; i < len(raw); {
+		r, size := utf8.DecodeRuneInString(raw[i:])
+		if r == utf8.RuneError && size == 1 {
+			hadBad = true
+			if !inBadRun {
+				sb.WriteByte(' ')
+				inBadRun = true
+			}
+			i++
+			continue
+		}
+		if r == utf8.RuneError {
+			hadBad = true
+			if !inBadRun {
+				sb.WriteByte(' ')
+				inBadRun = true
+			}
+			i += size
+			continue
+		}
+		inBadRun = false
+		sb.WriteRune(r)
+		i += size
+	}
+	return sb.String(), hadBad
+}
+
+// CleanTerminalPane strips ANSI escape codes, invalid screen hardcopy bytes, excessive TUI padding, and blank margins.
 func CleanTerminalPane(raw string, maxLines int) []string {
+	lines, _ := cleanTerminalPaneWithMeta(raw, maxLines)
+	return lines
+}
+
+func cleanTerminalPaneWithMeta(raw string, maxLines int) ([]string, bool) {
 	if maxLines <= 0 {
 		maxLines = 36
 	}
-	cleaned := ansiOSCRe.ReplaceAllString(raw, "")
+	sanitized, hadBadUTF8 := sanitizePaneUTF8(raw)
+	cleaned := ansiOSCRe.ReplaceAllString(sanitized, "")
 	cleaned = ansiCSIRe.ReplaceAllString(cleaned, "")
 	cleaned = ansiSingleRe.ReplaceAllString(cleaned, "")
 	cleaned = strings.ReplaceAll(cleaned, "\r", "")
@@ -289,14 +336,21 @@ func CleanTerminalPane(raw string, maxLines int) []string {
 	rawLines := strings.Split(cleaned, "\n")
 	lines := make([]string, 0, len(rawLines))
 	for _, l := range rawLines {
-		// Remove non-printable control chars except tab.
 		var sb strings.Builder
 		for _, r := range l {
-			if r == '\t' || r >= 32 {
+			if r == '\t' {
+				sb.WriteString("  ")
+			} else if r >= 32 {
 				sb.WriteRune(r)
 			}
 		}
-		lines = append(lines, strings.TrimRight(sb.String(), " \t"))
+		s := strings.TrimRight(sb.String(), " \t")
+		// Collapse huge TUI right-alignment whitespace gaps (e.g. 160-col status bars) so panes stay readable & aligned.
+		s = wideLeadingSpaceRe.ReplaceAllString(s, "  ")
+		for wideInnerSpaceRe.MatchString(s) {
+			s = wideInnerSpaceRe.ReplaceAllString(s, "$1   $2")
+		}
+		lines = append(lines, s)
 	}
 	for len(lines) > 0 && strings.TrimSpace(lines[len(lines)-1]) == "" {
 		lines = lines[:len(lines)-1]
@@ -307,7 +361,7 @@ func CleanTerminalPane(raw string, maxLines int) []string {
 	if len(lines) > maxLines {
 		lines = lines[len(lines)-maxLines:]
 	}
-	return lines
+	return lines, hadBadUTF8
 }
 
 type paneWatchRecord struct {
@@ -357,7 +411,9 @@ func (c *paneWatchCache) observe(key string, contentHash string, now time.Time) 
 var (
 	waitingStrongTokens = []string{
 		"do you want to",
+		"do you trust",
 		"would you like to",
+		"requires permission",
 		"allow once",
 		"allow always",
 		"allow for this session",
@@ -370,8 +426,8 @@ var (
 		"waiting for confirmation",
 		"waiting for user",
 		"waiting for input",
-		"esc to cancel",
 		"enter to confirm",
+		"enter confirm",
 		"press enter to continue",
 		"press enter",
 		"hit enter",
@@ -385,13 +441,17 @@ var (
 		"select an option",
 		"choose an option",
 		"1. yes",
+		"> yes,",
+		"yes, i trust",
 		"❯ 1.",
 		"› 1.",
 		"❯ yes",
 		"› yes",
 	}
 	runningActiveTokens = []string{
+		"running command",
 		"esc to interrupt",
+		"esc to cancel",
 		"ctrl+c to cancel",
 		"ctrl+c to interrupt",
 		"thinking...",
@@ -459,13 +519,27 @@ func AnalyzeSessionPane(hostID int64, sessionName string, lines []string, now ti
 			if strings.Contains(lower, tok) {
 				hint := line
 				// If matched line is a generic footer like "Esc to cancel", look slightly above for the question line.
-				if (strings.Contains(lower, "esc to cancel") || strings.Contains(lower, "enter to confirm")) && i > 0 {
-					for j := i - 1; j >= 0 && j >= i-4; j-- {
+				if (strings.Contains(lower, "enter confirm") || strings.Contains(lower, "enter to confirm") || strings.Contains(lower, "> yes") || strings.Contains(lower, "1. yes")) && i > 0 {
+					foundQ := ""
+					foundFallback := ""
+					for j := i - 1; j >= 0 && j >= i-6; j-- {
 						cand := strings.TrimSpace(tail[j])
-						if strings.HasSuffix(cand, "?") || strings.Contains(strings.ToLower(cand), "allow") || strings.Contains(strings.ToLower(cand), "want to") || strings.Contains(strings.ToLower(cand), "approve") {
-							hint = cand
+						if strings.HasPrefix(cand, ">") || strings.HasPrefix(cand, "❯") || strings.HasPrefix(cand, "›") || strings.HasPrefix(cand, "1.") {
+							continue
+						}
+						if strings.HasSuffix(cand, "?") {
+							foundQ = cand
 							break
 						}
+						lc := strings.ToLower(cand)
+						if foundFallback == "" && (strings.Contains(lc, "do you ") || strings.Contains(lc, "would you ") || strings.Contains(lc, "requires permission") || strings.Contains(lc, "allow") || strings.Contains(lc, "approve")) {
+							foundFallback = cand
+						}
+					}
+					if foundQ != "" {
+						hint = foundQ
+					} else if foundFallback != "" {
+						hint = foundFallback
 					}
 				}
 				return SessionStatusWaiting, truncateHint(hint, 90), idleSec
@@ -645,8 +719,9 @@ func ProbeLiveSessionsWithOptions(ctx context.Context, store *Store, opts Sessio
 				}
 				if opts.Capture {
 					if rs.mux == "tmux" || rs.mux == "screen" {
-						lines := CleanTerminalPane(rs.rawPane, opts.CaptureLines)
+						lines, hadBadUTF8 := cleanTerminalPaneWithMeta(rs.rawPane, opts.CaptureLines)
 						ls.TailLines = lines
+						ls.EncodingWarn = rs.mux == "screen" && hadBadUTF8
 						st, reason, idleSec := AnalyzeSessionPane(h.ID, rs.name, lines, now)
 						ls.Status = st
 						ls.StatusReason = reason
