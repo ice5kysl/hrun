@@ -212,6 +212,44 @@ func LaunchInTerminal(hrunBin, terminalPref string, target LaunchTarget) (string
 	return displayCmd, proxyLabel, termID, nil
 }
 
+// LaunchHostShellInTerminal opens (or focuses) a plain SSH / local terminal tab for the host.
+func LaunchHostShellInTerminal(terminalPref string, host Host) (displayCmd, termID string, err error) {
+	var title, initDir, shellCmd string
+	if host.Kind == HostKindLocal {
+		title = fmt.Sprintf("Terminal · %s", host.Name)
+		initDir = ExpandHomePath(host.PreferredStandardRoot())
+		if fi, statErr := os.Stat(initDir); statErr != nil || !fi.IsDir() {
+			initDir = os.Getenv("HOME")
+		}
+		shellCmd = ""
+		displayCmd = "cd " + ShellQuote(initDir)
+	} else {
+		title = fmt.Sprintf("SSH · %s", host.Name)
+		initDir = os.Getenv("HOME")
+		args := []string{"ssh"}
+		args = append(args, host.SSHCommonArgs()...)
+		args = append(args, host.SSHTarget())
+		shellCmd = ShellJoin(args)
+		displayCmd = shellCmd
+	}
+
+	termID = ResolveTerminal(terminalPref)
+	switch termID {
+	case TerminalITerm2:
+		err = launchInITerm2(title, initDir, shellCmd)
+	case TerminalWezTerm:
+		err = launchInWezTerm(initDir, shellCmd)
+	case TerminalKitty:
+		err = launchInKitty(title, initDir, shellCmd)
+	case TerminalAppleApp:
+		err = launchInAppleTerminal(title, initDir, shellCmd)
+	default:
+		termID = TerminalGhostty
+		err = launchInGhosttyApp(title, initDir, shellCmd)
+	}
+	return displayCmd, termID, err
+}
+
 func launchInGhosttyApp(title, initDir, shellCmd string) error {
 	script := `on run argv
   tell application "Ghostty"
@@ -236,8 +274,10 @@ func launchInGhosttyApp(title, initDir, shellCmd string) error {
       set targetTerm to focused terminal of selected tab of newWin
     end if
     perform action ("set_tab_title:" & item 1 of argv) on targetTerm
-    input text (item 2 of argv) to targetTerm
-    send key "enter" to targetTerm
+    if (item 2 of argv) is not "" then
+      input text (item 2 of argv) to targetTerm
+      send key "enter" to targetTerm
+    end if
   end tell
 end run
 `
@@ -245,7 +285,10 @@ end run
 }
 
 func launchInITerm2(title, initDir, shellCmd string) error {
-	fullCmd := fmt.Sprintf("cd %s && %s", ShellQuote(initDir), shellCmd)
+	fullCmd := fmt.Sprintf("cd %s", ShellQuote(initDir))
+	if shellCmd != "" {
+		fullCmd += " && " + shellCmd
+	}
 	script := `on run argv
   tell application "iTerm"
     activate
@@ -283,7 +326,10 @@ end run
 }
 
 func launchInAppleTerminal(title, initDir, shellCmd string) error {
-	fullCmd := fmt.Sprintf("printf '\\033]2;%s\\007' && cd %s && %s", strings.ReplaceAll(title, "'", ""), ShellQuote(initDir), shellCmd)
+	fullCmd := fmt.Sprintf("printf '\\033]2;%s\\007' && cd %s", strings.ReplaceAll(title, "'", ""), ShellQuote(initDir))
+	if shellCmd != "" {
+		fullCmd += " && " + shellCmd
+	}
 	script := `on run argv
   tell application "Terminal"
     activate

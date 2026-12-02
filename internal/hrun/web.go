@@ -434,6 +434,31 @@ func (a *WebApp) handleHost(w http.ResponseWriter, r *http.Request) {
 			}
 			writeJSON(w, http.StatusOK, map[string]any{"ok": true, "command": cmd})
 			return
+		case "shell":
+			if r.Method != http.MethodPost {
+				writeError(w, NewAPIError(http.StatusMethodNotAllowed, "请求方法不支持"))
+				return
+			}
+			a.mu.Lock()
+			host, herr := a.store.GetHost(id)
+			termPref := a.store.DefaultTerminal()
+			a.mu.Unlock()
+			if herr != nil {
+				writeError(w, herr)
+				return
+			}
+			displayCmd, usedTerminal, serr := LaunchHostShellInTerminal(termPref, host)
+			if serr != nil {
+				writeError(w, serr)
+				return
+			}
+			writeJSON(w, http.StatusOK, map[string]any{
+				"ok":       true,
+				"command":  displayCmd,
+				"hostName": host.Name,
+				"terminal": usedTerminal,
+			})
+			return
 		default:
 			writeError(w, NewAPIError(http.StatusNotFound, "接口不存在"))
 			return

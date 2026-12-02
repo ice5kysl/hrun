@@ -4069,6 +4069,11 @@
         "hosts.projCount": "{count} 项目",
         "hosts.test": "测试连接",
         "hosts.testing": "测试中…",
+        "hosts.sshBtn": "SSH",
+        "hosts.termBtn": "终端",
+        "hosts.sshTitle": "在终端中直接打开 SSH 会话（若已打开则自动切回）",
+        "hosts.termTitle": "在终端中打开该机器标准代码目录",
+        "toast.hostShellOk": "已打开终端连接 · {host}",
         "hosts.bootstrap": "初始化免密",
         "hosts.bootstrapTitle": "在 Ghostty 运行 ssh-copy-id 推送公钥",
         "hosts.bootstrapNow": "立即在 Ghostty 初始化免密",
@@ -4834,6 +4839,11 @@
         "hosts.projCount": "{count} projects",
         "hosts.test": "Test",
         "hosts.testing": "Testing…",
+        "hosts.sshBtn": "SSH",
+        "hosts.termBtn": "Shell",
+        "hosts.sshTitle": "Open a plain SSH shell in your terminal (re-focuses existing tab if open)",
+        "hosts.termTitle": "Open local terminal at the standard code root",
+        "toast.hostShellOk": "Opened terminal shell · {host}",
         "hosts.bootstrap": "Setup Key",
         "hosts.bootstrapTitle": "Run ssh-copy-id in Ghostty to push public key",
         "hosts.bootstrapNow": "Bootstrap SSH Key in Ghostty",
@@ -7686,6 +7696,7 @@
             <button class="icon-act bordered" type="button" data-copy-current-url data-tip="${escapeHTML(t("common.copyLink"))}" aria-label="${escapeHTML(t("common.copyLink"))}">${UI_ICONS.link}</button>
           </div>
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <button class="btn btn-primary btn-xs" type="button" data-host-shell="${host.id}" title="${escapeHTML(isLocal ? t("hosts.termTitle") : t("hosts.sshTitle"))}">${escapeHTML(isLocal ? t("hosts.termBtn") : t("hosts.sshBtn"))}</button>
             <button class="btn btn-xs" type="button" data-host-test="${host.id}" ${testing ? "disabled" : ""}>${escapeHTML(testing ? t("hosts.testing") : t("hosts.test"))}</button>
             ${!isLocal ? `<button class="btn btn-xs" type="button" data-host-bootstrap="${host.id}">${escapeHTML(t("hosts.bootstrap"))}</button>` : ""}
             <button class="btn btn-xs" type="button" data-host-scan="${host.id}">${escapeHTML(t("hosts.scanThis"))}</button>
@@ -7899,6 +7910,7 @@
         </div>
 
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <button class="btn btn-primary btn-xs" type="button" data-host-shell="${host.id}" title="${escapeHTML(isLocal ? t("hosts.termTitle") : t("hosts.sshTitle"))}">${escapeHTML(isLocal ? t("hosts.termBtn") : t("hosts.sshBtn"))}</button>
           <button class="btn btn-xs" type="button" data-host-test="${host.id}" ${testing ? "disabled" : ""}>${escapeHTML(testing ? t("hosts.testing") : t("hosts.test"))}</button>
           ${!isLocal ? `<button class="btn btn-xs" type="button" data-host-bootstrap="${host.id}">${escapeHTML(t("hosts.bootstrap"))}</button>` : ""}
           <button class="btn btn-xs" type="button" data-host-scan="${host.id}">${escapeHTML(t("hosts.scanThis"))}</button>
@@ -8698,6 +8710,9 @@
                   ${escapeHTML(rootsText)}
                 </div>
                 <div style="display:flex;align-items:center;justify-content:flex-end;gap:4px;flex-wrap:wrap;">
+                  <button class="btn btn-xs" type="button" data-host-shell="${h.id}" title="${escapeHTML(h.kind === "local" ? t("hosts.termTitle") : t("hosts.sshTitle"))}">
+                    <svg width="11" height="11" viewBox="0 0 16 16" fill="none" style="margin-right:3px;"><path d="M3.2 4.8L6.8 8l-3.6 3.2M8.4 11.2h4.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>${escapeHTML(h.kind === "local" ? t("hosts.termBtn") : t("hosts.sshBtn"))}
+                  </button>
                   <button class="chip" type="button" data-jump-host="${h.id}">${escapeHTML(t("hosts.projCount", { count }))}</button>
                   <span class="hover-actions" style="display:inline-flex;align-items:center;gap:3px;">
                     <button class="btn btn-ghost btn-sm" type="button" data-host-test="${h.id}" ${testing ? "disabled" : ""}>${escapeHTML(testing ? t("hosts.testing") : t("hosts.test"))}</button>
@@ -11564,6 +11579,16 @@
         state.filterHostIds = new Set([Number(jumpHost.dataset.jumpHost)]);
         syncURL();
         render();
+        return;
+      }
+      const hostShell = event.target.closest("[data-host-shell]");
+      if (hostShell) {
+        const hid = Number(hostShell.dataset.hostShell);
+        hostShell.disabled = true;
+        api(`/api/hosts/${hid}/shell`, { method: "POST" })
+          .then(res => showToast(t("toast.hostShellOk", { host: res.hostName || "" })))
+          .catch(err => showToast(err.message, true))
+          .finally(() => { hostShell.disabled = false; });
         return;
       }
       const hostTest = event.target.closest("[data-host-test]");
