@@ -1496,12 +1496,13 @@ func (a *WebApp) handleSessionsKill(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		HostID      int64  `json:"hostId"`
 		SessionName string `json:"sessionName"`
+		Mux         string `json:"mux"`
 	}
 	if err := decodeJSON(w, r, &req); err != nil {
 		writeError(w, err)
 		return
 	}
-	if err := KillLiveSession(r.Context(), a.store, req.HostID, req.SessionName); err != nil {
+	if err := KillLiveSession(r.Context(), a.store, req.HostID, req.SessionName, req.Mux); err != nil {
 		writeError(w, err)
 		return
 	}

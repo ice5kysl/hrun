@@ -6110,7 +6110,7 @@
       }
     }
 
-    async function killLiveSession(hostId, hostName, sessionName) {
+    async function killLiveSession(hostId, hostName, sessionName, mux = "") {
       const ok = await askConfirm(
         t("sessions.killConfirmTitle"),
         t("sessions.killConfirmMsg", { host: hostName || "", session: sessionName }),
@@ -6120,7 +6120,7 @@
       try {
         await api("/api/sessions/kill", {
           method: "POST",
-          body: JSON.stringify({ hostId, sessionName })
+          body: JSON.stringify({ hostId, sessionName, mux })
         });
         showToast(t("sessions.killed", { session: sessionName }));
         await loadSessionsCockpit(true);
@@ -10104,7 +10104,7 @@
               </div>
               <div class="sess-card-actions">
                 ${canReattach ? `<button class="btn btn-primary btn-xs" type="button" data-sess-reattach data-proj-id="${s.projectId}" data-host-id="${s.hostId}" data-harness="${escapeHTML(s.harness || "")}">${escapeHTML(t("sessions.reattach"))}</button>` : ""}
-                ${s.canInteract ? `<button class="btn btn-ghost btn-xs" type="button" data-sess-kill data-host-id="${s.hostId}" data-host-name="${escapeHTML(s.hostName || "")}" data-sess-name="${escapeHTML(s.sessionName)}" title="${escapeHTML(t("sessions.kill"))}">×</button>` : ""}
+                ${s.canInteract ? `<button class="btn btn-ghost btn-xs" type="button" data-sess-kill data-host-id="${s.hostId}" data-host-name="${escapeHTML(s.hostName || "")}" data-sess-name="${escapeHTML(s.sessionName)}" data-sess-mux="${escapeHTML(s.mux || "")}" title="${escapeHTML(t("sessions.kill"))}">×</button>` : ""}
               </div>
             </div>
             ${st === "waiting" ? `
@@ -10120,17 +10120,17 @@
               <div class="sess-dock">
                 <div class="sess-keys">
                   <div class="sess-keys-left">
-                    <button class="sess-key-btn is-yes" type="button" data-sess-action="yes" data-host-id="${s.hostId}" data-sess-name="${escapeHTML(s.sessionName)}">Yes (y)</button>
-                    <button class="sess-key-btn" type="button" data-sess-action="no" data-host-id="${s.hostId}" data-sess-name="${escapeHTML(s.sessionName)}">No (n)</button>
-                    <button class="sess-key-btn" type="button" data-sess-action="enter" data-host-id="${s.hostId}" data-sess-name="${escapeHTML(s.sessionName)}">Enter ↵</button>
-                    <button class="sess-key-btn" type="button" data-sess-action="1" data-host-id="${s.hostId}" data-sess-name="${escapeHTML(s.sessionName)}">1</button>
-                    <button class="sess-key-btn" type="button" data-sess-action="2" data-host-id="${s.hostId}" data-sess-name="${escapeHTML(s.sessionName)}">2</button>
-                    <button class="sess-key-btn" type="button" data-sess-action="esc" data-host-id="${s.hostId}" data-sess-name="${escapeHTML(s.sessionName)}">Esc</button>
-                    <button class="sess-key-btn is-danger" type="button" data-sess-action="ctrl-c" data-host-id="${s.hostId}" data-sess-name="${escapeHTML(s.sessionName)}">Ctrl+C</button>
+                    <button class="sess-key-btn is-yes" type="button" data-sess-action="yes" data-host-id="${s.hostId}" data-sess-name="${escapeHTML(s.sessionName)}" data-sess-mux="${escapeHTML(s.mux || "")}">Yes (y)</button>
+                    <button class="sess-key-btn" type="button" data-sess-action="no" data-host-id="${s.hostId}" data-sess-name="${escapeHTML(s.sessionName)}" data-sess-mux="${escapeHTML(s.mux || "")}">No (n)</button>
+                    <button class="sess-key-btn" type="button" data-sess-action="enter" data-host-id="${s.hostId}" data-sess-name="${escapeHTML(s.sessionName)}" data-sess-mux="${escapeHTML(s.mux || "")}">Enter ↵</button>
+                    <button class="sess-key-btn" type="button" data-sess-action="1" data-host-id="${s.hostId}" data-sess-name="${escapeHTML(s.sessionName)}" data-sess-mux="${escapeHTML(s.mux || "")}">1</button>
+                    <button class="sess-key-btn" type="button" data-sess-action="2" data-host-id="${s.hostId}" data-sess-name="${escapeHTML(s.sessionName)}" data-sess-mux="${escapeHTML(s.mux || "")}">2</button>
+                    <button class="sess-key-btn" type="button" data-sess-action="esc" data-host-id="${s.hostId}" data-sess-name="${escapeHTML(s.sessionName)}" data-sess-mux="${escapeHTML(s.mux || "")}">Esc</button>
+                    <button class="sess-key-btn is-danger" type="button" data-sess-action="ctrl-c" data-host-id="${s.hostId}" data-sess-name="${escapeHTML(s.sessionName)}" data-sess-mux="${escapeHTML(s.mux || "")}">Ctrl+C</button>
                   </div>
                   ${lines.length > 18 ? `<button class="btn btn-ghost btn-xs" type="button" data-sess-toggle-expand="${escapeHTML(key)}">${escapeHTML(expanded ? t("sessions.collapse") : t("sessions.expand"))}</button>` : ""}
                 </div>
-                <form class="sess-reply-form" data-sess-reply-form data-host-id="${s.hostId}" data-sess-name="${escapeHTML(s.sessionName)}" data-sess-key="${escapeHTML(key)}">
+                <form class="sess-reply-form" data-sess-reply-form data-host-id="${s.hostId}" data-sess-name="${escapeHTML(s.sessionName)}" data-sess-mux="${escapeHTML(s.mux || "")}" data-sess-key="${escapeHTML(key)}">
                   <input class="sess-reply-input" type="text" data-sess-key="${escapeHTML(key)}" value="${escapeHTML(draftVal)}" placeholder="${escapeHTML(t("sessions.replyPlaceholder"))}" autocomplete="off" spellcheck="false">
                   <button class="btn btn-xs" type="submit">${escapeHTML(t("sessions.send"))}</button>
                 </form>
@@ -11878,14 +11878,17 @@
       }
       const sessKill = event.target.closest("[data-sess-kill]");
       if (sessKill) {
-        killLiveSession(Number(sessKill.dataset.hostId), sessKill.dataset.hostName || "", sessKill.dataset.sessName || "");
+        killLiveSession(Number(sessKill.dataset.hostId), sessKill.dataset.hostName || "", sessKill.dataset.sessName || "", sessKill.dataset.sessMux || "");
         return;
       }
       const sessAct = event.target.closest("[data-sess-action]");
       if (sessAct) {
         sessAct.disabled = true;
         try {
-          await sendSessionInput(Number(sessAct.dataset.hostId), sessAct.dataset.sessName || "", { action: sessAct.dataset.sessAction });
+          await sendSessionInput(Number(sessAct.dataset.hostId), sessAct.dataset.sessName || "", {
+            mux: sessAct.dataset.sessMux || "",
+            action: sessAct.dataset.sessAction
+          });
         } finally {
           sessAct.disabled = false;
         }
@@ -12328,10 +12331,11 @@
       if (!text) return;
       const hostId = Number(form.dataset.hostId);
       const sessName = form.dataset.sessName || "";
+      const mux = form.dataset.sessMux || "";
       const key = form.dataset.sessKey || "";
       if (input) input.disabled = true;
       try {
-        await sendSessionInput(hostId, sessName, { text, enter: true });
+        await sendSessionInput(hostId, sessName, { mux, text, enter: true });
         if (key) state.sessionsDraftInputs[key] = "";
         if (input) input.value = "";
       } finally {

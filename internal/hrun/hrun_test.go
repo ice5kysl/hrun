@@ -1413,7 +1413,10 @@ func TestV240SessionCockpitAndSSHMultiplex(t *testing.T) {
 		"  2. No",
 		"Esc to cancel",
 		captureTmuxEndMarker,
-		captureScreenMarker + "\thrun-legacy-agy",
+		captureScreenBeginMarker + "\thrun-legacy-agy\t1",
+		"Running build...",
+		"Allow once? [y/n]",
+		captureScreenEndMarker,
 	}, "\n")
 	parsed := parseCapturedMuxOutput(rawCap)
 	if len(parsed) != 2 {
@@ -1422,8 +1425,8 @@ func TestV240SessionCockpitAndSSHMultiplex(t *testing.T) {
 	if parsed[0].name != "hrun-demo-claude" || !parsed[0].attached || parsed[0].createdUnix != 1764680000 {
 		t.Fatalf("tmux 元数据解析错误：%+v", parsed[0])
 	}
-	if parsed[1].mux != "screen" || parsed[1].name != "hrun-legacy-agy" {
-		t.Fatalf("screen 条目解析错误：%+v", parsed[1])
+	if parsed[1].mux != "screen" || parsed[1].name != "hrun-legacy-agy" || !parsed[1].attached || !strings.Contains(parsed[1].rawPane, "Allow once?") {
+		t.Fatalf("screen 抓屏条目解析错误：%+v", parsed[1])
 	}
 
 	// 3. ANSI cleaning & state classification (waiting / running / idle)
@@ -1458,6 +1461,10 @@ func TestV240SessionCockpitAndSSHMultiplex(t *testing.T) {
 	}
 	if !strings.Contains(script, "send-keys -t 'hrun-demo-claude' -l -- 'continue with `tests`'") || !strings.Contains(script, "send-keys -t 'hrun-demo-claude' Enter") {
 		t.Fatalf("输入脚本不符合安全预期：%s", script)
+	}
+	scScript, err := buildSessionInputScriptForMux("screen", "hrun-legacy-agy", "yes", "", true)
+	if err != nil || !strings.Contains(scScript, `screen -S "$SC_TARGET" -p 0 -X stuff`) {
+		t.Fatalf("screen 快捷输入脚本异常：%v %s", err, scScript)
 	}
 
 	// 5. Web API tests: /sessions SPA, /api/sessions?capture=1, /api/sessions/input validation, /api/settings/local-mux
