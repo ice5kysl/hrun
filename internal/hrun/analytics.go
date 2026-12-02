@@ -168,10 +168,23 @@ func (s *Store) ComputeAnalytics() (AnalyticsReport, error) {
 	}
 	ungroupedStat := &GroupStat{GroupID: nil, GroupName: "未分组"}
 
-	harnessStatMap := map[string]*HarnessStat{
-		"agy":    {Harness: "agy"},
-		"kimi":   {Harness: "kimi"},
-		"claude": {Harness: "claude"},
+	harnessStatMap := map[string]*HarnessStat{}
+	harnessOrder := make([]string, 0, len(snap.Harnesses))
+	for _, hid := range snap.Harnesses {
+		harnessStatMap[hid] = &HarnessStat{Harness: hid}
+		harnessOrder = append(harnessOrder, hid)
+	}
+	ensureHarnessStat := func(h string) *HarnessStat {
+		if h == "" {
+			return nil
+		}
+		if hs, ok := harnessStatMap[h]; ok {
+			return hs
+		}
+		hs := &HarnessStat{Harness: h}
+		harnessStatMap[h] = hs
+		harnessOrder = append(harnessOrder, h)
+		return hs
 	}
 
 	projectByID := map[int64]Project{}
@@ -237,7 +250,7 @@ func (s *Store) ComputeAnalytics() (AnalyticsReport, error) {
 		}
 
 		// Harness stats
-		if hs, ok := harnessStatMap[p.DefaultHarness]; ok {
+		if hs := ensureHarnessStat(p.DefaultHarness); hs != nil {
 			hs.ProjectCount++
 		}
 
@@ -438,7 +451,7 @@ func (s *Store) ComputeAnalytics() (AnalyticsReport, error) {
 			if hs, ok := hostStatMap[hid]; ok {
 				hs.LaunchCount++
 			}
-			if hst, ok := harnessStatMap[harness]; ok {
+			if hst := ensureHarnessStat(harness); hst != nil {
 				hst.LaunchCount++
 			}
 			if pid > 0 {
@@ -510,10 +523,9 @@ func (s *Store) ComputeAnalytics() (AnalyticsReport, error) {
 	if ungroupedStat.TotalCount > 0 {
 		byGroup = append(byGroup, *ungroupedStat)
 	}
-	byHarness := []HarnessStat{
-		*harnessStatMap["agy"],
-		*harnessStatMap["kimi"],
-		*harnessStatMap["claude"],
+	byHarness := make([]HarnessStat, 0, len(harnessOrder))
+	for _, hid := range harnessOrder {
+		byHarness = append(byHarness, *harnessStatMap[hid])
 	}
 	byTag := make([]TagStat, 0, len(snap.Tags))
 	for _, tg := range snap.Tags {

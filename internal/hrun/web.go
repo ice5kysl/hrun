@@ -1100,30 +1100,37 @@ func (a *WebApp) handleLaunch(w http.ResponseWriter, r *http.Request) {
 			harness = loc.HarnessOverride
 		}
 		if strings.TrimSpace(req.Harness) != "" {
-			if herr := ValidateHarness(strings.TrimSpace(req.Harness)); herr != nil {
+			if herr := a.store.ValidateHarness(strings.TrimSpace(req.Harness)); herr != nil {
 				err = herr
 			} else {
-				harness = strings.TrimSpace(req.Harness)
+				harness = strings.ToLower(strings.TrimSpace(req.Harness))
 			}
 		}
 		if err == nil {
-			target = LaunchTarget{
-				ProjectName: project.Name,
-				ProjectSlug: project.Slug,
-				Host:        host,
-				Path:        loc.Path,
-				Harness:     harness,
+			hcmd, herr := a.store.ResolveHarnessCommand(harness)
+			if herr != nil {
+				err = herr
+			} else {
+				target = LaunchTarget{
+					ProjectName: project.Name,
+					ProjectSlug: project.Slug,
+					Host:        host,
+					Path:        loc.Path,
+					Harness:     harness,
+					HarnessCmd:  hcmd,
+				}
+				err = PopulateTargetProxy(a.store, &target, req.Proxy)
 			}
-			err = PopulateTargetProxy(a.store, &target, req.Proxy)
 		}
 	}
+	termPref := a.store.DefaultTerminal()
 	a.mu.Unlock()
 	if err != nil {
 		writeError(w, err)
 		return
 	}
 
-	displayCmd, proxyLabel, err := LaunchInGhostty(a.hrunBin, target)
+	displayCmd, proxyLabel, usedTerminal, err := LaunchInTerminal(a.hrunBin, termPref, target)
 	if err != nil {
 		writeError(w, err)
 		return
@@ -1136,6 +1143,7 @@ func (a *WebApp) handleLaunch(w http.ResponseWriter, r *http.Request) {
 		"command":    displayCmd,
 		"hostName":   host.Name,
 		"proxyLabel": proxyLabel,
+		"terminal":   usedTerminal,
 	})
 }
 
@@ -1228,20 +1236,130 @@ func (a *WebApp) handleHarnesses(w http.ResponseWriter, r *http.Request) {
 	if !a.requireToken(w, r) {
 		return
 	}
+	switch r.Method {
+	case http.MethodGet:
+		a.mu.Lock()
+		items, err := InspectHarnesses(r.Context(), a.store)
+		defaultHarness := a.store.DefaultHarness()
+		defaultTerminal := a.store.DefaultTerminal()
+		a.mu.Unlock()
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+		terms, resolvedTerm := InspectTerminals(defaultTerminal)
+		writeJSON(w, http.StatusOK, map[string]any{
+			"harnesses":        items,
+			"defaultHarness":   defaultHarness,
+			"terminals":        terms,
+			"defaultTerminal":  defaultTerminal,
+			"resolvedTerminal": resolvedTerm,
+		})
+	case http.MethodPost:
+		var cfg HarnessConfig
+		if err := decodeJSON(w, r, &cfg); err != nil {
+			writeError(w, err)
+			return
+		}
+		a.mu.Lock()
+		saved, err := a.store.UpsertCustomHarness(cfg)
+		a.mu.Unlock()
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, map[string]any{"harness": saved})
+	default:
+		writeError(w, NewAPIError(http.StatusMethodNotAllowed, "请求方法不支持"))
+	}
+}
+
+func (a *WebApp) handleHarnessItem(w http.ResponseWriter, r *http.Request) {
+	if !a.requireToken(w, r) {
+		return
+	}
+	id := strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/harnesses/"), "/")
+	if id == "" || id == "default" {
+		a.handleDefaultHarness(w, r)
+		return
+	}
+	switch r.Method {
+	case http.MethodPut:
+		var cfg HarnessConfig
+		if err := decodeJSON(w, r, &cfg); err != nil {
+			writeError(w, err)
+			return
+		}
+		cfg.ID = id
+		a.mu.Lock()
+		saved, err := a.store.UpsertCustomHarness(cfg)
+		a.mu.Unlock()
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"harness": saved})
+	case http.MethodDelete:
+		a.mu.Lock()
+		err := a.store.DeleteCustomHarness(id)
+		a.mu.Unlock()
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	default:
+		writeError(w, NewAPIError(http.StatusMethodNotAllowed, "请求方法不支持"))
+	}
+}
+
+func (a *WebApp) handleTerminals(w http.ResponseWriter, r *http.Request) {
+	if !a.requireToken(w, r) {
+		return
+	}
 	if r.Method != http.MethodGet {
 		writeError(w, NewAPIError(http.StatusMethodNotAllowed, "请求方法不支持"))
 		return
 	}
 	a.mu.Lock()
-	items, err := InspectHarnesses(r.Context(), a.store)
+	pref := a.store.DefaultTerminal()
+	a.mu.Unlock()
+	terms, resolved := InspectTerminals(pref)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"terminals":        terms,
+		"defaultTerminal":  pref,
+		"resolvedTerminal": resolved,
+	})
+}
+
+func (a *WebApp) handleDefaultTerminal(w http.ResponseWriter, r *http.Request) {
+	if !a.requireToken(w, r) {
+		return
+	}
+	if r.Method != http.MethodPut {
+		writeError(w, NewAPIError(http.StatusMethodNotAllowed, "请求方法不支持"))
+		return
+	}
+	var req struct {
+		Terminal string `json:"terminal"`
+	}
+	if err := decodeJSON(w, r, &req); err != nil {
+		writeError(w, err)
+		return
+	}
+	a.mu.Lock()
+	err := a.store.SetDefaultTerminal(req.Terminal)
+	pref := a.store.DefaultTerminal()
 	a.mu.Unlock()
 	if err != nil {
 		writeError(w, err)
 		return
 	}
+	terms, resolved := InspectTerminals(pref)
 	writeJSON(w, http.StatusOK, map[string]any{
-		"harnesses":      items,
-		"defaultHarness": a.store.DefaultHarness(),
+		"defaultTerminal":  pref,
+		"resolvedTerminal": resolved,
+		"terminals":        terms,
 	})
 }
 
@@ -1396,6 +1514,9 @@ func (a *WebApp) Routes() http.Handler {
 	mux.HandleFunc("/api/ssh-keys", a.handleSSHKeys)
 	mux.HandleFunc("/api/harnesses", a.handleHarnesses)
 	mux.HandleFunc("/api/harnesses/default", a.handleDefaultHarness)
+	mux.HandleFunc("/api/harnesses/", a.handleHarnessItem)
+	mux.HandleFunc("/api/terminals", a.handleTerminals)
+	mux.HandleFunc("/api/terminals/default", a.handleDefaultTerminal)
 	mux.HandleFunc("/api/analytics", a.handleAnalytics)
 	mux.HandleFunc("/api/launch", a.handleLaunch)
 	mux.HandleFunc("/api/scan", a.handleScan)

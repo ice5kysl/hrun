@@ -689,7 +689,7 @@ func main() {
 		}
 		harness := snap.DefaultHarness
 		if harnessOverride != "" {
-			harness, err = hrun.NormalizeHarnessAlias(harnessOverride)
+			harness, err = store.NormalizeHarnessAlias(harnessOverride)
 			if err != nil {
 				fmt.Fprintln(os.Stderr, err)
 				os.Exit(1)
@@ -788,7 +788,7 @@ func main() {
 			harness = chosenLoc.HarnessOverride
 		}
 		if harnessOverride != "" {
-			harness, err = hrun.NormalizeHarnessAlias(harnessOverride)
+			harness, err = store.NormalizeHarnessAlias(harnessOverride)
 			if err != nil {
 				fmt.Fprintln(os.Stderr, err)
 				os.Exit(1)
@@ -813,7 +813,7 @@ func main() {
 			harness = loc.HarnessOverride
 		}
 		if harnessOverride != "" {
-			harness, err = hrun.NormalizeHarnessAlias(harnessOverride)
+			harness, err = store.NormalizeHarnessAlias(harnessOverride)
 			if err != nil {
 				fmt.Fprintln(os.Stderr, err)
 				os.Exit(1)
@@ -828,6 +828,9 @@ func main() {
 		}
 	}
 
+	if hcmd, err := store.ResolveHarnessCommand(target.Harness); err == nil {
+		target.HarnessCmd = hcmd
+	}
 	if err := hrun.PopulateTargetProxy(store, &target, proxyOverride); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)

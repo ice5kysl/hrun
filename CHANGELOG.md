@@ -3,6 +3,15 @@
 All notable changes to **HRun** are documented in this file.
 We follow [Semantic Versioning](https://semver.org/) and keep release pacing calm and deliberate.
 
+## [v2.2.0] - 2026-12-02
+
+### Added
+- **7 Built-in AI Harness Presets + Custom Harness Templates**: Expanded built-in presets to `agy`, `claude`, `codex`, `gemini`, `opencode`, `kimi`, and `aider`. Added SQLite-backed custom harness templates (`POST/PUT/DELETE /api/harnesses`) so you can register any CLI agent (e.g. `amp`, `goose`, custom scripts) or override preset command arguments, reflected across Web UI, CLI (`hrun -a <id>`), and Analytics.
+- **Multi-Terminal Support**: Added auto-detection and configurable default terminal runtime (`auto`, `Ghostty`, `iTerm2`, `WezTerm`, `Kitty`, `Terminal.app`) via `GET /api/terminals`, `PUT /api/terminals/default`, `HRUN_TERMINAL`, and a 1-click Terminal Runtime bar in the Web console.
+- **Homebrew Tap & Automated Release Pipeline**: Added `.goreleaser.yaml`, `Formula/hrun.rb`, and upgraded `.github/workflows/release.yml` to run tests, publish cross-platform binaries & `.tar.gz` archives with SHA256 checksums, and automatically sync `Formula/hrun.rb` to `ice5kysl/homebrew-tap` on `v*` tags.
+
+---
+
 ## [v2.1.1] - 2026-12-02
 
 ### Fixed

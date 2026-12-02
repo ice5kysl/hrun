@@ -20,7 +20,10 @@ jobs:
         with:
           go-version: "1.24"
 
-      - name: Build Cross-Platform Binaries
+      - name: Run Tests
+        run: go test -race ./...
+
+      - name: Build Cross-Platform Binaries & Archives
         env:
           VERSION: ${{ github.ref_name }}
         run: |
@@ -32,8 +35,60 @@ jobs:
             echo "Building hrun-${GOOS}-${GOARCH}..."
             CGO_ENABLED=0 GOOS="$GOOS" GOARCH="$GOARCH" \
               go build -trimpath -ldflags "$LDFLAGS" -o "dist/hrun-${GOOS}-${GOARCH}" ./cmd/hrun
+            stage="dist/stage-${GOOS}-${GOARCH}"
+            mkdir -p "$stage"
+            cp "dist/hrun-${GOOS}-${GOARCH}" "$stage/hrun"
+            cp README.md CHANGELOG.md "$stage/" 2>/dev/null || true
+            tar -C "$stage" -czf "dist/hrun-${GOOS}-${GOARCH}.tar.gz" .
+            rm -rf "$stage"
           done
           (cd dist && sha256sum hrun-* > SHA256SUMS.txt)
+
+      - name: Render Homebrew Formula
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: |
+          VER="${VERSION#v}"
+          SHA_DARWIN_ARM64=$(grep "hrun-darwin-arm64.tar.gz" dist/SHA256SUMS.txt | awk '{print $1}')
+          SHA_DARWIN_AMD64=$(grep "hrun-darwin-amd64.tar.gz" dist/SHA256SUMS.txt | awk '{print $1}')
+          SHA_LINUX_ARM64=$(grep "hrun-linux-arm64.tar.gz" dist/SHA256SUMS.txt | awk '{print $1}')
+          SHA_LINUX_AMD64=$(grep "hrun-linux-amd64.tar.gz" dist/SHA256SUMS.txt | awk '{print $1}')
+          cat > dist/hrun.rb <<EOF
+          class Hrun < Formula
+            desc "Launch AI coding sessions across Local Mac and remote SSH hosts in 1 click"
+            homepage "https://ice5kysl.github.io/hrun/"
+            version "${VER}"
+            license "MIT"
+
+            on_macos do
+              if Hardware::CPU.arm?
+                url "https://github.com/ice5kysl/hrun/releases/download/v#{version}/hrun-darwin-arm64.tar.gz"
+                sha256 "${SHA_DARWIN_ARM64}"
+              else
+                url "https://github.com/ice5kysl/hrun/releases/download/v#{version}/hrun-darwin-amd64.tar.gz"
+                sha256 "${SHA_DARWIN_AMD64}"
+              end
+            end
+
+            on_linux do
+              if Hardware::CPU.arm?
+                url "https://github.com/ice5kysl/hrun/releases/download/v#{version}/hrun-linux-arm64.tar.gz"
+                sha256 "${SHA_LINUX_ARM64}"
+              else
+                url "https://github.com/ice5kysl/hrun/releases/download/v#{version}/hrun-linux-amd64.tar.gz"
+                sha256 "${SHA_LINUX_AMD64}"
+              end
+            end
+
+            def install
+              bin.install "hrun"
+            end
+
+            test do
+              assert_match "hrun v#{version}", shell_output("#{bin}/hrun --version")
+            end
+          end
+          EOF
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
@@ -42,3 +97,22 @@ jobs:
           files: |
             dist/hrun-*
             dist/SHA256SUMS.txt
+            dist/hrun.rb
+
+      - name: Update Homebrew Tap (ice5kysl/homebrew-tap)
+        if: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN != '' }}
+        env:
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
+          VERSION: ${{ github.ref_name }}
+        run: |
+          git clone "https://x-access-token:${TAP_TOKEN}@github.com/ice5kysl/homebrew-tap.git" /tmp/homebrew-tap
+          mkdir -p /tmp/homebrew-tap/Formula
+          cp dist/hrun.rb /tmp/homebrew-tap/Formula/hrun.rb
+          cd /tmp/homebrew-tap
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Formula/hrun.rb
+          if ! git diff --cached --quiet; then
+            git commit -m "hrun ${VERSION}"
+            git push origin HEAD
+          fi

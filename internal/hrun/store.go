@@ -17,7 +17,7 @@ import (
 )
 
 // Version can be overridden at build time via -ldflags "-X github.com/ice5kysl/hrun/internal/hrun.Version=v2.1.0".
-var Version = "v2.1.1"
+var Version = "v2.2.0"
 
 const (
 	HostKindLocal = "local"
@@ -136,25 +136,30 @@ type Project struct {
 }
 
 type WorkspaceSnapshot struct {
-	Hosts              []Host         `json:"hosts"`
-	Groups             []ProjectGroup `json:"groups"`
-	Tags               []Tag          `json:"tags"`
-	Projects           []Project      `json:"projects"`
-	ProxyProfiles      []ProxyProfile `json:"proxyProfiles"`
-	ActiveLocalProxyID int64          `json:"activeLocalProxyId"`
-	DatabaseFile       string         `json:"databaseFile"`
-	LegacyFile         string         `json:"legacyFile"`
-	Harnesses          []string       `json:"harnesses"`
-	DefaultHarness     string         `json:"defaultHarness"`
-	Version            string         `json:"version"`
+	Hosts              []Host          `json:"hosts"`
+	Groups             []ProjectGroup  `json:"groups"`
+	Tags               []Tag           `json:"tags"`
+	Projects           []Project       `json:"projects"`
+	ProxyProfiles      []ProxyProfile  `json:"proxyProfiles"`
+	ActiveLocalProxyID int64           `json:"activeLocalProxyId"`
+	DatabaseFile       string          `json:"databaseFile"`
+	LegacyFile         string          `json:"legacyFile"`
+	Harnesses          []string        `json:"harnesses"`
+	HarnessConfigs     []HarnessConfig `json:"harnessConfigs"`
+	DefaultHarness     string          `json:"defaultHarness"`
+	DefaultTerminal    string          `json:"defaultTerminal"`
+	ResolvedTerminal   string          `json:"resolvedTerminal"`
+	Terminals          []TerminalInfo  `json:"terminals"`
+	Version            string          `json:"version"`
 }
 
 type Store struct {
-	db             *sql.DB
-	file           string
-	legacyFile     string
-	defaultHost    string
-	defaultHarness string
+	db              *sql.DB
+	file            string
+	legacyFile      string
+	defaultHost     string
+	defaultHarness  string
+	defaultTerminal string
 }
 
 func EnvPath(key, fallback string) string {
@@ -212,24 +217,31 @@ func ResolveDBFile(configDir string) string {
 }
 
 func ValidateHarness(harness string) error {
-	switch harness {
-	case "agy", "kimi", "claude":
+	h := strings.ToLower(strings.TrimSpace(harness))
+	if _, ok := BuiltinHarnessByID(h); ok {
 		return nil
-	default:
-		return NewAPIError(http.StatusBadRequest, "Harness 必须是 agy、kimi 或 claude")
 	}
+	return NewAPIError(http.StatusBadRequest, "不支持的 Harness："+harness+"（内置支持 agy、claude、codex、gemini、opencode、kimi、aider 或自定义 Harness）")
 }
 
 func NormalizeHarnessAlias(input string) (string, error) {
 	switch strings.ToLower(strings.TrimSpace(input)) {
-	case "agy", "antigravity", "google":
+	case "agy", "antigravity":
 		return "agy", nil
+	case "claude", "claude-code", "cc":
+		return "claude", nil
+	case "codex", "openai":
+		return "codex", nil
+	case "gemini", "gemini-cli":
+		return "gemini", nil
+	case "opencode", "oc":
+		return "opencode", nil
 	case "kimi", "kimi-code":
 		return "kimi", nil
-	case "claude", "claude-code":
-		return "claude", nil
+	case "aider":
+		return "aider", nil
 	default:
-		return "", NewAPIError(http.StatusBadRequest, fmt.Sprintf("不支持的 Harness：%s（可选：agy、kimi、claude）", input))
+		return "", NewAPIError(http.StatusBadRequest, fmt.Sprintf("不支持的 Harness：%s（可选：agy、claude、codex、gemini、opencode、kimi、aider 或自定义）", input))
 	}
 }
 
@@ -349,9 +361,13 @@ func OpenStore(dbFile, legacyFile, defaultHost, defaultHarness string) (*Store, 
 		return nil, err
 	}
 	if os.Getenv("HRUN_HARNESS") == "" {
-		if saved := store.getMeta("default_harness"); ValidateHarness(saved) == nil {
+		if saved := store.getMeta("default_harness"); store.ValidateHarness(saved) == nil {
 			store.defaultHarness = saved
 		}
+	}
+	store.defaultTerminal = TerminalAuto
+	if savedTerm := store.getMeta("default_terminal"); savedTerm != "" && ValidateTerminal(savedTerm) == nil {
+		store.defaultTerminal = strings.ToLower(strings.TrimSpace(savedTerm))
 	}
 	return store, nil
 }
@@ -369,8 +385,8 @@ func (s *Store) DefaultHarness() string {
 }
 
 func (s *Store) SetDefaultHarness(harness string) error {
-	harness = strings.TrimSpace(harness)
-	if err := ValidateHarness(harness); err != nil {
+	harness = strings.ToLower(strings.TrimSpace(harness))
+	if err := s.ValidateHarness(harness); err != nil {
 		return err
 	}
 	if _, err := s.db.Exec(
@@ -380,6 +396,31 @@ func (s *Store) SetDefaultHarness(harness string) error {
 		return err
 	}
 	s.defaultHarness = harness
+	return nil
+}
+
+func (s *Store) DefaultTerminal() string {
+	if s.defaultTerminal == "" {
+		return TerminalAuto
+	}
+	return s.defaultTerminal
+}
+
+func (s *Store) SetDefaultTerminal(term string) error {
+	term = strings.ToLower(strings.TrimSpace(term))
+	if term == "" {
+		term = TerminalAuto
+	}
+	if err := ValidateTerminal(term); err != nil {
+		return err
+	}
+	if _, err := s.db.Exec(
+		"INSERT INTO meta (key, value) VALUES ('default_terminal', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+		term,
+	); err != nil {
+		return err
+	}
+	s.defaultTerminal = term
 	return nil
 }
 
@@ -400,6 +441,16 @@ func (s *Store) initSchema() error {
 		`CREATE TABLE IF NOT EXISTS meta (
 			key TEXT PRIMARY KEY,
 			value TEXT NOT NULL
+		)`,
+		`CREATE TABLE IF NOT EXISTS custom_harnesses (
+			id TEXT PRIMARY KEY COLLATE NOCASE,
+			name TEXT NOT NULL,
+			vendor TEXT NOT NULL DEFAULT 'Custom',
+			command TEXT NOT NULL,
+			args TEXT NOT NULL DEFAULT '[]',
+			color TEXT NOT NULL DEFAULT '#64748b',
+			created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 		)`,
 		`CREATE TABLE IF NOT EXISTS proxy_profiles (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1360,7 +1411,7 @@ func ValidateProject(project Project) (Project, error) {
 	project.Slug = strings.TrimSpace(project.Slug)
 	project.Name = strings.TrimSpace(project.Name)
 	project.GitURL = strings.TrimSpace(project.GitURL)
-	project.DefaultHarness = strings.TrimSpace(project.DefaultHarness)
+	project.DefaultHarness = strings.ToLower(strings.TrimSpace(project.DefaultHarness))
 	project.Description = strings.TrimSpace(project.Description)
 	project.Notes = strings.TrimSpace(project.Notes)
 	if project.DefaultHarness == "" {
@@ -1385,7 +1436,7 @@ func ValidateProject(project Project) (Project, error) {
 	if project.Name == "" {
 		return project, NewAPIError(http.StatusBadRequest, "项目名称不能为空")
 	}
-	if err := ValidateHarness(project.DefaultHarness); err != nil {
+	if err := ValidateHarnessID(project.DefaultHarness); err != nil {
 		return project, err
 	}
 	if len(project.Locations) == 0 {
@@ -1395,7 +1446,7 @@ func ValidateProject(project Project) (Project, error) {
 	cleanLocs := make([]ProjectLocation, 0, len(project.Locations))
 	for _, loc := range project.Locations {
 		loc.Path = strings.TrimSpace(loc.Path)
-		loc.HarnessOverride = strings.TrimSpace(loc.HarnessOverride)
+		loc.HarnessOverride = strings.ToLower(strings.TrimSpace(loc.HarnessOverride))
 		if loc.HostID <= 0 {
 			return project, NewAPIError(http.StatusBadRequest, "目录位置缺少有效的端")
 		}
@@ -1406,7 +1457,7 @@ func ValidateProject(project Project) (Project, error) {
 			loc.Path = strings.TrimRight(loc.Path, "/")
 		}
 		if loc.HarnessOverride != "" {
-			if err := ValidateHarness(loc.HarnessOverride); err != nil {
+			if err := ValidateHarnessID(loc.HarnessOverride); err != nil {
 				return project, err
 			}
 		}
@@ -1963,6 +2014,15 @@ func (s *Store) Snapshot() (WorkspaceSnapshot, error) {
 			return hostOrder[projects[i].Locations[a].HostID] < hostOrder[projects[i].Locations[b].HostID]
 		})
 	}
+	harnessConfigs, err := s.ListHarnessConfigs()
+	if err != nil {
+		return WorkspaceSnapshot{}, err
+	}
+	harnessIDs := make([]string, 0, len(harnessConfigs))
+	for _, hc := range harnessConfigs {
+		harnessIDs = append(harnessIDs, hc.ID)
+	}
+	terminals, resolvedTerminal := InspectTerminals(s.DefaultTerminal())
 	return WorkspaceSnapshot{
 		Hosts:              hosts,
 		Groups:             groups,
@@ -1972,8 +2032,12 @@ func (s *Store) Snapshot() (WorkspaceSnapshot, error) {
 		ActiveLocalProxyID: activeLocalProxyID,
 		DatabaseFile:       s.file,
 		LegacyFile:         s.legacyFile,
-		Harnesses:          []string{"agy", "kimi", "claude"},
+		Harnesses:          harnessIDs,
+		HarnessConfigs:     harnessConfigs,
 		DefaultHarness:     s.defaultHarness,
+		DefaultTerminal:    s.DefaultTerminal(),
+		ResolvedTerminal:   resolvedTerminal,
+		Terminals:          terminals,
 		Version:            Version,
 	}, nil
 }

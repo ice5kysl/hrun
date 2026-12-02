@@ -857,7 +857,7 @@ func ApplyScanImport(store *Store, req ImportRequest) (ImportSummary, error) {
 	if harness == "" {
 		harness = store.defaultHarness
 	}
-	if err := ValidateHarness(harness); err != nil {
+	if err := store.ValidateHarness(harness); err != nil {
 		return ImportSummary{}, err
 	}
 	var summary ImportSummary

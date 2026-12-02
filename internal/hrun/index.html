@@ -277,6 +277,10 @@
     .h-dot[data-h="agy"] { background: var(--h-agy); }
     .h-dot[data-h="kimi"] { background: var(--h-kimi); }
     .h-dot[data-h="claude"] { background: var(--h-claude); }
+    .h-dot[data-h="codex"] { background: #10b981; }
+    .h-dot[data-h="gemini"] { background: #3b82f6; }
+    .h-dot[data-h="opencode"] { background: #8b5cf6; }
+    .h-dot[data-h="aider"] { background: #ec4899; }
 
     .h-pill, .tag-pill {
       display: inline-flex;
@@ -2480,7 +2484,30 @@
     .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--accent-bright); background: var(--bg-input-focus); }
     .field-hint { margin-top: 4px; font-size: 11.5px; color: var(--text-quaternary); }
 
-    .harness-segment { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .harness-segment { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 7px; }
+    .term-bar { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px; }
+    .term-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border-default);
+      background: var(--bg-surface-head);
+      color: var(--text-secondary);
+      font-size: 12.5px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .term-pill:hover { border-color: var(--border-strong); color: var(--text-primary); }
+    .term-pill.active {
+      border-color: var(--accent);
+      background: rgba(40, 204, 24, 0.1);
+      color: var(--text-primary);
+      font-weight: 560;
+    }
+    .term-pill-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--border-strong); flex-shrink: 0; }
+    .term-pill-dot.is-installed { background: #28cc18; }
     .harness-opt {
       display: flex;
       flex-direction: column;
@@ -2607,7 +2634,7 @@
               <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="2.2" y="2.8" width="11.6" height="10.4" rx="1.8" stroke="currentColor" stroke-width="1.3"/><path d="M5 6.4 7.3 8 5 9.6M8.3 9.8h2.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
               <span class="nav-item-text">Harness</span>
             </span>
-            <span class="nav-count">3</span>
+            <span class="nav-count" id="count-harnesses">7</span>
           </button>
         </div>
 
@@ -3187,6 +3214,59 @@
         </div>
       </div>
     </form>
+
+    <!-- Pane: Harness Create / Edit -->
+    <form class="drawer-pane" id="harness-form" data-drawer-pane="harness" hidden>
+      <div class="drawer-body">
+        <input id="hf-editing" type="hidden" value="">
+        <input id="hf-color" type="hidden" value="#64748b">
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="hf-id" data-i18n="harnessForm.id">Harness ID</label>
+            <input id="hf-id" required maxlength="32" autocapitalize="off" spellcheck="false" placeholder="e.g. amp / goose / my-agent">
+          </div>
+          <div class="field">
+            <label for="hf-name" data-i18n="harnessForm.name">显示名称</label>
+            <input id="hf-name" required maxlength="48" placeholder="e.g. Amp CLI">
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="hf-vendor" data-i18n="harnessForm.vendor">提供方 / 分组</label>
+            <input id="hf-vendor" maxlength="40" placeholder="Custom">
+          </div>
+          <div class="field">
+            <label for="hf-cmd" data-i18n="harnessForm.command">启动命令（Binary）</label>
+            <input id="hf-cmd" required maxlength="128" autocapitalize="off" spellcheck="false" placeholder="e.g. amp / codex / /usr/local/bin/mycli">
+          </div>
+        </div>
+        <div class="field">
+          <label for="hf-args" data-i18n="harnessForm.args">默认参数（空格分隔，可选）</label>
+          <input id="hf-args" maxlength="256" autocapitalize="off" spellcheck="false" placeholder="e.g. --full-auto --model gpt-5">
+          <div class="field-hint" data-i18n="harnessForm.argsHint">本机和远端 SSH 启动时都会附加这些参数；内置预设也可覆盖自定义参数。</div>
+        </div>
+        <div class="field">
+          <label data-i18n="tagForm.color">标识色</label>
+          <div class="color-swatches" id="harness-color-swatches">
+            <button type="button" class="color-swatch" data-harness-color="#28cc18" style="background:#28cc18;"></button>
+            <button type="button" class="color-swatch" data-harness-color="#d97706" style="background:#d97706;"></button>
+            <button type="button" class="color-swatch" data-harness-color="#10b981" style="background:#10b981;"></button>
+            <button type="button" class="color-swatch" data-harness-color="#3b82f6" style="background:#3b82f6;"></button>
+            <button type="button" class="color-swatch" data-harness-color="#8b5cf6" style="background:#8b5cf6;"></button>
+            <button type="button" class="color-swatch" data-harness-color="#0ea5e9" style="background:#0ea5e9;"></button>
+            <button type="button" class="color-swatch" data-harness-color="#ec4899" style="background:#ec4899;"></button>
+            <button type="button" class="color-swatch" data-harness-color="#64748b" style="background:#64748b;"></button>
+          </div>
+        </div>
+        <div class="form-error" id="harness-error" role="alert"></div>
+      </div>
+      <div class="drawer-foot">
+        <div class="drawer-foot-right">
+          <button class="btn" data-close-drawer type="button" data-i18n="common.cancel">取消</button>
+          <button class="btn btn-primary" id="save-harness" type="submit" data-i18n="harnessForm.save">保存 Harness</button>
+        </div>
+      </div>
+    </form>
   </aside>
 
   <!-- Confirm Dialog -->
@@ -3209,10 +3289,60 @@
   <script>
     const TOKEN = "__HRUN_TOKEN__";
     const HARNESS_META = {
-      agy: { label: "agy", full: "Google Antigravity" },
-      kimi: { label: "kimi", full: "Kimi Code" },
-      claude: { label: "claude", full: "Claude Code" }
+      agy: { label: "agy", full: "Antigravity CLI", vendor: "Google", color: "#28cc18" },
+      claude: { label: "claude", full: "Claude Code", vendor: "Anthropic", color: "#d97706" },
+      codex: { label: "codex", full: "Codex CLI", vendor: "OpenAI", color: "#10b981" },
+      gemini: { label: "gemini", full: "Gemini CLI", vendor: "Google", color: "#3b82f6" },
+      opencode: { label: "opencode", full: "OpenCode", vendor: "SST", color: "#8b5cf6" },
+      kimi: { label: "kimi", full: "Kimi CLI", vendor: "Moonshot", color: "#0ea5e9" },
+      aider: { label: "aider", full: "Aider", vendor: "Aider", color: "#ec4899" }
     };
+
+    function harnessColor(id) {
+      return (HARNESS_META[id] && HARNESS_META[id].color) || "#64748b";
+    }
+
+    function syncHarnessMeta(configs) {
+      if (!Array.isArray(configs) || configs.length === 0) return;
+      Object.keys(HARNESS_META).forEach(k => { delete HARNESS_META[k]; });
+      configs.forEach(c => {
+        HARNESS_META[c.id] = {
+          label: c.id,
+          full: c.name || c.id,
+          vendor: c.vendor || "Custom",
+          command: c.command || c.id,
+          args: c.args || [],
+          color: c.color || "#64748b",
+          isBuiltin: Boolean(c.isBuiltin),
+          isCustom: Boolean(c.isCustom)
+        };
+      });
+      renderDynamicHarnessPickers();
+    }
+
+    function renderDynamicHarnessPickers() {
+      const seg = document.querySelector("#harness-segment");
+      if (seg) {
+        const cur = document.querySelector("#p-harness")?.value || state.defaultHarness || "agy";
+        seg.innerHTML = Object.keys(HARNESS_META).map(id => {
+          const m = HARNESS_META[id];
+          return `
+            <button class="harness-opt${id === cur ? " active" : ""}" type="button" data-pick-harness="${escapeHTML(id)}">
+              <span class="harness-opt-top"><span class="h-dot" data-h="${escapeHTML(id)}" style="background:${escapeHTML(m.color || "#64748b")};"></span>${escapeHTML(id)}</span>
+              <span class="harness-opt-sub">${escapeHTML(m.full)}</span>
+            </button>
+          `;
+        }).join("");
+      }
+      const scanSel = document.querySelector("#scan-import-harness");
+      if (scanSel) {
+        const prev = scanSel.value || state.defaultHarness || "agy";
+        scanSel.innerHTML = Object.keys(HARNESS_META).map(id => `<option value="${escapeHTML(id)}">${escapeHTML(id)}</option>`).join("");
+        scanSel.value = HARNESS_META[prev] ? prev : (state.defaultHarness || "agy");
+      }
+      const navCnt = document.querySelector("#count-harnesses");
+      if (navCnt) navCnt.textContent = String(Object.keys(HARNESS_META).length);
+    }
 
     const I18N = {
       zh: {
@@ -3226,6 +3356,30 @@
         "nav.analytics": "数据分析",
         "nav.changelog": "更新日志",
         "nav.about": "关于",
+        "terminal.title": "终端启动器（Terminal Runtime）",
+        "terminal.subtitle": "Web 点击启动时优先使用的本机终端 · 支持自动探测或指定默认终端",
+        "terminal.auto": "自动探测",
+        "terminal.activeHint": "当前生效：{name}",
+        "harnessForm.newTitle": "新建自定义 Harness",
+        "harnessForm.editTitle": "编辑 Harness · {id}",
+        "harnessForm.id": "Harness ID",
+        "harnessForm.name": "显示名称",
+        "harnessForm.vendor": "提供方 / 分组",
+        "harnessForm.command": "启动命令（Binary）",
+        "harnessForm.args": "默认参数（空格分隔，可选）",
+        "harnessForm.argsHint": "本机和远端 SSH 启动时都会附加这些参数；内置预设也可覆盖自定义参数。",
+        "harnessForm.save": "保存 Harness",
+        "harnessesPage.addCustom": "+ 自定义 Harness",
+        "harnessesPage.cmdArgs": "启动命令",
+        "harnessesPage.reset": "恢复预设",
+        "harnessesPage.desc.codex": "OpenAI Codex CLI，支持 --full-auto 自动执行编码任务。",
+        "harnessesPage.desc.gemini": "Google Gemini CLI，支持 --yolo 终端自治编码。",
+        "harnessesPage.desc.opencode": "SST OpenCode，开源多模型终端 AI 编程助手。",
+        "harnessesPage.desc.aider": "Aider，基于 Git diff 的经典终端结对编程助手。",
+        "harnessesPage.desc.custom": "自定义命令行 Harness 模板，支持本机与远端 SSH 统一启动。",
+        "toast.harnessSaved": "已保存 Harness：{id}",
+        "toast.harnessDeleted": "已移除/重置 Harness：{id}",
+        "toast.terminalSaved": "默认终端已切换为：{terminal}",
         "an.endpointsTotal": "{projects} 项目 · {locs} 端路径",
         "changelog.title": "版本更新日志",
         "changelog.subtitle": "记录每个正式版本的核心能力与关键修复，保持克制的语义化发版节奏。",
@@ -3834,6 +3988,30 @@
         "nav.analytics": "Analytics",
         "nav.changelog": "Changelog",
         "nav.about": "About",
+        "terminal.title": "Terminal Runtime",
+        "terminal.subtitle": "Preferred terminal app when launching from Web · Auto-detect or pin a specific terminal",
+        "terminal.auto": "Auto",
+        "terminal.activeHint": "Active: {name}",
+        "harnessForm.newTitle": "New Custom Harness",
+        "harnessForm.editTitle": "Edit Harness · {id}",
+        "harnessForm.id": "Harness ID",
+        "harnessForm.name": "Display Name",
+        "harnessForm.vendor": "Vendor / Group",
+        "harnessForm.command": "Command (Binary)",
+        "harnessForm.args": "Default Args (space-separated, optional)",
+        "harnessForm.argsHint": "Appended on both Local and SSH launches. Built-in presets can also be customized.",
+        "harnessForm.save": "Save Harness",
+        "harnessesPage.addCustom": "+ Custom Harness",
+        "harnessesPage.cmdArgs": "Command",
+        "harnessesPage.reset": "Reset Preset",
+        "harnessesPage.desc.codex": "OpenAI Codex CLI with --full-auto autonomous coding support.",
+        "harnessesPage.desc.gemini": "Google Gemini CLI with --yolo terminal agent execution.",
+        "harnessesPage.desc.opencode": "SST OpenCode — open-source multi-model terminal coding agent.",
+        "harnessesPage.desc.aider": "Aider — Git-aware terminal pair programming assistant.",
+        "harnessesPage.desc.custom": "Custom CLI harness template usable on both Local Mac and remote SSH hosts.",
+        "toast.harnessSaved": "Saved harness: {id}",
+        "toast.harnessDeleted": "Removed/reset harness: {id}",
+        "toast.terminalSaved": "Default terminal set to: {terminal}",
         "an.endpointsTotal": "{projects} projects · {locs} locs",
         "changelog.title": "Release Changelog",
         "changelog.subtitle": "Core features, refinements, and fixes across releases — paced calmly with semantic versioning.",
@@ -5209,6 +5387,11 @@
         state.sshKeys = keyRes.keys || [];
         state.databaseFile = snap.databaseFile || "";
         state.defaultHarness = snap.defaultHarness || "agy";
+        state.harnessConfigs = snap.harnessConfigs || [];
+        syncHarnessMeta(state.harnessConfigs);
+        state.defaultTerminal = snap.defaultTerminal || "auto";
+        state.resolvedTerminal = snap.resolvedTerminal || "ghostty";
+        state.terminals = snap.terminals || [];
         if (snap.version) state.version = snap.version;
         if (state.scanSelectedHostIds.size === 0) {
           state.hosts.filter(h => (h.scanRoots || []).length > 0).forEach(h => state.scanSelectedHostIds.add(h.id));
@@ -5245,6 +5428,10 @@
         const res = await api("/api/harnesses");
         state.harnessesInfo = res.harnesses || [];
         if (res.defaultHarness) state.defaultHarness = res.defaultHarness;
+        if (res.terminals) state.terminals = res.terminals;
+        if (res.defaultTerminal) state.defaultTerminal = res.defaultTerminal;
+        if (res.resolvedTerminal) state.resolvedTerminal = res.resolvedTerminal;
+        syncHarnessMeta(state.harnessesInfo);
       } catch (error) {
         if (!silent) showToast(error.message, true);
       } finally {
@@ -5477,9 +5664,7 @@
             <input data-loc-field="path" value="${escapeHTML(loc.path)}" placeholder="/Users/.../Project" autocapitalize="off" spellcheck="false" required>
             <select data-loc-field="harnessOverride" title="${escapeHTML(t("projForm.harnessOverrideTitle"))}">
               <option value="" ${!loc.harnessOverride ? "selected" : ""}>${escapeHTML(t("projForm.inheritHarness"))}</option>
-              <option value="agy" ${loc.harnessOverride === "agy" ? "selected" : ""}>agy</option>
-              <option value="kimi" ${loc.harnessOverride === "kimi" ? "selected" : ""}>kimi</option>
-              <option value="claude" ${loc.harnessOverride === "claude" ? "selected" : ""}>claude</option>
+              ${Object.keys(HARNESS_META).map(hid => `<option value="${escapeHTML(hid)}" ${loc.harnessOverride === hid ? "selected" : ""}>${escapeHTML(hid)}</option>`).join("")}
             </select>
             <button type="button" class="loc-default-btn${isDef ? " active" : ""}" data-loc-default="${idx}">${escapeHTML(isDef ? t("projForm.defaultHost") : t("projForm.setDefault"))}</button>
             <button type="button" class="btn btn-ghost btn-icon" data-loc-remove="${idx}" title="${escapeHTML(t("projForm.removeLoc"))}" ${state.editorLocations.length <= 1 ? "disabled" : ""}>×</button>
@@ -7710,7 +7895,7 @@
       const harnessStackItems = (data.byHarness || []).filter(hs => hs.projectCount > 0).map(hs => ({
         name: hs.harness,
         value: hs.projectCount,
-        color: HARNESS_COLORS[hs.harness] || "#28cc18",
+        color: HARNESS_COLORS[hs.harness] || harnessColor(hs.harness),
         attr: `data-filter-harness="${escapeHTML(hs.harness)}"`
       }));
       const providerStackItems = (data.byGitProvider || []).filter(gp => gp.projectCount > 0).map((gp, i) => ({
@@ -8135,6 +8320,20 @@
     }
 
     const CHANGELOG_ENTRIES = [
+      {
+        version: "v2.2.0",
+        date: "2026-12-02",
+        title: { zh: "自定义 Harness 模板、多终端适配与 Homebrew 自动化发版", en: "Custom Harness Templates, Multi-Terminal Support & Homebrew Release Pipeline" },
+        summary: {
+          zh: "大幅降低外部开发者的采用门槛：不再绑定单一终端或固定 3 个 Harness，全面适配主流 AI 编程代理与终端生态。",
+          en: "Broadens HRun beyond Ghostty and 3 hardcoded agents with 7 built-in presets, custom harness templates, multi-terminal launching, and Homebrew release automation."
+        },
+        changes: [
+          { kind: "added", zh: "内置 7 大主流 AI Harness 预设（agy / claude / codex / gemini / opencode / kimi / aider），并新增自定义 Harness 模板管理（支持新建任意命令行工具或覆盖内置预设参数），Web、CLI 与数据分析全链路动态适配。", en: "Added 7 built-in Harness presets (agy, claude, codex, gemini, opencode, kimi, aider) plus SQLite-backed custom harness templates (create custom CLI agents or override preset arguments) across Web UI, CLI, and Analytics." },
+          { kind: "added", zh: "新增多终端启动适配（Ghostty / iTerm2 / WezTerm / Kitty / Terminal.app），支持自动探测已安装终端或一键固定默认终端（同时支持 HRUN_TERMINAL 环境变量）。", en: "Added multi-terminal runtime support (Ghostty, iTerm2, WezTerm, Kitty, Terminal.app) with automatic detection, 1-click default selector in Web UI, and HRUN_TERMINAL env override." },
+          { kind: "added", zh: "新增 Homebrew Formula（Formula/hrun.rb）、.goreleaser.yaml 与自动化 GitHub Actions 发版流水线（构建多平台二进制 + tar.gz + 校验和，并自动同步 ice5kysl/homebrew-tap）。", en: "Added Homebrew Formula (Formula/hrun.rb), .goreleaser.yaml, and automated GitHub Actions release pipeline syncing Formula updates to ice5kysl/homebrew-tap." }
+        ]
+      },
       {
         version: "v2.1.1",
         date: "2026-12-02",
@@ -8711,50 +8910,94 @@
       const container = document.querySelector("#harnesses-content");
       const items = state.harnessesInfo.length > 0
         ? state.harnessesInfo
-        : Object.keys(HARNESS_META).map(id => ({
-            id,
-            name: HARNESS_META[id].full,
-            vendor: id === "agy" ? "Google" : (id === "kimi" ? "Moonshot" : "Anthropic"),
-            command: id,
-            installed: false,
-            binaryPath: "",
-            version: "",
-            isDefault: state.defaultHarness === id,
-            projectCount: state.projects.filter(p => p.defaultHarness === id).length,
-            overrideCount: state.projects.reduce((acc, p) => acc + (p.locations || []).filter(l => l.harnessOverride === id && p.defaultHarness !== id).length, 0),
-            launchCount: 0
-          }));
+        : Object.keys(HARNESS_META).map(id => {
+            const m = HARNESS_META[id];
+            return {
+              id,
+              name: m.full || id,
+              vendor: m.vendor || "Custom",
+              command: m.command || id,
+              args: m.args || [],
+              color: m.color || "#64748b",
+              isBuiltin: Boolean(m.isBuiltin),
+              isCustom: Boolean(m.isCustom),
+              installed: false,
+              binaryPath: "",
+              version: "",
+              isDefault: state.defaultHarness === id,
+              projectCount: state.projects.filter(p => p.defaultHarness === id).length,
+              overrideCount: state.projects.reduce((acc, p) => acc + (p.locations || []).filter(l => l.harnessOverride === id && p.defaultHarness !== id).length, 0),
+              launchCount: 0
+            };
+          });
+
+      const terms = state.terminals || [];
+      const curTerm = state.defaultTerminal || "auto";
+      const resolvedTermObj = terms.find(x => x.id === state.resolvedTerminal);
+      const resolvedName = resolvedTermObj ? resolvedTermObj.name : (state.resolvedTerminal || "Ghostty");
+
+      const descOf = h => {
+        const key = `harnessesPage.desc.${h.id}`;
+        return I18N[state.lang]?.[key] ? t(key) : t("harnessesPage.desc.custom");
+      };
 
       container.innerHTML = `
+        <div class="group-panel" style="margin-bottom:14px;">
+          <div class="group-head">
+            <div class="group-title">
+              <span>${escapeHTML(t("terminal.title"))}</span>
+              <span style="font-size:11.5px;color:var(--text-quaternary);font-weight:400;">${escapeHTML(t("terminal.subtitle"))}</span>
+            </div>
+            <span class="tag-pill tag-create">${escapeHTML(t("terminal.activeHint", { name: resolvedName }))}</span>
+          </div>
+          <div class="term-bar">
+            <button class="term-pill${curTerm === "auto" ? " active" : ""}" type="button" data-set-default-terminal="auto">
+              <span class="term-pill-dot is-installed"></span>
+              <span>${escapeHTML(t("terminal.auto"))}</span>
+              <span class="mono" style="font-size:11px;color:var(--text-quaternary);">(${escapeHTML(resolvedName)})</span>
+            </button>
+            ${terms.map(tm => `
+              <button class="term-pill${curTerm === tm.id ? " active" : ""}" type="button" data-set-default-terminal="${escapeHTML(tm.id)}">
+                <span class="term-pill-dot${tm.installed ? " is-installed" : ""}"></span>
+                <span>${escapeHTML(tm.name)}</span>
+                ${!tm.installed ? `<span style="font-size:10.5px;color:var(--text-quaternary);">(${escapeHTML(t("harnessesPage.notInstalled"))})</span>` : ""}
+              </button>
+            `).join("")}
+          </div>
+        </div>
+
         <div class="group-panel" style="margin-bottom:14px;">
           <div class="group-head">
             <div class="group-title">
               <span>Harness</span>
               <span style="font-size:11.5px;color:var(--text-quaternary);font-weight:400;">${escapeHTML(t("harnessesPage.subtitle"))}</span>
             </div>
-            <button class="btn btn-sm" type="button" data-reprobe-harnesses ${state.harnessesLoading ? "disabled" : ""}>${escapeHTML(t("harnessesPage.recheck"))}</button>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <button class="btn btn-primary btn-sm" type="button" data-new-harness>${escapeHTML(t("harnessesPage.addCustom"))}</button>
+              <button class="btn btn-sm" type="button" data-reprobe-harnesses ${state.harnessesLoading ? "disabled" : ""}>${escapeHTML(t("harnessesPage.recheck"))}</button>
+            </div>
           </div>
         </div>
         <div class="domain-grid">
           ${items.map(h => {
-            const descKey = h.id === "agy" ? "harnessesPage.desc.agy" : (h.id === "kimi" ? "harnessesPage.desc.kimi" : "harnessesPage.desc.claude");
             const isDef = h.id === state.defaultHarness;
             const statusPill = h.installed
               ? `<span class="tag-pill tag-create">✓ ${escapeHTML(t("harnessesPage.installed"))}</span>`
               : `<span class="tag-pill">${escapeHTML(t("harnessesPage.notInstalled"))}</span>`;
-            const cliExample = `hrun <slug> ${h.id}`;
+            const cliExample = `hrun <slug> -a ${h.id}`;
+            const fullCmd = [h.command || h.id, ...(h.args || [])].join(" ");
             return `
               <div class="domain-card">
                 <div class="domain-card-head">
                   <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-                    <span class="h-dot" data-h="${escapeHTML(h.id)}" style="width:9px;height:9px;"></span>
+                    <span class="h-dot" data-h="${escapeHTML(h.id)}" style="width:9px;height:9px;background:${escapeHTML(h.color || harnessColor(h.id))};"></span>
                     <span class="mono" style="font-weight:640;font-size:14px;color:var(--text-primary);">${escapeHTML(h.id)}</span>
-                    <span style="font-size:12px;color:var(--text-tertiary);">${escapeHTML(h.name)}</span>
+                    <span style="font-size:12px;color:var(--text-tertiary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHTML(h.name)}</span>
                   </div>
                   ${statusPill}
                 </div>
                 <div class="domain-card-body">
-                  <div style="font-size:12.5px;color:var(--text-tertiary);line-height:1.55;">${escapeHTML(t(descKey))}</div>
+                  <div style="font-size:12.5px;color:var(--text-tertiary);line-height:1.55;">${escapeHTML(descOf(h))}</div>
                   <div class="domain-metrics">
                     <div class="domain-metric">
                       <div class="domain-metric-val">${h.projectCount}</div>
@@ -8770,6 +9013,10 @@
                     </div>
                   </div>
                   <div class="detail-meta-list">
+                    <div class="detail-meta-row" style="grid-template-columns:76px 1fr;padding:7px 10px;">
+                      <div class="detail-meta-key">${escapeHTML(t("harnessesPage.cmdArgs"))}</div>
+                      <div class="detail-meta-val mono" style="font-size:11.5px;overflow-wrap:anywhere;">${escapeHTML(fullCmd)}</div>
+                    </div>
                     <div class="detail-meta-row" style="grid-template-columns:76px 1fr;padding:7px 10px;">
                       <div class="detail-meta-key">${escapeHTML(t("harnessesPage.binPath"))}</div>
                       <div class="detail-meta-val mono" style="font-size:11.5px;overflow-wrap:anywhere;">${escapeHTML(h.binaryPath || "–")}</div>
@@ -8788,7 +9035,11 @@
                   </div>
                 </div>
                 <div class="domain-card-foot">
-                  <button class="btn btn-xs" type="button" data-filter-harness="${escapeHTML(h.id)}">${escapeHTML(t("harnessesPage.viewProjects"))} →</button>
+                  <div style="display:flex;align-items:center;gap:4px;">
+                    <button class="btn btn-xs" type="button" data-filter-harness="${escapeHTML(h.id)}">${escapeHTML(t("harnessesPage.viewProjects"))} →</button>
+                    <button class="btn btn-ghost btn-xs" type="button" data-edit-harness="${escapeHTML(h.id)}">${escapeHTML(t("common.edit"))}</button>
+                    ${h.isCustom ? `<button class="btn btn-ghost btn-xs" style="color:var(--danger);" type="button" data-del-harness="${escapeHTML(h.id)}">${escapeHTML(h.isBuiltin ? t("harnessesPage.reset") : t("common.delete"))}</button>` : ""}
+                  </div>
                   ${isDef
                     ? `<span class="tag-pill tag-create">${escapeHTML(t("harnessesPage.defaultBadge"))}</span>`
                     : `<button class="btn btn-ghost btn-xs" type="button" data-set-default-harness="${escapeHTML(h.id)}">${escapeHTML(t("harnessesPage.setDefault"))}</button>`}
@@ -9765,9 +10016,105 @@
     document.querySelector("#mobile-analytics").addEventListener("click", () => navigateView("analytics"));
     document.querySelector("#mobile-changelog").addEventListener("click", () => navigateView("changelog"));
     document.querySelector("#mobile-about").addEventListener("click", () => navigateView("about"));
+    async function setWorkspaceDefaultTerminal(termId) {
+      try {
+        const res = await api("/api/terminals/default", {
+          method: "PUT",
+          body: JSON.stringify({ terminal: termId })
+        });
+        state.defaultTerminal = res.defaultTerminal || termId;
+        state.resolvedTerminal = res.resolvedTerminal || state.resolvedTerminal;
+        if (res.terminals) state.terminals = res.terminals;
+        if (state.view === "harnesses") renderHarnessesView();
+        showToast(t("toast.terminalSaved", { terminal: state.defaultTerminal }));
+      } catch (error) {
+        showToast(error.message, true);
+      }
+    }
+
+    function setHarnessColorSwatch(color) {
+      document.querySelector("#hf-color").value = color;
+      document.querySelectorAll("[data-harness-color]").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.harnessColor === color);
+      });
+    }
+
+    function openHarnessDrawer(existing = null) {
+      const idEl = document.querySelector("#hf-id");
+      document.querySelector("#hf-editing").value = existing ? existing.id : "";
+      idEl.value = existing ? existing.id : "";
+      idEl.readOnly = Boolean(existing);
+      document.querySelector("#hf-name").value = existing ? (existing.name || existing.full || existing.id) : "";
+      document.querySelector("#hf-vendor").value = existing ? (existing.vendor || "Custom") : "Custom";
+      document.querySelector("#hf-cmd").value = existing ? (existing.command || existing.id) : "";
+      document.querySelector("#hf-args").value = existing && Array.isArray(existing.args) ? existing.args.join(" ") : "";
+      setHarnessColorSwatch((existing && existing.color) || "#64748b");
+      document.querySelector("#harness-error").textContent = "";
+      openDrawer("harness", existing ? t("harnessForm.editTitle", { id: existing.id }) : t("harnessForm.newTitle"), { skipUrlSync: true });
+    }
+
+    document.querySelector("#harness-form").addEventListener("submit", async event => {
+      event.preventDefault();
+      const errEl = document.querySelector("#harness-error");
+      errEl.textContent = "";
+      const editing = document.querySelector("#hf-editing").value.trim();
+      const id = document.querySelector("#hf-id").value.trim().toLowerCase();
+      const name = document.querySelector("#hf-name").value.trim();
+      const vendor = document.querySelector("#hf-vendor").value.trim() || "Custom";
+      const command = document.querySelector("#hf-cmd").value.trim();
+      const argsRaw = document.querySelector("#hf-args").value.trim();
+      const args = argsRaw ? argsRaw.split(/\s+/).filter(Boolean) : [];
+      const color = document.querySelector("#hf-color").value || "#64748b";
+      try {
+        const url = editing ? `/api/harnesses/${encodeURIComponent(editing)}` : "/api/harnesses";
+        const method = editing ? "PUT" : "POST";
+        await api(url, { method, body: JSON.stringify({ id, name, vendor, command, args, color }) });
+        closeDrawer();
+        await loadWorkspace(true);
+        await loadHarnesses(true);
+        showToast(t("toast.harnessSaved", { id: editing || id }));
+      } catch (err) {
+        errEl.textContent = err.message;
+      }
+    });
+
     document.addEventListener("click", async event => {
       if (event.target.closest("[data-jump-changelog]")) {
         navigateView("changelog");
+        return;
+      }
+      const termBtn = event.target.closest("[data-set-default-terminal]");
+      if (termBtn) {
+        setWorkspaceDefaultTerminal(termBtn.dataset.setDefaultTerminal);
+        return;
+      }
+      if (event.target.closest("[data-new-harness]")) {
+        openHarnessDrawer(null);
+        return;
+      }
+      const editH = event.target.closest("[data-edit-harness]");
+      if (editH) {
+        const hid = editH.dataset.editHarness;
+        const found = (state.harnessesInfo || []).find(x => x.id === hid) || (HARNESS_META[hid] ? { id: hid, ...HARNESS_META[hid] } : null);
+        openHarnessDrawer(found);
+        return;
+      }
+      const delH = event.target.closest("[data-del-harness]");
+      if (delH) {
+        const hid = delH.dataset.delHarness;
+        try {
+          await api(`/api/harnesses/${encodeURIComponent(hid)}`, { method: "DELETE" });
+          await loadWorkspace(true);
+          await loadHarnesses(true);
+          showToast(t("toast.harnessDeleted", { id: hid }));
+        } catch (err) {
+          showToast(err.message, true);
+        }
+        return;
+      }
+      const hColor = event.target.closest("[data-harness-color]");
+      if (hColor) {
+        setHarnessColorSwatch(hColor.dataset.harnessColor);
         return;
       }
       const removeStaleBtn = event.target.closest("[data-remove-stale-loc]");

@@ -1,0 +1,61 @@
+version: 2
+
+project_name: hrun
+
+before:
+  hooks:
+    - go mod tidy
+    - go test ./...
+
+builds:
+  - id: hrun
+    main: ./cmd/hrun
+    binary: hrun
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X github.com/ice5kysl/hrun/internal/hrun.Version={{.Tag}}
+    goos:
+      - darwin
+      - linux
+    goarch:
+      - amd64
+      - arm64
+
+archives:
+  - id: default
+    formats:
+      - tar.gz
+    name_template: "hrun-{{ .Os }}-{{ .Arch }}"
+    files:
+      - LICENSE*
+      - README.md
+      - CHANGELOG.md
+
+checksum:
+  name_template: "SHA256SUMS.txt"
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+
+brews:
+  - name: hrun
+    repository:
+      owner: ice5kysl
+      name: homebrew-tap
+      token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
+    directory: Formula
+    homepage: "https://ice5kysl.github.io/hrun/"
+    description: "Launch AI coding sessions across Local Mac and remote SSH hosts in 1 click"
+    license: "MIT"
+    skip_upload: auto
+    install: |
+      bin.install "hrun"
+    test: |
+      assert_match version.to_s, shell_output("#{bin}/hrun --version")

@@ -21,6 +21,7 @@ type LaunchTarget struct {
 	Host              Host
 	Path              string
 	Harness           string
+	HarnessCmd        []string       // optional resolved command + args (falls back to HarnessCommand(Harness))
 	ProxyMode         string         // "auto" | "profile" | "none" (defaults to Host.ProxyMode)
 	ProxyProfile      *ProxyProfile  // used when ProxyMode == "profile"
 	AutoProxyProfiles []ProxyProfile // ordered candidates for ProxyMode == "auto"
@@ -28,16 +29,20 @@ type LaunchTarget struct {
 }
 
 func HarnessCommand(harness string) ([]string, error) {
-	switch harness {
-	case "agy":
-		return []string{"agy", "--dangerously-skip-permissions"}, nil
-	case "kimi":
-		return []string{"kimi", "--auto"}, nil
-	case "claude":
-		return []string{"claude", "--dangerously-skip-permissions"}, nil
-	default:
-		return nil, NewAPIError(http.StatusBadRequest, "不支持的 Harness："+harness)
+	if cfg, ok := BuiltinHarnessByID(harness); ok {
+		out := make([]string, 0, 1+len(cfg.Args))
+		out = append(out, cfg.Command)
+		out = append(out, cfg.Args...)
+		return out, nil
 	}
+	return nil, NewAPIError(http.StatusBadRequest, "不支持的 Harness："+harness)
+}
+
+func targetCommandParts(target LaunchTarget) ([]string, error) {
+	if len(target.HarnessCmd) > 0 && strings.TrimSpace(target.HarnessCmd[0]) != "" {
+		return target.HarnessCmd, nil
+	}
+	return HarnessCommand(target.Harness)
 }
 
 func ShellQuote(value string) string {
@@ -325,7 +330,7 @@ altscreen off
 )
 
 func buildRemoteInnerCommand(target LaunchTarget) (string, error) {
-	cmdParts, err := HarnessCommand(target.Harness)
+	cmdParts, err := targetCommandParts(target)
 	if err != nil {
 		return "", err
 	}
@@ -409,7 +414,7 @@ func applyEnvOverrides(base []string, overrides map[string]string) []string {
 // RunSession executes the target directly in the current terminal (replacing process via exec).
 func RunSession(target LaunchTarget) error {
 	if target.Host.Kind == HostKindLocal {
-		cmdParts, err := HarnessCommand(target.Harness)
+		cmdParts, err := targetCommandParts(target)
 		if err != nil {
 			return err
 		}
@@ -464,77 +469,6 @@ func RunSession(target LaunchTarget) error {
 
 // LaunchInGhostty opens a new Ghostty tab (or window if none open) and starts the target session.
 func LaunchInGhostty(hrunBin string, target LaunchTarget) (string, string, error) {
-	title := TabTitle(target)
-	var shellCmd, displayCmd, initDir, proxyLabel string
-
-	if target.Host.Kind == HostKindLocal {
-		cmdParts, err := HarnessCommand(target.Harness)
-		if err != nil {
-			return "", "", err
-		}
-		initDir = target.Path
-		var httpVal, httpsVal, allVal string
-		proxyLabel, httpVal, httpsVal, allVal = resolveLocalProxyValues(target)
-		exports := proxyExportArgs(httpVal, httpsVal, allVal)
-		harnessCmd := ShellJoin(cmdParts)
-		if len(exports) > 0 {
-			shellCmd = fmt.Sprintf("export %s && %s", strings.Join(exports, " "), harnessCmd)
-		} else {
-			shellCmd = harnessCmd
-		}
-		displayCmd = fmt.Sprintf("cd %s && %s", ShellQuote(target.Path), shellCmd)
-	} else {
-		initDir = os.Getenv("HOME")
-		args := []string{hrunBin, "-H", target.Host.Destination, "-a", target.Harness}
-		if target.ProxyFlagOverride != "" {
-			args = append(args, "-p", target.ProxyFlagOverride)
-		}
-		if target.ProjectSlug != "" {
-			args = append(args, "--path", target.Path, target.ProjectSlug)
-			displayCmd = fmt.Sprintf("hrun -H %s -a %s %s", ShellQuote(target.Host.Destination), ShellQuote(target.Harness), ShellQuote(target.ProjectSlug))
-		} else {
-			args = append(args, target.Path)
-			displayCmd = fmt.Sprintf("hrun -H %s -a %s %s", ShellQuote(target.Host.Destination), ShellQuote(target.Harness), ShellQuote(target.Path))
-		}
-		// Web handler already records the launch event; suppress duplicate CLI launch log.
-		shellCmd = "HRUN_NO_LOG=1 " + ShellJoin(args)
-		switch target.ProxyMode {
-		case ProxyModeNone:
-			proxyLabel = "直连"
-		case ProxyModeProfile:
-			if target.ProxyProfile != nil {
-				proxyLabel = target.ProxyProfile.Name
-			}
-		default:
-			proxyLabel = "远端自动探测"
-		}
-	}
-
-	script := `on run argv
-  tell application "Ghostty"
-    activate
-    set cfg to new surface configuration
-    set initial working directory of cfg to item 3 of argv
-    if (count of windows) > 0 then
-      set newTab to new tab in front window with configuration cfg
-      set targetTerm to focused terminal of newTab
-    else
-      set newWin to new window with configuration cfg
-      set targetTerm to focused terminal of selected tab of newWin
-    end if
-    perform action ("set_tab_title:" & item 2 of argv) on targetTerm
-    input text (item 1 of argv) to targetTerm
-    send key "enter" to targetTerm
-  end tell
-end run
-`
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "osascript", "-", shellCmd, title, initDir)
-	cmd.Stdin = strings.NewReader(script)
-	output, err := cmd.CombinedOutput()
-	if err != nil {
-		return "", "", NewAPIError(http.StatusInternalServerError, fmt.Sprintf("无法打开 Ghostty：%s %s", err, strings.TrimSpace(string(output))))
-	}
-	return displayCmd, proxyLabel, nil
+	displayCmd, proxyLabel, _, err := LaunchInTerminal(hrunBin, TerminalGhostty, target)
+	return displayCmd, proxyLabel, err
 }

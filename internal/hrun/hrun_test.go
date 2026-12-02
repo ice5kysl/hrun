@@ -760,8 +760,8 @@ func TestHarnessesAPIAndSSHBootstrapHelpers(t *testing.T) {
 	if err := json.Unmarshal(resp.Body.Bytes(), &payload); err != nil {
 		t.Fatal(err)
 	}
-	if len(payload.Harnesses) != 3 {
-		t.Fatalf("应返回 3 个 Harness，得到 %d", len(payload.Harnesses))
+	if len(payload.Harnesses) != len(BuiltinHarnessPresets()) {
+		t.Fatalf("应返回 %d 个内置 Harness，得到 %d", len(BuiltinHarnessPresets()), len(payload.Harnesses))
 	}
 
 	upd := performAPI(t, app, http.MethodPut, "/api/harnesses/default", app.Token(), `{"harness":"claude"}`)
@@ -1168,5 +1168,103 @@ func TestScanPathRelocationAndStaleLocations(t *testing.T) {
 	delResp := performAPI(t, app, http.MethodDelete, fmt.Sprintf("/api/locations/%d", res2.StaleLocations[0].LocationID), app.Token(), "")
 	if delResp.Code != http.StatusOK {
 		t.Fatalf("DELETE /api/locations 失败：%d %s", delResp.Code, delResp.Body.String())
+	}
+}
+
+func TestCustomHarnessesAndTerminalSettings(t *testing.T) {
+	store := newTestStore(t, "")
+	app, err := NewWebApp(store, "hrun")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. Verify all 7 built-in presets exist in workspace snapshot
+	snap, err := store.Snapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(snap.HarnessConfigs) < 7 {
+		t.Fatalf("期望至少 7 个内置 Harness 预设，实际 %d", len(snap.HarnessConfigs))
+	}
+	for _, want := range []string{"agy", "claude", "codex", "gemini", "opencode", "kimi", "aider"} {
+		if err := store.ValidateHarness(want); err != nil {
+			t.Fatalf("内置 Harness %s 校验失败：%v", want, err)
+		}
+	}
+
+	// 2. Create custom harness via POST /api/harnesses
+	createResp := performAPI(t, app, http.MethodPost, "/api/harnesses", app.Token(),
+		`{"id":"amp","name":"Amp CLI","vendor":"Sourcegraph","command":"amp","args":["--auto","--fast"],"color":"#10b981"}`)
+	if createResp.Code != http.StatusCreated {
+		t.Fatalf("创建自定义 Harness 失败：%d %s", createResp.Code, createResp.Body.String())
+	}
+	cmdParts, err := store.ResolveHarnessCommand("amp")
+	if err != nil || len(cmdParts) != 3 || cmdParts[0] != "amp" || cmdParts[1] != "--auto" || cmdParts[2] != "--fast" {
+		t.Fatalf("自定义 Harness 命令解析异常：%v %v", cmdParts, err)
+	}
+
+	// 3. Verify remote command uses custom harness command + args
+	rcmd, err := BuildRemoteCommand(LaunchTarget{
+		ProjectSlug: "demo",
+		Host:        Host{Kind: HostKindSSH, Destination: "u@box"},
+		Path:        "/srv/demo",
+		Harness:     "amp",
+		HarnessCmd:  cmdParts,
+		ProxyMode:   ProxyModeNone,
+	})
+	if err != nil || !strings.Contains(rcmd, "amp") || !strings.Contains(rcmd, "--fast") {
+		t.Fatalf("自定义 Harness 远端命令异常：%v %s", err, rcmd)
+	}
+
+	// 4. Create project referencing custom harness "amp"
+	localHost := snap.Hosts[0]
+	p, err := store.CreateProject(Project{
+		Slug: "amp-proj", Name: "AmpProj", DefaultHarness: "amp",
+		Locations: []ProjectLocation{{HostID: localHost.ID, Path: "/tmp/amp-proj"}},
+	})
+	if err != nil {
+		t.Fatalf("创建使用自定义 Harness 的项目失败：%v", err)
+	}
+
+	// 5. Override preset args via PUT /api/harnesses/codex, then reset via DELETE
+	ovResp := performAPI(t, app, http.MethodPut, "/api/harnesses/codex", app.Token(),
+		`{"name":"Codex CLI","vendor":"OpenAI","command":"codex","args":["--sandbox","workspace-write"]}`)
+	if ovResp.Code != http.StatusOK {
+		t.Fatalf("覆盖内置 Harness 失败：%d %s", ovResp.Code, ovResp.Body.String())
+	}
+	codexCmd, _ := store.ResolveHarnessCommand("codex")
+	if len(codexCmd) != 3 || codexCmd[1] != "--sandbox" {
+		t.Fatalf("覆盖后 codex 命令不符：%v", codexCmd)
+	}
+	resetResp := performAPI(t, app, http.MethodDelete, "/api/harnesses/codex", app.Token(), "")
+	if resetResp.Code != http.StatusOK {
+		t.Fatalf("重置内置 Harness 失败：%d %s", resetResp.Code, resetResp.Body.String())
+	}
+	codexReset, _ := store.ResolveHarnessCommand("codex")
+	if len(codexReset) != 2 || codexReset[1] != "--full-auto" {
+		t.Fatalf("重置后 codex 命令应恢复 --full-auto，实际：%v", codexReset)
+	}
+
+	// 6. Delete custom harness "amp" and verify project falls back to defaultHarness
+	delResp := performAPI(t, app, http.MethodDelete, "/api/harnesses/amp", app.Token(), "")
+	if delResp.Code != http.StatusOK {
+		t.Fatalf("删除自定义 Harness 失败：%d %s", delResp.Code, delResp.Body.String())
+	}
+	pAfter, _ := store.GetProject(p.ID)
+	if pAfter.DefaultHarness != store.DefaultHarness() {
+		t.Fatalf("删除自定义 Harness 后项目未回退默认 Harness：%s", pAfter.DefaultHarness)
+	}
+
+	// 7. Terminal runtime settings API (GET /api/terminals + PUT /api/terminals/default)
+	termResp := performAPI(t, app, http.MethodPut, "/api/terminals/default", app.Token(), `{"terminal":"iterm2"}`)
+	if termResp.Code != http.StatusOK {
+		t.Fatalf("设置默认终端失败：%d %s", termResp.Code, termResp.Body.String())
+	}
+	if store.DefaultTerminal() != TerminalITerm2 {
+		t.Fatalf("默认终端未持久化：%s", store.DefaultTerminal())
+	}
+	badTerm := performAPI(t, app, http.MethodPut, "/api/terminals/default", app.Token(), `{"terminal":"unknown-term"}`)
+	if badTerm.Code != http.StatusBadRequest {
+		t.Fatalf("非法终端类型应返回 400，实际 %d", badTerm.Code)
 	}
 }
