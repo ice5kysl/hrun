@@ -1,26 +1,26 @@
 class Hrun < Formula
   desc "Launch AI coding sessions across Local Mac and remote SSH hosts in 1 click"
   homepage "https://ice5kysl.github.io/hrun/"
-  version "2.4.2"
+  version "2.4.3"
   license "MIT"
 
   on_macos do
     if Hardware::CPU.arm?
       url "https://github.com/ice5kysl/hrun/releases/download/v#{version}/hrun-darwin-arm64.tar.gz"
-      sha256 "7bf58fec8b7e4589be2f4d920a9c49b8726d9e205db6a2505d40ec3bedc24de4"
+      sha256 "9a5a6c4d4c711596790b69f8a18110d6a06f76f07113e414a8f9d23ce5a0516b"
     else
       url "https://github.com/ice5kysl/hrun/releases/download/v#{version}/hrun-darwin-amd64.tar.gz"
-      sha256 "5a6db7a1fc262a4661eae4ec4fa6758300d757b3b9abf1c4e4bc8c0b2d212917"
+      sha256 "edc5fb20cb2fd03c0a6fbd5060af7b2be5effee15f91018c5c9ad3cb78888796"
     end
   end
 
   on_linux do
     if Hardware::CPU.arm?
       url "https://github.com/ice5kysl/hrun/releases/download/v#{version}/hrun-linux-arm64.tar.gz"
-      sha256 "a96f03be981a8f97a6c2ef2802c9fa629741003de7e701a3a34a5bc310daa14d"
+      sha256 "b9ef7f429e258e1ad86a016adafb3019e522f75034b59227dd99001a014577c6"
     else
       url "https://github.com/ice5kysl/hrun/releases/download/v#{version}/hrun-linux-amd64.tar.gz"
-      sha256 "ae270eea3d81fb055ae0edb333b68384e788deadec8d51dc8da5e2d00bfab78e"
+      sha256 "b84734500cbe68e8bc7e140a3f010cf6c6c35985775bd8518bbbf07131a6b73f"
     end
   end
 
