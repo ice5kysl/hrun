@@ -11873,7 +11873,7 @@
         const pid = Number(sessReattach.dataset.projId);
         const hid = Number(sessReattach.dataset.hostId);
         const har = sessReattach.dataset.harness || "";
-        if (pid > 0) launchTarget(pid, hid, har);
+        if (pid > 0) launchTarget(pid, hid, 0, har);
         return;
       }
       const sessKill = event.target.closest("[data-sess-kill]");
