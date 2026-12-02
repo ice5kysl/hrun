@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -227,39 +228,67 @@ func runScanCLI(args []string) int {
 	return 0
 }
 
-func chooseInteractively(snap hrun.WorkspaceSnapshot) (hrun.Project, hrun.ProjectLocation, hrun.Host, bool) {
+func chooseInteractively(store *hrun.Store, snap hrun.WorkspaceSnapshot) (hrun.Project, hrun.ProjectLocation, hrun.Host, bool) {
 	hostByID := map[int64]hrun.Host{}
 	for _, h := range snap.Hosts {
 		hostByID[h.ID] = h
 	}
-	childrenByParent := map[int64][]hrun.Project{}
-	ordered := []hrun.Project{}
+	recency := store.LaunchRecencyMap()
+	ordered := make([]hrun.Project, 0, len(snap.Projects))
 	for _, p := range snap.Projects {
-		if p.ParentID != nil {
-			childrenByParent[*p.ParentID] = append(childrenByParent[*p.ParentID], p)
+		if p.Status == hrun.ProjectStatusDeprecated {
+			continue
 		}
+		ordered = append(ordered, p)
 	}
-	for _, p := range snap.Projects {
-		if p.ParentID == nil {
-			ordered = append(ordered, p)
-			ordered = append(ordered, childrenByParent[p.ID]...)
+	if len(ordered) == 0 {
+		ordered = append(ordered, snap.Projects...)
+	}
+	// Smart sort: most recently launched first -> higher star priority -> alphabetical slug.
+	sort.SliceStable(ordered, func(i, j int) bool {
+		ri, rj := recency[ordered[i].ID], recency[ordered[j].ID]
+		if ri.LastLaunchedAt != rj.LastLaunchedAt {
+			return ri.LastLaunchedAt > rj.LastLaunchedAt
 		}
-	}
+		if ordered[i].Priority != ordered[j].Priority {
+			return ordered[i].Priority > ordered[j].Priority
+		}
+		return strings.ToLower(ordered[i].Slug) < strings.ToLower(ordered[j].Slug)
+	})
 	if len(ordered) == 0 {
 		fmt.Fprintln(os.Stderr, "暂无项目，请先运行 `hrun web` 或 `hrun scan --import`。")
 		return hrun.Project{}, hrun.ProjectLocation{}, hrun.Host{}, false
 	}
-	fmt.Println("请选择要进入的项目：")
-	printProjects(snap)
+	fmt.Println("请选择要进入的项目（按最近启动与星级智能排序）：")
+	for idx, p := range ordered {
+		hosts := make([]string, 0, len(p.Locations))
+		for _, loc := range p.Locations {
+			if h, ok := hostByID[loc.HostID]; ok {
+				hosts = append(hosts, h.Name)
+			}
+		}
+		meta := ""
+		if r := recency[p.ID]; r.LaunchCount > 0 {
+			meta += fmt.Sprintf(" [最近×%d]", r.LaunchCount)
+		}
+		if p.Priority > 0 {
+			meta += " " + strings.Repeat("★", p.Priority)
+		}
+		fmt.Printf("  %2d) %-28s %-8s [%s]%s\n", idx+1, p.Slug, p.DefaultHarness, strings.Join(hosts, ", "), meta)
+	}
 	reader := bufio.NewReader(os.Stdin)
 	var chosen hrun.Project
 	for {
-		fmt.Print("请输入项目别名或编号 [q 退出]：")
+		fmt.Print("请输入项目别名或编号 [默认 1 / q 退出]：")
 		line, err := reader.ReadString('\n')
 		if err != nil && len(line) == 0 {
 			return hrun.Project{}, hrun.ProjectLocation{}, hrun.Host{}, false
 		}
 		input := strings.TrimSpace(line)
+		if input == "" {
+			chosen = ordered[0]
+			break
+		}
 		if strings.EqualFold(input, "q") {
 			fmt.Println("已取消。")
 			return hrun.Project{}, hrun.ProjectLocation{}, hrun.Host{}, false
@@ -803,7 +832,7 @@ func main() {
 			Harness:     harness,
 		}
 	} else {
-		project, loc, host, ok := chooseInteractively(snap)
+		project, loc, host, ok := chooseInteractively(store, snap)
 		if !ok {
 			return
 		}

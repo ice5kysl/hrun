@@ -1,6 +1,8 @@
 package hrun
 
 import (
+	"fmt"
+	"path/filepath"
 	"sort"
 	"strings"
 	"time"
@@ -111,24 +113,66 @@ type RecentLaunchEvent struct {
 	LaunchedAt  string `json:"launchedAt"`
 }
 
+type WorkspaceRecommendation struct {
+	Code     string             `json:"code"`     // "icloud_protected" | "single_host_no_git" | "fragmented_roots" | "duplicate_host_paths" | "unorganized_assets" | "deprecated_cleanup"
+	Severity string             `json:"severity"` // "high" | "medium" | "low"
+	Count    int                `json:"count"`
+	Summary  string             `json:"summary,omitempty"`
+	Command  string             `json:"command,omitempty"`
+	Items    []ProjectAuditItem `json:"items,omitempty"`
+}
+
 type AnalyticsReport struct {
-	Overview        AnalyticsOverview   `json:"overview"`
-	ByHost          []HostStat          `json:"byHost"`
-	ByGroup         []GroupStat         `json:"byGroup"`
-	ByHarness       []HarnessStat       `json:"byHarness"`
-	ByTag           []TagStat           `json:"byTag"`
-	ByPriority      []PriorityStat      `json:"byPriority"`
-	ByStatus        []StatusStat        `json:"byStatus"`
-	ByGitProvider   []GitProviderStat   `json:"byGitProvider"`
-	MultiHostList   []ProjectAuditItem  `json:"multiHostList"`
-	StarredList     []ProjectAuditItem  `json:"starredList"`
-	MissingGitList  []ProjectAuditItem  `json:"missingGitList"`
-	MissingDescList []ProjectAuditItem  `json:"missingDescList"`
-	ArchivedList    []ProjectAuditItem  `json:"archivedList"`
-	DeprecatedList  []ProjectAuditItem  `json:"deprecatedList"`
-	TopLaunched     []ProjectAuditItem  `json:"topLaunched"`
-	DailyTrend      []DailyLaunchPoint  `json:"dailyTrend"`
-	RecentLaunches  []RecentLaunchEvent `json:"recentLaunches"`
+	Overview        AnalyticsOverview         `json:"overview"`
+	ByHost          []HostStat                `json:"byHost"`
+	ByGroup         []GroupStat               `json:"byGroup"`
+	ByHarness       []HarnessStat             `json:"byHarness"`
+	ByTag           []TagStat                 `json:"byTag"`
+	ByPriority      []PriorityStat            `json:"byPriority"`
+	ByStatus        []StatusStat              `json:"byStatus"`
+	ByGitProvider   []GitProviderStat         `json:"byGitProvider"`
+	MultiHostList   []ProjectAuditItem        `json:"multiHostList"`
+	StarredList     []ProjectAuditItem        `json:"starredList"`
+	MissingGitList  []ProjectAuditItem        `json:"missingGitList"`
+	MissingDescList []ProjectAuditItem        `json:"missingDescList"`
+	ArchivedList    []ProjectAuditItem        `json:"archivedList"`
+	DeprecatedList  []ProjectAuditItem        `json:"deprecatedList"`
+	TopLaunched     []ProjectAuditItem        `json:"topLaunched"`
+	DailyTrend      []DailyLaunchPoint        `json:"dailyTrend"`
+	RecentLaunches  []RecentLaunchEvent       `json:"recentLaunches"`
+	Recommendations []WorkspaceRecommendation `json:"recommendations"`
+}
+
+type ProjectLaunchRecency struct {
+	LastLaunchedAt string
+	LaunchCount    int
+}
+
+// LaunchRecencyMap returns last launch timestamp and count per project ID for CLI smart sorting.
+func (s *Store) LaunchRecencyMap() map[int64]ProjectLaunchRecency {
+	out := map[int64]ProjectLaunchRecency{}
+	if s == nil || s.db == nil {
+		return out
+	}
+	rows, err := s.db.Query(`
+		SELECT project_id, MAX(launched_at), COUNT(*)
+		FROM launch_logs
+		WHERE project_id IS NOT NULL AND project_id > 0
+		GROUP BY project_id
+	`)
+	if err != nil {
+		return out
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var pid int64
+		var lastAt string
+		var cnt int
+		if rows.Scan(&pid, &lastAt, &cnt) == nil {
+			out[pid] = ProjectLaunchRecency{LastLaunchedAt: lastAt, LaunchCount: cnt}
+		}
+	}
+	return out
 }
 
 func (s *Store) RecordLaunch(projectID, hostID int64, harness, source string) {
@@ -570,6 +614,8 @@ func (s *Store) ComputeAnalytics() (AnalyticsReport, error) {
 		starredList = starredList[:12]
 	}
 
+	recommendations := computeWorkspaceRecommendations(snap, hostByID, parentHasChildGit, overview, deprecatedList)
+
 	return AnalyticsReport{
 		Overview:        overview,
 		ByHost:          byHost,
@@ -588,5 +634,235 @@ func (s *Store) ComputeAnalytics() (AnalyticsReport, error) {
 		TopLaunched:     topLaunched,
 		DailyTrend:      dailyTrend,
 		RecentLaunches:  recentLaunches,
+		Recommendations: recommendations,
 	}, nil
+}
+
+func isProtectedOrICloudPath(p string) bool {
+	if p == "" {
+		return false
+	}
+	return strings.Contains(p, "/Documents/") ||
+		strings.Contains(p, "/Desktop/") ||
+		strings.Contains(p, "/Downloads/") ||
+		strings.Contains(p, "/Library/Mobile Documents/")
+}
+
+func computeWorkspaceRecommendations(
+	snap WorkspaceSnapshot,
+	hostByID map[int64]Host,
+	parentHasChildGit map[int64]bool,
+	overview AnalyticsOverview,
+	deprecatedList []ProjectAuditItem,
+) []WorkspaceRecommendation {
+	recs := []WorkspaceRecommendation{}
+
+	// 1. High: Projects located inside iCloud / macOS TCC-protected folders (Documents/Desktop/Downloads/Mobile Documents)
+	icloudItems := []ProjectAuditItem{}
+	icloudTotal := 0
+	icloudMovePaths := []string{}
+	for _, p := range snap.Projects {
+		if p.ParentID != nil || p.Status == ProjectStatusDeprecated {
+			continue
+		}
+		matchedHosts := []string{}
+		var firstLocalProtected string
+		for _, loc := range p.Locations {
+			if isProtectedOrICloudPath(loc.Path) {
+				if h, ok := hostByID[loc.HostID]; ok {
+					matchedHosts = append(matchedHosts, h.Name)
+					if h.Kind == HostKindLocal && firstLocalProtected == "" {
+						firstLocalProtected = loc.Path
+					}
+				}
+			}
+		}
+		if len(matchedHosts) > 0 {
+			icloudTotal++
+			if len(icloudItems) < 12 {
+				icloudItems = append(icloudItems, ProjectAuditItem{
+					ID: p.ID, Slug: p.Slug, Name: p.Name, Priority: p.Priority, Status: p.Status, HostNames: matchedHosts,
+				})
+			}
+			if firstLocalProtected != "" && len(icloudMovePaths) < 5 {
+				icloudMovePaths = append(icloudMovePaths, ShellQuote(firstLocalProtected))
+			}
+		}
+	}
+	if icloudTotal > 0 {
+		mvCmd := ""
+		if len(icloudMovePaths) > 0 {
+			mvCmd = "mkdir -p ~/Codes && mv " + strings.Join(icloudMovePaths, " ") + " ~/Codes/"
+		}
+		recs = append(recs, WorkspaceRecommendation{
+			Code:     "icloud_protected",
+			Severity: "high",
+			Count:    icloudTotal,
+			Command:  mvCmd,
+			Items:    icloudItems,
+		})
+	}
+
+	// 2. High: Active single-host projects with no Git remote (orphan backup risk)
+	orphanItems := []ProjectAuditItem{}
+	orphanTotal := 0
+	for _, p := range snap.Projects {
+		if p.Status != ProjectStatusActive || p.GitURL != "" || parentHasChildGit[p.ID] {
+			continue
+		}
+		seenH := map[int64]bool{}
+		hNames := []string{}
+		for _, loc := range p.Locations {
+			if !seenH[loc.HostID] {
+				seenH[loc.HostID] = true
+				if h, ok := hostByID[loc.HostID]; ok {
+					hNames = append(hNames, h.Name)
+				}
+			}
+		}
+		if len(seenH) == 1 {
+			orphanTotal++
+			if len(orphanItems) < 12 {
+				orphanItems = append(orphanItems, ProjectAuditItem{
+					ID: p.ID, Slug: p.Slug, Name: p.Name, IsSub: p.ParentID != nil, Priority: p.Priority, HostNames: hNames,
+				})
+			}
+		}
+	}
+	if orphanTotal > 0 {
+		recs = append(recs, WorkspaceRecommendation{
+			Code:     "single_host_no_git",
+			Severity: "high",
+			Count:    orphanTotal,
+			Items:    orphanItems,
+		})
+	}
+
+	// 3. Medium: Fragmented top-level code roots on the same host (>= 3 distinct parent folders)
+	rootsByHost := map[int64]map[string]int{}
+	for _, p := range snap.Projects {
+		if p.ParentID != nil {
+			continue
+		}
+		for _, loc := range p.Locations {
+			parentDir := filepath.Dir(loc.Path)
+			if parentDir == "" || parentDir == "/" || parentDir == "." {
+				continue
+			}
+			if rootsByHost[loc.HostID] == nil {
+				rootsByHost[loc.HostID] = map[string]int{}
+			}
+			rootsByHost[loc.HostID][parentDir]++
+		}
+	}
+	var fragParts []string
+	maxRoots := 0
+	for hid, rmap := range rootsByHost {
+		if len(rmap) < 3 {
+			continue
+		}
+		if len(rmap) > maxRoots {
+			maxRoots = len(rmap)
+		}
+		type kv struct {
+			dir string
+			cnt int
+		}
+		var list []kv
+		for d, c := range rmap {
+			list = append(list, kv{dir: d, cnt: c})
+		}
+		sort.Slice(list, func(i, j int) bool {
+			if list[i].cnt != list[j].cnt {
+				return list[i].cnt > list[j].cnt
+			}
+			return list[i].dir < list[j].dir
+		})
+		var segs []string
+		for i, kvItem := range list {
+			if i >= 4 {
+				segs = append(segs, fmt.Sprintf("+%d", len(list)-4))
+				break
+			}
+			segs = append(segs, fmt.Sprintf("%s (%d)", kvItem.dir, kvItem.cnt))
+		}
+		hName := hostByID[hid].Name
+		fragParts = append(fragParts, fmt.Sprintf("%s: %s", hName, strings.Join(segs, " · ")))
+	}
+	if maxRoots >= 3 {
+		sort.Strings(fragParts)
+		recs = append(recs, WorkspaceRecommendation{
+			Code:     "fragmented_roots",
+			Severity: "medium",
+			Count:    maxRoots,
+			Summary:  strings.Join(fragParts, " | "),
+		})
+	}
+
+	// 4. Medium: Duplicate paths on the same host for a single project
+	dupItems := []ProjectAuditItem{}
+	dupTotal := 0
+	for _, p := range snap.Projects {
+		cntByHost := map[int64]int{}
+		dupHosts := []string{}
+		for _, loc := range p.Locations {
+			cntByHost[loc.HostID]++
+		}
+		for hid, c := range cntByHost {
+			if c >= 2 {
+				dupHosts = append(dupHosts, fmt.Sprintf("%s ×%d", hostByID[hid].Name, c))
+			}
+		}
+		if len(dupHosts) > 0 {
+			dupTotal++
+			if len(dupItems) < 12 {
+				dupItems = append(dupItems, ProjectAuditItem{
+					ID: p.ID, Slug: p.Slug, Name: p.Name, IsSub: p.ParentID != nil, HostNames: dupHosts,
+				})
+			}
+		}
+	}
+	if dupTotal > 0 {
+		recs = append(recs, WorkspaceRecommendation{
+			Code:     "duplicate_host_paths",
+			Severity: "medium",
+			Count:    dupTotal,
+			Items:    dupItems,
+		})
+	}
+
+	// 5. Low: Unorganized projects (ungrouped, untagged, or missing description)
+	unorgCount := 0
+	for _, p := range snap.Projects {
+		if p.Status != ProjectStatusActive {
+			continue
+		}
+		if (p.ParentID == nil && p.GroupID == nil) || len(p.Tags) == 0 || strings.TrimSpace(p.Description) == "" {
+			unorgCount++
+		}
+	}
+	if unorgCount > 0 {
+		recs = append(recs, WorkspaceRecommendation{
+			Code:     "unorganized_assets",
+			Severity: "low",
+			Count:    unorgCount,
+			Summary:  fmt.Sprintf("ungrouped=%d, untagged=%d, missingDesc=%d", overview.UngroupedCount, max(0, overview.TotalProjects-overview.TaggedCount), overview.MissingDescCount),
+		})
+	}
+
+	// 6. Low: Deprecated projects awaiting cleanup
+	if overview.DeprecatedCount > 0 {
+		items := deprecatedList
+		if len(items) > 12 {
+			items = items[:12]
+		}
+		recs = append(recs, WorkspaceRecommendation{
+			Code:     "deprecated_cleanup",
+			Severity: "low",
+			Count:    overview.DeprecatedCount,
+			Items:    items,
+		})
+	}
+
+	return recs
 }

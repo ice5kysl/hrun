@@ -3,6 +3,16 @@
 All notable changes to **HRun** are documented in this file.
 We follow [Semantic Versioning](https://semver.org/) and keep release pacing calm and deliberate.
 
+## [v2.3.0] - 2026-12-02
+
+### Added
+- **Live Session Radar (`GET /api/sessions`)**: Zero-daemon on-demand probing of active `tmux -L hrun` and `screen` sessions across Local Mac and remote SSH hosts. Active projects display breathing green `Live · Host · harness` badges for 1-click reattach, plus a `Live` filter in the project toolbar.
+- **Cross-Host Non-Git Context Sync (`POST /api/projects/{id}/sync-context`)**: Push `.env`, `_local-docs/`, or any untracked/ignored file or folder directly from one endpoint to another over a single `tar | ssh` pipe without polluting Git.
+- **Workspace Advisor in `/analytics`**: Deterministic local hygiene recommendations detecting iCloud / macOS TCC-protected directories (with safe copyable `mv` commands), single-host no-Git orphan risks, fragmented code roots, duplicate same-host paths, and unorganized/deprecated projects.
+- **CLI Smart Sort, Raycast Script & MuM Integration**: Interactive `hrun` now sorts by recent launches and stars (default Enter launches #1); added ready-to-use `scripts/raycast/hrun-launch.sh`; and added lightweight MuM Markdown reader integration (`POST /api/projects/{id}/files/open-mum`) for both local and SSH `.md` files when MuM is installed.
+
+---
+
 ## [v2.2.0] - 2026-12-02
 
 ### Added

@@ -17,7 +17,7 @@ import (
 )
 
 // Version can be overridden at build time via -ldflags "-X github.com/ice5kysl/hrun/internal/hrun.Version=v2.1.0".
-var Version = "v2.2.0"
+var Version = "v2.3.0"
 
 const (
 	HostKindLocal = "local"
@@ -150,6 +150,7 @@ type WorkspaceSnapshot struct {
 	DefaultTerminal    string          `json:"defaultTerminal"`
 	ResolvedTerminal   string          `json:"resolvedTerminal"`
 	Terminals          []TerminalInfo  `json:"terminals"`
+	HasMuM             bool            `json:"hasMum"`
 	Version            string          `json:"version"`
 }
 
@@ -2038,6 +2039,7 @@ func (s *Store) Snapshot() (WorkspaceSnapshot, error) {
 		DefaultTerminal:    s.DefaultTerminal(),
 		ResolvedTerminal:   resolvedTerminal,
 		Terminals:          terminals,
+		HasMuM:             DetectMuM(),
 		Version:            Version,
 	}, nil
 }

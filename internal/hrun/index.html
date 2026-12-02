@@ -2508,6 +2508,87 @@
     }
     .term-pill-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--border-strong); flex-shrink: 0; }
     .term-pill-dot.is-installed { background: #28cc18; }
+
+    /* Live Session Radar & Workspace Advisor (v2.3.0) */
+    @keyframes hrunLivePulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.84); }
+    }
+    .live-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #28cc18;
+      box-shadow: 0 0 0 2px rgba(40, 204, 24, 0.22);
+      animation: hrunLivePulse 2s ease-in-out infinite;
+      flex-shrink: 0;
+    }
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 20px;
+      padding: 0 7px;
+      border-radius: 999px;
+      border: 1px solid rgba(40, 204, 24, 0.4);
+      background: rgba(40, 204, 24, 0.1);
+      color: #1ea812;
+      font-size: 11px;
+      font-weight: 560;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.14s ease;
+    }
+    [data-theme="dark"] .live-pill { color: #54e846; }
+    .live-pill:hover { background: rgba(40, 204, 24, 0.2); }
+    .adv-list { display: flex; flex-direction: column; gap: 10px; }
+    .adv-item {
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      background: var(--bg-surface-head);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .adv-item-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .adv-item-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .adv-sev {
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      letter-spacing: 0.01em;
+    }
+    .adv-sev[data-sev="high"] { background: rgba(239, 68, 68, 0.13); color: #dc2626; }
+    [data-theme="dark"] .adv-sev[data-sev="high"] { color: #f87171; }
+    .adv-sev[data-sev="medium"] { background: rgba(245, 158, 11, 0.14); color: #b45309; }
+    [data-theme="dark"] .adv-sev[data-sev="medium"] { color: #fbbf24; }
+    .adv-sev[data-sev="low"] { background: rgba(14, 165, 233, 0.13); color: #0284c7; }
+    [data-theme="dark"] .adv-sev[data-sev="low"] { color: #38bdf8; }
+    .adv-desc { font-size: 12px; color: var(--text-tertiary); line-height: 1.55; }
+    .adv-cmd {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 7px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-secondary);
+      overflow-x: auto;
+    }
+    .adv-chips { display: flex; flex-wrap: wrap; gap: 5px; }
     .harness-opt {
       display: flex;
       flex-direction: column;
@@ -2737,6 +2818,10 @@
           <div class="projects-filter-bar">
             <div class="filter-controls" id="filter-triggers"></div>
             <div class="filter-actions">
+              <button class="f-pill" id="live-radar-btn" type="button" title="Live Session Radar">
+                <span class="live-dot" id="live-radar-dot" style="display:none;"></span>
+                <span id="live-radar-label" data-i18n="live.radarBtn">活跃会话</span>
+              </button>
               <button class="f-pill" id="toggle-expand-all" type="button" data-i18n="projects.expandAll">展开全部子项目</button>
               <span id="groupby-trigger"></span>
             </div>
@@ -3386,6 +3471,40 @@
         "settings.storageTitle": "本地数据与环境变量",
         "settings.storageSub": "零云账号、零常驻后台，全部配置保存在本机 SQLite（0600 权限）",
         "settings.envHint": "高级环境变量：HRUN_TERMINAL（覆盖终端）、HRUN_REMOTE_MUX（auto / tmux / screen / direct）",
+        "settings.raycastLabel": "Raycast",
+        "settings.raycastHint": "仓库内置 scripts/raycast/hrun-launch.sh，加入 Raycast Script Directories 即可 Cmd+Space 一秒直连项目。",
+        "live.radarBtn": "活跃会话",
+        "live.radarCount": "运行中 ({count})",
+        "live.probing": "探测中…",
+        "live.attachTip": "点击直接重连 {host} · {harness} ({mux})",
+        "live.toastFound": "探测到 {count} 个活跃会话",
+        "live.toastNone": "当前未检测到运行中的 HRun 会话",
+        "files.syncCtx": "推送上下文",
+        "files.syncCtxTip": "将该非 Git 文件/目录推送到另一端（{host}）",
+        "files.syncCtxBatchTip": "一键推送当前目录的非 Git 关键文件（.env / _local-docs 等）到其他端",
+        "files.syncCtxDone": "已同步 {count} 项上下文至 {host}",
+        "files.syncCtxNone": "当前目录没有可推送的非 Git 文件",
+        "files.openMum": "用 MuM 阅读",
+        "files.openMumDone": "已在 MuM 中打开 {name}",
+        "advisor.title": "工作区整理建议（Workspace Advisor）",
+        "advisor.allClean": "✓ 当前工作区目录与资产结构健康，暂无待治理风险。",
+        "advisor.sev.high": "高风险",
+        "advisor.sev.medium": "建议优化",
+        "advisor.sev.low": "整理提示",
+        "advisor.icloud_protected.title": "项目位于 iCloud / macOS 受保护目录（{count} 项）",
+        "advisor.icloud_protected.desc": "检测到项目在 Documents / Desktop / Downloads / iCloud Drive 下，容易触发 iCloud 同步 .git/node_modules 冲突与 macOS TCC 权限拦截。建议统一迁到 ~/Codes/，挪完后回 HRun 点一次「扫描」即可原地自动对齐路径。",
+        "advisor.single_host_no_git.title": "单机孤本风险：无 Git 远端且仅存单台机器（{count} 项）",
+        "advisor.single_host_no_git.desc": "这些活跃项目没有绑定 Git 远程仓库且只存在 1 台机器上，建议绑定私有仓库或用跨机同步备份一份到另一台机器。",
+        "advisor.fragmented_roots.title": "代码根目录分散在 {count} 个不同路径",
+        "advisor.fragmented_roots.desc": "同一台机器的顶层项目散落在多个相似目录中，建议逐步归拢到统一根目录（如 ~/Codes），日常扫描和搜索更清爽。",
+        "advisor.duplicate_host_paths.title": "同一项目在单台机器存在重复路径（{count} 项）",
+        "advisor.duplicate_host_paths.desc": "部分项目在同一主机上挂了多条目录路径（常见于挪目录后的历史残留），建议核对或重新扫描清理失效路径。",
+        "advisor.unorganized_assets.title": "待完善元数据项目（{count} 项）",
+        "advisor.unorganized_assets.desc": "仍有项目缺少分组、标签或简介，可使用下方一键工具批量补全。",
+        "advisor.deprecated_cleanup.title": "已标记待清理项目（{count} 项）",
+        "advisor.deprecated_cleanup.desc": "这些项目已被标记为 deprecated，可定期确认是否从磁盘移除或归档。",
+        "advisor.goScan": "去扫描对账",
+        "advisor.viewDeprecated": "查看待清理",
         "terminal.title": "终端启动器（Terminal Runtime）",
         "terminal.subtitle": "Web 点击启动时优先使用的本机终端 · 支持自动探测或指定默认终端",
         "terminal.auto": "自动探测",
@@ -4035,6 +4154,40 @@
         "settings.storageTitle": "Local Storage & Env Overrides",
         "settings.storageSub": "Zero cloud accounts, zero daemons — everything lives in local SQLite (0600)",
         "settings.envHint": "Env overrides: HRUN_TERMINAL (terminal runtime), HRUN_REMOTE_MUX (auto / tmux / screen / direct)",
+        "settings.raycastLabel": "Raycast",
+        "settings.raycastHint": "Add scripts/raycast/hrun-launch.sh to Raycast Script Directories to launch any host project from Cmd+Space.",
+        "live.radarBtn": "Live",
+        "live.radarCount": "Live ({count})",
+        "live.probing": "Probing…",
+        "live.attachTip": "Click to reattach {host} · {harness} ({mux})",
+        "live.toastFound": "Found {count} live session(s)",
+        "live.toastNone": "No active HRun sessions detected right now",
+        "files.syncCtx": "Push Context",
+        "files.syncCtxTip": "Push this file/folder to another host ({host})",
+        "files.syncCtxBatchTip": "Push non-Git files/folders (.env, _local-docs, etc.) in this directory to another host",
+        "files.syncCtxDone": "Synced {count} context item(s) to {host}",
+        "files.syncCtxNone": "No non-Git items to push in this directory",
+        "files.openMum": "Read in MuM",
+        "files.openMumDone": "Opened {name} in MuM",
+        "advisor.title": "Workspace Advisor",
+        "advisor.allClean": "✓ Your workspace layout and project hygiene look great — no risks detected.",
+        "advisor.sev.high": "High Risk",
+        "advisor.sev.medium": "Recommended",
+        "advisor.sev.low": "Tidy Up",
+        "advisor.icloud_protected.title": "{count} project(s) inside iCloud / macOS protected folders",
+        "advisor.icloud_protected.desc": "Projects under Documents, Desktop, Downloads, or iCloud Drive risk .git/node_modules sync conflicts and macOS TCC permission prompts. Move them to ~/Codes/, then run HRun Scan to relocate paths in place without losing metadata.",
+        "advisor.single_host_no_git.title": "{count} active single-host project(s) without Git remote",
+        "advisor.single_host_no_git.desc": "These active projects live on only one machine with no Git remote configured. Consider pushing to a private repo or syncing a copy to another host.",
+        "advisor.fragmented_roots.title": "Code roots fragmented across {count} directories",
+        "advisor.fragmented_roots.desc": "Top-level projects on the same host are spread across multiple parent folders. Consolidating under a single root (e.g. ~/Codes) keeps scans and mental models clean.",
+        "advisor.duplicate_host_paths.title": "{count} project(s) with duplicate paths on the same host",
+        "advisor.duplicate_host_paths.desc": "Multiple paths on the same machine usually remain after moving folders. Inspect or run Scan to clean up stale paths.",
+        "advisor.unorganized_assets.title": "{count} project(s) missing metadata",
+        "advisor.unorganized_assets.desc": "Some active projects are missing groups, tags, or README descriptions. Use the 1-click tools below to organize them.",
+        "advisor.deprecated_cleanup.title": "{count} deprecated project(s) awaiting cleanup",
+        "advisor.deprecated_cleanup.desc": "Review deprecated projects and remove or archive them when ready.",
+        "advisor.goScan": "Open Scan",
+        "advisor.viewDeprecated": "View Deprecated",
         "terminal.title": "Terminal Runtime",
         "terminal.subtitle": "Preferred terminal app when launching from Web · Auto-detect or pin a specific terminal",
         "terminal.auto": "Auto",
@@ -5363,7 +5516,53 @@
       return `hrun ${project.slug}`;
     }
 
+    function liveSessionsOf(projectId) {
+      return (state.liveSessions || []).filter(s => s.projectId === projectId);
+    }
+
+    async function loadLiveSessions(silent = false) {
+      if (state.liveProbing) return;
+      state.liveProbing = true;
+      updateLiveRadarButton();
+      try {
+        const res = await api("/api/sessions");
+        state.liveSessions = res.sessions || [];
+        state.liveProbedOnce = true;
+        if (!silent) {
+          showToast(state.liveSessions.length > 0
+            ? t("live.toastFound", { count: state.liveSessions.length })
+            : t("live.toastNone"));
+        }
+      } catch (err) {
+        if (!silent) showToast(err.message, true);
+      } finally {
+        state.liveProbing = false;
+        render();
+      }
+    }
+
+    function updateLiveRadarButton() {
+      const btn = document.querySelector("#live-radar-btn");
+      const dot = document.querySelector("#live-radar-dot");
+      const lbl = document.querySelector("#live-radar-label");
+      if (!btn || !dot || !lbl) return;
+      const cnt = (state.liveSessions || []).length;
+      btn.classList.toggle("active", Boolean(state.filterLiveOnly));
+      btn.disabled = Boolean(state.liveProbing);
+      if (state.liveProbing) {
+        dot.style.display = "none";
+        lbl.textContent = t("live.probing");
+      } else if (cnt > 0) {
+        dot.style.display = "inline-block";
+        lbl.textContent = t("live.radarCount", { count: cnt });
+      } else {
+        dot.style.display = "none";
+        lbl.textContent = t("live.radarBtn");
+      }
+    }
+
     function projectMatchesFilter(project, query) {
+      if (state.filterLiveOnly && liveSessionsOf(project.id).length === 0) return false;
       if (state.filterHostIds.size > 0 && !project.locations.some(l => state.filterHostIds.has(l.hostId))) return false;
       if (state.filterHarnesses.size > 0 && !state.filterHarnesses.has(project.defaultHarness)) return false;
       if (state.filterPriorities.size > 0 && !state.filterPriorities.has(project.priority || 0)) return false;
@@ -5396,7 +5595,7 @@
         const parentMatch = projectMatchesFilter(parent, q);
         if (!parentMatch && matchingKids.length === 0) continue;
         // When filtering/searching, show matching kids; otherwise show all kids if expanded.
-        const hasSubFilter = Boolean(q || state.filterHostIds.size > 0 || state.filterHarnesses.size > 0 || state.filterTags.size > 0 || state.filterPriorities.size > 0 || state.filterStatuses.size > 0);
+        const hasSubFilter = Boolean(q || state.filterLiveOnly || state.filterHostIds.size > 0 || state.filterHarnesses.size > 0 || state.filterTags.size > 0 || state.filterPriorities.size > 0 || state.filterStatuses.size > 0);
         const forceExpand = hasSubFilter && matchingKids.length > 0;
         const expanded = forceExpand || state.expandedParents.has(parent.id);
         const visibleKids = hasSubFilter ? matchingKids : allKids;
@@ -5446,6 +5645,7 @@
         state.defaultTerminal = snap.defaultTerminal || "auto";
         state.resolvedTerminal = snap.resolvedTerminal || "ghostty";
         state.terminals = snap.terminals || [];
+        state.hasMum = Boolean(snap.hasMum);
         if (snap.version) state.version = snap.version;
         if (state.scanSelectedHostIds.size === 0) {
           state.hosts.filter(h => (h.scanRoots || []).length > 0).forEach(h => state.scanSelectedHostIds.add(h.id));
@@ -6177,9 +6377,18 @@
             </div>
           `);
         }
+        const otherHostLocs = locs.filter(l => l.hostId !== state.pfHostId);
+        const defaultTargetHost = otherHostLocs.length > 0 ? hostById(otherHostLocs[0].hostId) : null;
         for (const e of (listing.entries || [])) {
           const isDocsRoot = !curPath && e.isDir && e.name === docsDir;
           const entryFullPath = joinPfPath(rootDisplay, e.path);
+          const isMdFile = !e.isDir && /\.(md|markdown|mdx)$/i.test(e.name);
+          const mumBtn = (state.hasMum && isMdFile)
+            ? `<button class="icon-act" type="button" data-pf-open-mum="${escapeHTML(e.path)}" data-pf-name="${escapeHTML(e.name)}" data-tip="${escapeHTML(t("files.openMum"))}" aria-label="${escapeHTML(t("files.openMum"))}"><svg width="13.5" height="13.5" viewBox="0 0 16 16" fill="none"><path d="M2.5 3.2A1.2 1.2 0 0 1 3.7 2h3.1c.7 0 1.2.5 1.2 1.2v9.6c0-.5-.5-.9-1-.9H3.7a1.2 1.2 0 0 1-1.2-1.2V3.2Zm11 0A1.2 1.2 0 0 0 12.3 2H9.2C8.5 2 8 2.5 8 3.2v9.6c0-.5.5-.9 1-.9h3.3a1.2 1.2 0 0 0 1.2-1.2V3.2Z" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/></svg></button>`
+            : "";
+          const syncBtn = defaultTargetHost
+            ? `<button class="icon-act" type="button" data-pf-sync-ctx="${escapeHTML(e.path)}" data-pf-target-host="${defaultTargetHost.id}" data-tip="${escapeHTML(t("files.syncCtxTip", { host: defaultTargetHost.name }))}" aria-label="${escapeHTML(t("files.syncCtx"))}"><svg width="13.5" height="13.5" viewBox="0 0 16 16" fill="none"><path d="M2.5 5.5h9m0 0L9 3m2.5 2.5L9 8M13.5 10.5h-9m0 0L7 8m-2.5 2.5L7 13" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`
+            : "";
           rows.push(`
             <div class="pf-row${e.isHidden ? " is-hidden-entry" : ""}">
               <button class="pf-name-btn${e.isDir ? "" : " is-file"}" type="button" ${e.isDir ? `data-pf-cd="${escapeHTML(e.path)}"` : ""}>
@@ -6190,6 +6399,8 @@
               <div class="pf-size mono">${e.isDir ? "—" : escapeHTML(formatFileBytes(e.size))}</div>
               <div class="pf-mtime mono">${escapeHTML(formatShortTime(e.modTime))}</div>
               <div class="pf-row-actions">
+                ${mumBtn}
+                ${syncBtn}
                 <button class="icon-act" type="button" data-pf-copy-path="${escapeHTML(entryFullPath)}" data-pf-rel-path="${escapeHTML(e.path)}" data-tip="${escapeHTML(t("files.copyPathTip"))}" aria-label="${escapeHTML(t("files.copyPath"))}">${UI_ICONS.copy}</button>
                 ${!e.isDir ? `<button class="icon-act" type="button" data-pf-download="${escapeHTML(e.path)}" data-pf-name="${escapeHTML(e.name)}" data-tip="${escapeHTML(t("files.download"))}" aria-label="${escapeHTML(t("files.download"))}">${UI_ICONS.download}</button>` : ""}
                 <button class="icon-act danger" type="button" data-pf-delete="${escapeHTML(e.path)}" data-pf-name="${escapeHTML(e.name)}" data-pf-isdir="${e.isDir ? "1" : "0"}" data-tip="${escapeHTML(t("files.delete"))}" aria-label="${escapeHTML(t("files.delete"))}">${UI_ICONS.trash}</button>
@@ -6199,6 +6410,11 @@
         }
         listBodyHTML = rows.length > 0 ? rows.join("") : `<div class="pf-empty">${escapeHTML(t("files.empty"))}</div>`;
       }
+
+      const otherHosts = locs.filter(l => l.hostId !== state.pfHostId).map(l => hostById(l.hostId)).filter(Boolean);
+      const syncBatchBtnHTML = otherHosts.length > 0
+        ? `<button class="btn btn-xs" type="button" data-pf-sync-batch="${otherHosts[0].id}" title="${escapeHTML(t("files.syncCtxBatchTip"))}" ${state.pfUploading ? "disabled" : ""}>⇄ ${escapeHTML(t("files.syncCtx"))} → ${escapeHTML(otherHosts[0].name)}</button>`
+        : "";
 
       body.innerHTML = `
         ${hostTabsHTML}
@@ -6213,6 +6429,7 @@
             <button class="btn btn-primary btn-xs" type="button" data-pf-upload-files ${state.pfUploading ? "disabled" : ""}>↑ ${escapeHTML(t("files.uploadFiles"))}</button>
             <button class="btn btn-xs" type="button" data-pf-upload-folder ${state.pfUploading ? "disabled" : ""}>↑ ${escapeHTML(t("files.uploadFolder"))}</button>
             <button class="btn btn-xs" type="button" data-pf-mkdir-toggle ${state.pfUploading ? "disabled" : ""}>+ ${escapeHTML(t("files.newFolder"))}</button>
+            ${syncBatchBtnHTML}
             <button class="icon-act bordered" type="button" data-pf-refresh data-tip="${escapeHTML(t("files.refresh"))}" aria-label="${escapeHTML(t("files.refresh"))}" ${state.pfLoading || state.pfUploading ? "disabled" : ""}>${UI_ICONS.refresh}</button>
           </div>
           <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--text-secondary);cursor:pointer;">
@@ -7649,6 +7866,16 @@
         ? `<span class="status-pill" data-st="${escapeHTML(st)}">${escapeHTML(t("status." + st))}</span>`
         : "";
 
+      const liveSess = liveSessionsOf(project.id);
+      const livePillsHTML = liveSess.map(ls => `
+        <button class="live-pill" type="button"
+          data-launch-project="${project.id}" data-launch-host="${ls.hostId}" data-launch-harness="${escapeHTML(ls.harness)}"
+          title="${escapeHTML(t("live.attachTip", { host: ls.hostName, harness: ls.harness, mux: ls.mux }))}">
+          <span class="live-dot"></span>
+          <span>Live · ${escapeHTML(ls.hostName)} · ${escapeHTML(ls.harness)}</span>
+        </button>
+      `).join("");
+
       return `
         <div class="project-row${isChild ? " is-child" : ""}${isSel ? " selected" : ""}${statusClass}" data-row-id="${project.id}">
           <div class="col-name">
@@ -7657,6 +7884,7 @@
             <div class="proj-name-wrap">
               <div class="proj-name-line">
                 <button class="proj-name" type="button" data-action="detail" data-id="${project.id}" title="${escapeHTML(t("projects.viewEdit", { name: project.name }))}">${escapeHTML(project.name)}</button>
+                ${livePillsHTML}
                 ${starBadgeHTML}
                 ${statusBadgeHTML}
                 <span class="h-pill" data-h="${escapeHTML(project.defaultHarness)}">${escapeHTML(project.defaultHarness)}</span>
@@ -8370,10 +8598,78 @@
             </div>
           </div>
         </div>
+
+        <div class="an-card" style="margin-top:14px;">
+          <div class="an-card-head">
+            <span>${escapeHTML(t("advisor.title"))}</span>
+            <span class="mono" style="font-size:11px;color:var(--text-quaternary);">${(data.recommendations || []).length} items</span>
+          </div>
+          <div class="an-card-body">
+            ${(data.recommendations || []).length === 0
+              ? `<div style="font-size:12.5px;color:var(--success);padding:6px 0;">${escapeHTML(t("advisor.allClean"))}</div>`
+              : `<div class="adv-list">
+                  ${(data.recommendations || []).map(rec => {
+                    const titleText = t(`advisor.${rec.code}.title`, { count: rec.count });
+                    const descText = t(`advisor.${rec.code}.desc`);
+                    const sevLabel = t(`advisor.sev.${rec.severity}`);
+                    const actions = [];
+                    if (rec.code === "icloud_protected" || rec.code === "duplicate_host_paths" || rec.code === "fragmented_roots") {
+                      actions.push(`<button class="btn btn-xs" type="button" data-advisor-scan>${escapeHTML(t("advisor.goScan"))}</button>`);
+                    }
+                    if (rec.code === "unorganized_assets") {
+                      actions.push(`<button class="btn btn-xs" type="button" data-analytics-enrich>${escapeHTML(t("detail.extractOne"))}</button>`);
+                      actions.push(`<button class="btn btn-xs" type="button" data-analytics-auto-tag>${escapeHTML(t("an.autoTagBtn"))}</button>`);
+                    }
+                    if (rec.code === "deprecated_cleanup") {
+                      actions.push(`<button class="btn btn-xs" type="button" data-filter-status="deprecated">${escapeHTML(t("advisor.viewDeprecated"))}</button>`);
+                    }
+                    return `
+                      <div class="adv-item">
+                        <div class="adv-item-head">
+                          <div class="adv-item-left">
+                            <span class="adv-sev" data-sev="${escapeHTML(rec.severity)}">${escapeHTML(sevLabel)}</span>
+                            <span style="font-size:13px;font-weight:580;color:var(--text-primary);">${escapeHTML(titleText)}</span>
+                          </div>
+                          ${actions.length > 0 ? `<div style="display:flex;align-items:center;gap:6px;">${actions.join("")}</div>` : ""}
+                        </div>
+                        <div class="adv-desc">${escapeHTML(descText)}</div>
+                        ${rec.summary && rec.code === "fragmented_roots" ? `<div class="adv-cmd"><span>${escapeHTML(rec.summary)}</span></div>` : ""}
+                        ${rec.command ? `
+                          <div class="adv-cmd">
+                            <span>${escapeHTML(rec.command)}</span>
+                            <button class="btn btn-ghost btn-xs" type="button" data-copy-cli-snip="${escapeHTML(rec.command)}">${escapeHTML(t("common.copy"))}</button>
+                          </div>
+                        ` : ""}
+                        ${(rec.items || []).length > 0 ? `
+                          <div class="adv-chips">
+                            ${rec.items.map(it => `<button class="tag-pill" type="button" data-audit-detail="${it.id}" style="cursor:pointer;">${escapeHTML(it.name)}${(it.hostNames && it.hostNames.length) ? ` · ${escapeHTML(it.hostNames.join("/"))}` : ""}</button>`).join("")}
+                          </div>
+                        ` : ""}
+                      </div>
+                    `;
+                  }).join("")}
+                </div>`}
+          </div>
+        </div>
       `;
     }
 
     const CHANGELOG_ENTRIES = [
+      {
+        version: "v2.3.0",
+        date: "2026-12-02",
+        title: { zh: "Live 会话雷达、跨机上下文同步、工作区整理建议与生态联动", en: "Live Session Radar, Cross-Host Context Sync, Workspace Advisor & Ecosystem" },
+        summary: {
+          zh: "把 HRun 升级为真正的多机 AI Agent 驾驶舱，同时保持零常驻后台与纯本地 SQLite 的克制架构。",
+          en: "Turns HRun into a true multi-host AI agent cockpit with zero background daemons."
+        },
+        changes: [
+          { kind: "added", zh: "新增 Live Session Radar（活跃会话雷达）：按需并行探测本机与远端 SSH 主机上存活的 tmux/screen 会话，项目列表自动亮起呼吸绿点一键重连，并支持「运行中」筛选。", en: "Added Live Session Radar: on-demand parallel tmux/screen probing across Local Mac and SSH hosts with breathing Live badges, 1-click reattach, and a Live filter." },
+          { kind: "added", zh: "新增跨机非 Git 上下文同步：在项目文件浏览器中可将 .env、_local-docs/ 或任意非 Git 文件/目录通过 tar | ssh 一键定向推到另一台机器的同项目目录。", en: "Added Cross-Host Non-Git Context Sync: push .env, _local-docs/, or any untracked file/folder directly to another host via tar-over-SSH." },
+          { kind: "added", zh: "数据分析页新增「工作区整理建议（Workspace Advisor）」：自动检测 iCloud / macOS 受保护目录风险（附安全迁移命令）、单机无 Git 孤本风险、根目录碎片化、同机重复路径与待整理资产。", en: "Added Workspace Advisor in /analytics: detects iCloud/macOS protected directory risks (with safe mv commands), single-host no-Git orphans, fragmented roots, duplicate host paths, and unorganized assets." },
+          { kind: "added", zh: "新增 CLI 最近启动与星级智能排序、开箱即用 Raycast 启动脚本（scripts/raycast/hrun-launch.sh），以及本机检测到 MuM 时对本地/远端 Markdown 文件的一键阅读联动。", en: "Added CLI recency+star smart sorting, ready-to-use Raycast Script Command (scripts/raycast/hrun-launch.sh), and lightweight MuM Markdown reader integration for local & SSH .md files." }
+        ]
+      },
       {
         version: "v2.2.0",
         date: "2026-12-02",
@@ -9203,6 +9499,10 @@
                 <div class="detail-meta-key">ENV</div>
                 <div class="detail-meta-val" style="font-size:11.5px;color:var(--text-tertiary);">${escapeHTML(t("settings.envHint"))}</div>
               </div>
+              <div class="detail-meta-row">
+                <div class="detail-meta-key">${escapeHTML(t("settings.raycastLabel"))}</div>
+                <div class="detail-meta-val" style="font-size:11.5px;color:var(--text-tertiary);">${escapeHTML(t("settings.raycastHint"))}</div>
+              </div>
             </div>
           </div>
         </div>
@@ -9312,6 +9612,7 @@
 
       // Render frameless multi-select filter pill triggers
       renderFilterTriggers();
+      updateLiveRadarButton();
 
       const tree = getVisibleTree();
       const flat = getFlatVisibleProjects(tree);
@@ -9585,7 +9886,7 @@
       // Direct endpoint chip launch
       const epBtn = event.target.closest("[data-launch-project]");
       if (epBtn) {
-        launchTarget(Number(epBtn.dataset.launchProject), Number(epBtn.dataset.launchHost), Number(epBtn.dataset.launchLoc));
+        launchTarget(Number(epBtn.dataset.launchProject), Number(epBtn.dataset.launchHost), Number(epBtn.dataset.launchLoc || "0"), epBtn.dataset.launchHarness || "");
         return;
       }
 
@@ -10249,9 +10550,93 @@
       }
     });
 
+    document.querySelector("#live-radar-btn").addEventListener("click", async event => {
+      if (event.shiftKey || !state.liveProbedOnce) {
+        await loadLiveSessions(false);
+        if ((state.liveSessions || []).length > 0 && !event.shiftKey) {
+          state.filterLiveOnly = true;
+          render();
+        }
+        return;
+      }
+      if (state.filterLiveOnly) {
+        state.filterLiveOnly = false;
+        render();
+      } else {
+        await loadLiveSessions(false);
+        if ((state.liveSessions || []).length > 0) {
+          state.filterLiveOnly = true;
+          render();
+        }
+      }
+    });
+
     document.addEventListener("click", async event => {
       if (event.target.closest("[data-jump-changelog]")) {
         navigateView("changelog");
+        return;
+      }
+      if (event.target.closest("[data-advisor-scan]")) {
+        openScanDrawer(null, false);
+        return;
+      }
+      const mumBtn = event.target.closest("[data-pf-open-mum]");
+      if (mumBtn) {
+        const rel = mumBtn.dataset.pfOpenMum;
+        const name = mumBtn.dataset.pfName || rel;
+        try {
+          await api(`/api/projects/${state.pfProjectId}/files/open-mum`, {
+            method: "POST",
+            body: JSON.stringify({ hostId: state.pfHostId, path: rel })
+          });
+          showToast(t("files.openMumDone", { name }));
+        } catch (err) {
+          showToast(err.message, true);
+        }
+        return;
+      }
+      const syncOneBtn = event.target.closest("[data-pf-sync-ctx]");
+      if (syncOneBtn) {
+        const rel = syncOneBtn.dataset.pfSyncCtx;
+        const targetHostId = Number(syncOneBtn.dataset.pfTargetHost || "0");
+        if (!targetHostId) return;
+        syncOneBtn.disabled = true;
+        try {
+          const res = await api(`/api/projects/${state.pfProjectId}/sync-context`, {
+            method: "POST",
+            body: JSON.stringify({ sourceHostId: state.pfHostId, targetHostId, paths: [rel] })
+          });
+          showToast(t("files.syncCtxDone", { count: (res.sync?.syncedPaths || []).length || 1, host: res.sync?.targetHostName || "" }));
+        } catch (err) {
+          showToast(err.message, true);
+        } finally {
+          syncOneBtn.disabled = false;
+        }
+        return;
+      }
+      const syncBatchBtn = event.target.closest("[data-pf-sync-batch]");
+      if (syncBatchBtn) {
+        const targetHostId = Number(syncBatchBtn.dataset.pfSyncBatch || "0");
+        const entries = (state.pfListing && state.pfListing.entries) || [];
+        const candidates = entries
+          .filter(e => e.gitStatus === "untracked" || e.gitStatus === "ignored" || e.name === "_local-docs" || e.name.startsWith(".env"))
+          .map(e => e.path);
+        if (candidates.length === 0) {
+          showToast(t("files.syncCtxNone"), true);
+          return;
+        }
+        syncBatchBtn.disabled = true;
+        try {
+          const res = await api(`/api/projects/${state.pfProjectId}/sync-context`, {
+            method: "POST",
+            body: JSON.stringify({ sourceHostId: state.pfHostId, targetHostId, paths: candidates })
+          });
+          showToast(t("files.syncCtxDone", { count: (res.sync?.syncedPaths || []).length, host: res.sync?.targetHostName || "" }));
+        } catch (err) {
+          showToast(err.message, true);
+        } finally {
+          syncBatchBtn.disabled = false;
+        }
         return;
       }
       if (event.target.closest("[data-jump-harnesses]")) {

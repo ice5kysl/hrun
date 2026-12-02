@@ -992,3 +992,195 @@ func StreamProjectFileDownload(w http.ResponseWriter, r *http.Request, store *St
 	}
 	return nil
 }
+
+// ContextSyncRequest pushes selected non-Git files/folders (e.g. .env, _local-docs/) from one host location to another.
+type ContextSyncRequest struct {
+	SourceHostID int64    `json:"sourceHostId"`
+	TargetHostID int64    `json:"targetHostId"`
+	Paths        []string `json:"paths"`
+}
+
+type ContextSyncResult struct {
+	SyncedPaths    []string `json:"syncedPaths"`
+	SourceHostName string   `json:"sourceHostName"`
+	TargetHostName string   `json:"targetHostName"`
+}
+
+// SyncProjectContext streams selected relative files/directories between two endpoints of the same project using tar (and ssh).
+func SyncProjectContext(store *Store, projectID int64, req ContextSyncRequest) (ContextSyncResult, error) {
+	if req.SourceHostID <= 0 || req.TargetHostID <= 0 {
+		return ContextSyncResult{}, NewAPIError(http.StatusBadRequest, "必须指定源端与目标端")
+	}
+	if req.SourceHostID == req.TargetHostID {
+		return ContextSyncResult{}, NewAPIError(http.StatusBadRequest, "源端与目标端不能相同")
+	}
+	if len(req.Paths) == 0 {
+		return ContextSyncResult{}, NewAPIError(http.StatusBadRequest, "请选择至少一个要同步的文件或目录")
+	}
+
+	cleanPaths := make([]string, 0, len(req.Paths))
+	seen := map[string]bool{}
+	for _, raw := range req.Paths {
+		rel, err := cleanProjectRelPath(raw)
+		if err != nil || rel == "" {
+			return ContextSyncResult{}, NewAPIError(http.StatusBadRequest, "无效的相对路径："+raw)
+		}
+		if isProtectedGitRel(rel) {
+			return ContextSyncResult{}, NewAPIError(http.StatusBadRequest, "不允许同步 .git 目录")
+		}
+		if !seen[rel] {
+			seen[rel] = true
+			cleanPaths = append(cleanPaths, rel)
+		}
+	}
+
+	_, srcHost, srcLoc, err := resolveProjectEndpoint(store, projectID, req.SourceHostID)
+	if err != nil {
+		return ContextSyncResult{}, err
+	}
+	_, dstHost, dstLoc, err := resolveProjectEndpoint(store, projectID, req.TargetHostID)
+	if err != nil {
+		return ContextSyncResult{}, err
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+
+	// Build tar archive bytes from source host.
+	var tarBuf bytes.Buffer
+	var srcErr bytes.Buffer
+	if srcHost.Kind == HostKindLocal {
+		srcRoot, _, err := resolveLocalProjectPath(srcLoc.Path, "")
+		if err != nil {
+			return ContextSyncResult{}, err
+		}
+		for _, rel := range cleanPaths {
+			if _, statErr := os.Stat(filepath.Join(srcRoot, filepath.FromSlash(rel))); statErr != nil {
+				return ContextSyncResult{}, NewAPIError(http.StatusNotFound, "源端路径不存在："+rel)
+			}
+		}
+		tarArgs := append([]string{"-C", srcRoot, "-cf", "-"}, cleanPaths...)
+		cmd := exec.CommandContext(ctx, "tar", tarArgs...)
+		cmd.Stdout = &tarBuf
+		cmd.Stderr = &srcErr
+		if err := cmd.Run(); err != nil {
+			return ContextSyncResult{}, NewAPIError(http.StatusInternalServerError, fmt.Sprintf("打包源端文件失败：%s", trimCommandOutput(srcErr.Bytes())))
+		}
+	} else {
+		quotedRels := make([]string, len(cleanPaths))
+		for i, rel := range cleanPaths {
+			quotedRels[i] = ShellQuote(rel)
+		}
+		remoteScript := fmt.Sprintf("tar -C %s -cf - %s", remotePathExpr(srcLoc.Path), strings.Join(quotedRels, " "))
+		sshArgs := []string{"-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "StrictHostKeyChecking=accept-new"}
+		sshArgs = append(sshArgs, srcHost.SSHCommonArgs()...)
+		sshArgs = append(sshArgs, srcHost.SSHTarget(), "sh", "-c", ShellQuote(remoteScript))
+		cmd := exec.CommandContext(ctx, "ssh", sshArgs...)
+		cmd.Stdout = &tarBuf
+		cmd.Stderr = &srcErr
+		if err := cmd.Run(); err != nil {
+			return ContextSyncResult{}, NewAPIError(http.StatusBadGateway, fmt.Sprintf("从 %s 读取上下文失败：%s", srcHost.Name, trimCommandOutput(srcErr.Bytes())))
+		}
+	}
+
+	// Extract tar archive onto target host.
+	if dstHost.Kind == HostKindLocal {
+		dstRoot, _, err := resolveLocalProjectPath(dstLoc.Path, "")
+		if err != nil {
+			return ContextSyncResult{}, err
+		}
+		if err := os.MkdirAll(dstRoot, 0o755); err != nil {
+			return ContextSyncResult{}, NewAPIError(http.StatusInternalServerError, "无法创建目标目录："+err.Error())
+		}
+		cmd := exec.CommandContext(ctx, "tar", "-C", dstRoot, "-xf", "-")
+		cmd.Stdin = bytes.NewReader(tarBuf.Bytes())
+		if out, err := cmd.CombinedOutput(); err != nil {
+			return ContextSyncResult{}, NewAPIError(http.StatusInternalServerError, fmt.Sprintf("写入本机目录失败：%s", trimCommandOutput(out)))
+		}
+	} else {
+		remoteScript := fmt.Sprintf("mkdir -p %s && tar -C %s -xf -", remotePathExpr(dstLoc.Path), remotePathExpr(dstLoc.Path))
+		if out, err := runHostSSHScript(ctx, dstHost, remoteScript, bytes.NewReader(tarBuf.Bytes())); err != nil {
+			return ContextSyncResult{}, NewAPIError(http.StatusBadGateway, fmt.Sprintf("推送至 %s 失败：%s", dstHost.Name, trimCommandOutput(out)))
+		}
+	}
+
+	return ContextSyncResult{
+		SyncedPaths:    cleanPaths,
+		SourceHostName: srcHost.Name,
+		TargetHostName: dstHost.Name,
+	}, nil
+}
+
+// DetectMuM checks whether the native macOS Markdown reader MuM is installed locally.
+func DetectMuM() bool {
+	if isMacAppInstalled([]string{"MuM.app"}) {
+		return true
+	}
+	return resolveHarnessBinary("mum") != ""
+}
+
+// OpenProjectFileInMuM opens a local or remote SSH Markdown file in MuM (fetching remote files into a temp preview file).
+func OpenProjectFileInMuM(store *Store, projectID, hostID int64, relRaw string) (string, error) {
+	if !DetectMuM() {
+		return "", NewAPIError(http.StatusBadRequest, "本机未检测到 MuM（Markdown 阅读器）")
+	}
+	rel, err := cleanProjectRelPath(relRaw)
+	if err != nil || rel == "" {
+		return "", NewAPIError(http.StatusBadRequest, "请指定要打开的 Markdown 文件")
+	}
+	low := strings.ToLower(rel)
+	if !strings.HasSuffix(low, ".md") && !strings.HasSuffix(low, ".markdown") && !strings.HasSuffix(low, ".mdx") {
+		return "", NewAPIError(http.StatusBadRequest, "仅支持使用 MuM 打开 Markdown 文件")
+	}
+
+	proj, host, loc, err := resolveProjectEndpoint(store, projectID, hostID)
+	if err != nil {
+		return "", err
+	}
+
+	var openPath string
+	if host.Kind == HostKindLocal {
+		_, targetAbs, err := resolveLocalProjectPath(loc.Path, rel)
+		if err != nil {
+			return "", err
+		}
+		fi, err := os.Stat(targetAbs)
+		if err != nil || fi.IsDir() {
+			return "", NewAPIError(http.StatusNotFound, "本地文件不存在")
+		}
+		openPath = targetAbs
+	} else {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		remoteExpr := remoteJoinedPathExpr(loc.Path, rel)
+		sshArgs := []string{"-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "-o", "StrictHostKeyChecking=accept-new"}
+		sshArgs = append(sshArgs, host.SSHCommonArgs()...)
+		sshArgs = append(sshArgs, host.SSHTarget(), "sh", "-c", ShellQuote(fmt.Sprintf("cat -- %s", remoteExpr)))
+		var outBuf bytes.Buffer
+		cmd := exec.CommandContext(ctx, "ssh", sshArgs...)
+		cmd.Stdout = &outBuf
+		if err := cmd.Run(); err != nil {
+			return "", NewAPIError(http.StatusBadGateway, "读取远端 Markdown 文件失败："+err.Error())
+		}
+		safeSlug := SanitizeSlugSegment(proj.Slug)
+		tmpDir := filepath.Join(os.TempDir(), "hrun-mum-preview", safeSlug)
+		if err := os.MkdirAll(tmpDir, 0o700); err != nil {
+			return "", err
+		}
+		openPath = filepath.Join(tmpDir, filepath.Base(rel))
+		if err := os.WriteFile(openPath, outBuf.Bytes(), 0o600); err != nil {
+			return "", err
+		}
+	}
+
+	if isMacAppInstalled([]string{"MuM.app"}) {
+		if out, err := exec.Command("open", "-a", "MuM", openPath).CombinedOutput(); err != nil {
+			return "", NewAPIError(http.StatusInternalServerError, "启动 MuM 失败："+trimCommandOutput(out))
+		}
+	} else if mumBin := resolveHarnessBinary("mum"); mumBin != "" {
+		if err := exec.Command(mumBin, openPath).Start(); err != nil {
+			return "", NewAPIError(http.StatusInternalServerError, "启动 MuM 失败："+err.Error())
+		}
+	}
+	return openPath, nil
+}

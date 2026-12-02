@@ -729,6 +729,34 @@ func (a *WebApp) handleProject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if strings.HasSuffix(rest, "/sync-context") {
+		if r.Method != http.MethodPost {
+			writeError(w, NewAPIError(http.StatusMethodNotAllowed, "请求方法不支持"))
+			return
+		}
+		idStr := strings.TrimSuffix(rest, "/sync-context")
+		id, err := strconv.ParseInt(idStr, 10, 64)
+		if err != nil || id <= 0 {
+			writeError(w, NewAPIError(http.StatusBadRequest, "项目 ID 不正确"))
+			return
+		}
+		var req ContextSyncRequest
+		if err := decodeJSON(w, r, &req); err != nil {
+			writeError(w, err)
+			return
+		}
+		res, err := SyncProjectContext(a.store, id, req)
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok":   true,
+			"sync": res,
+		})
+		return
+	}
+
 	if strings.HasSuffix(rest, "/sync") {
 		if r.Method != http.MethodPost {
 			writeError(w, NewAPIError(http.StatusMethodNotAllowed, "请求方法不支持"))
@@ -864,6 +892,25 @@ func (a *WebApp) handleProjectFiles(w http.ResponseWriter, r *http.Request, proj
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "listing": listing})
+	case "/open-mum":
+		if r.Method != http.MethodPost {
+			writeError(w, NewAPIError(http.StatusMethodNotAllowed, "请求方法不支持"))
+			return
+		}
+		var req struct {
+			HostID int64  `json:"hostId"`
+			Path   string `json:"path"`
+		}
+		if err := decodeJSON(w, r, &req); err != nil {
+			writeError(w, err)
+			return
+		}
+		openedPath, err := OpenProjectFileInMuM(a.store, projectID, req.HostID, req.Path)
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "path": openedPath})
 	case "/init-docs":
 		if r.Method != http.MethodPost {
 			writeError(w, NewAPIError(http.StatusMethodNotAllowed, "请求方法不支持"))
@@ -1389,6 +1436,23 @@ func (a *WebApp) handleDefaultHarness(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"defaultHarness": a.store.DefaultHarness()})
 }
 
+func (a *WebApp) handleSessions(w http.ResponseWriter, r *http.Request) {
+	if !a.requireToken(w, r) {
+		return
+	}
+	if r.Method != http.MethodGet {
+		writeError(w, NewAPIError(http.StatusMethodNotAllowed, "请求方法不支持"))
+		return
+	}
+	probeRemote := r.URL.Query().Get("remote") != "0"
+	res, err := ProbeLiveSessions(r.Context(), a.store, probeRemote)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
+}
+
 func (a *WebApp) handleAnalytics(w http.ResponseWriter, r *http.Request) {
 	if !a.requireToken(w, r) {
 		return
@@ -1518,6 +1582,7 @@ func (a *WebApp) Routes() http.Handler {
 	mux.HandleFunc("/api/harnesses/", a.handleHarnessItem)
 	mux.HandleFunc("/api/terminals", a.handleTerminals)
 	mux.HandleFunc("/api/terminals/default", a.handleDefaultTerminal)
+	mux.HandleFunc("/api/sessions", a.handleSessions)
 	mux.HandleFunc("/api/analytics", a.handleAnalytics)
 	mux.HandleFunc("/api/launch", a.handleLaunch)
 	mux.HandleFunc("/api/scan", a.handleScan)

@@ -1268,3 +1268,115 @@ func TestCustomHarnessesAndTerminalSettings(t *testing.T) {
 		t.Fatalf("非法终端类型应返回 400，实际 %d", badTerm.Code)
 	}
 }
+
+func TestV230LiveSessionsContextSyncAndAdvisor(t *testing.T) {
+	// 1. Test parseMuxSessionOutput (both tmux & screen formats, ignores non-hrun sessions)
+	rawMux := "tmux\thrun-alpha-claude\ntmux\tother-session\nscreen\thrun-beta-agy\nscreen\thrun-beta-agy\n"
+	parsed := parseMuxSessionOutput(rawMux)
+	if len(parsed) != 2 || parsed[0].name != "hrun-alpha-claude" || parsed[0].mux != "tmux" || parsed[1].name != "hrun-beta-agy" || parsed[1].mux != "screen" {
+		t.Fatalf("parseMuxSessionOutput 解析结果异常：%+v", parsed)
+	}
+
+	store := newTestStore(t, "")
+	app, err := NewWebApp(store, "hrun")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// 2. Test GET /api/sessions?remote=0
+	sessResp := performAPI(t, app, http.MethodGet, "/api/sessions?remote=0", app.Token(), "")
+	if sessResp.Code != http.StatusOK {
+		t.Fatalf("GET /api/sessions 失败：%d %s", sessResp.Code, sessResp.Body.String())
+	}
+
+	// 3. Test Cross-Host Context Sync (local host A -> local host B simulating two endpoints)
+	snap, _ := store.Snapshot()
+	hostA := snap.Hosts[0]
+	hostB, err := store.CreateHost(Host{Name: "StudioBox", Kind: HostKindLocal, Destination: "local-b", ProxyMode: ProxyModeNone})
+	if err != nil {
+		// Unique constraint on 'local' destination; insert second local host cleanly via SQL for local-to-local tar test
+		res, execErr := store.db.Exec(`INSERT INTO hosts (name, destination, kind, proxy_mode) VALUES ('StudioBox', 'local-b', 'local', 'none')`)
+		if execErr != nil {
+			t.Fatal(execErr)
+		}
+		id, _ := res.LastInsertId()
+		hostB = Host{ID: id, Name: "StudioBox", Kind: HostKindLocal}
+	}
+
+	srcDir := t.TempDir()
+	dstDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(srcDir, ".env.local"), []byte("API_KEY=secret123\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(srcDir, "_local-docs"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(srcDir, "_local-docs", "spec.md"), []byte("# Spec\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	pCtx, err := store.CreateProject(Project{
+		Slug: "ctx-demo", Name: "CtxDemo", DefaultHarness: "claude",
+		Locations: []ProjectLocation{
+			{HostID: hostA.ID, Path: srcDir},
+			{HostID: hostB.ID, Path: dstDir},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	syncResp := performAPI(t, app, http.MethodPost, fmt.Sprintf("/api/projects/%d/sync-context", pCtx.ID), app.Token(),
+		fmt.Sprintf(`{"sourceHostId":%d,"targetHostId":%d,"paths":[".env.local","_local-docs"]}`, hostA.ID, hostB.ID))
+	if syncResp.Code != http.StatusOK {
+		t.Fatalf("POST /sync-context 失败：%d %s", syncResp.Code, syncResp.Body.String())
+	}
+	gotEnv, err := os.ReadFile(filepath.Join(dstDir, ".env.local"))
+	if err != nil || string(gotEnv) != "API_KEY=secret123\n" {
+		t.Fatalf("目标端未收到 .env.local：%v %q", err, string(gotEnv))
+	}
+	if _, err := os.Stat(filepath.Join(dstDir, "_local-docs", "spec.md")); err != nil {
+		t.Fatalf("目标端未收到 _local-docs/spec.md：%v", err)
+	}
+	// Reject .git path sync
+	badSync := performAPI(t, app, http.MethodPost, fmt.Sprintf("/api/projects/%d/sync-context", pCtx.ID), app.Token(),
+		fmt.Sprintf(`{"sourceHostId":%d,"targetHostId":%d,"paths":[".git"]}`, hostA.ID, hostB.ID))
+	if badSync.Code != http.StatusBadRequest {
+		t.Fatalf("同步 .git 应被拒绝（400），实际 %d", badSync.Code)
+	}
+
+	// 4. Test Workspace Advisor recommendations (iCloud/Documents, single_host_no_git, duplicate_host_paths)
+	_, err = store.CreateProject(Project{
+		Slug: "icloud-app", Name: "ICloudApp", DefaultHarness: "agy",
+		Locations: []ProjectLocation{
+			{HostID: hostA.ID, Path: "/Users/alice/Documents/Code/icloud-app"},
+			{HostID: hostA.ID, Path: "/Users/alice/Codes/icloud-app"},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	report, err := store.ComputeAnalytics()
+	if err != nil {
+		t.Fatal(err)
+	}
+	recCodes := map[string]WorkspaceRecommendation{}
+	for _, r := range report.Recommendations {
+		recCodes[r.Code] = r
+	}
+	if r, ok := recCodes["icloud_protected"]; !ok || r.Count != 1 || !strings.Contains(r.Command, "mv") {
+		t.Fatalf("应检出 icloud_protected 建议，实际：%+v", report.Recommendations)
+	}
+	if r, ok := recCodes["single_host_no_git"]; !ok || r.Count < 1 {
+		t.Fatalf("应检出 single_host_no_git 建议，实际：%+v", report.Recommendations)
+	}
+	if r, ok := recCodes["duplicate_host_paths"]; !ok || r.Count != 1 {
+		t.Fatalf("应检出 duplicate_host_paths 建议，实际：%+v", report.Recommendations)
+	}
+
+	// 5. Verify LaunchRecencyMap returns recency for CLI smart sort
+	store.RecordLaunch(pCtx.ID, hostA.ID, "claude", "cli")
+	recMap := store.LaunchRecencyMap()
+	if recMap[pCtx.ID].LaunchCount != 1 || recMap[pCtx.ID].LastLaunchedAt == "" {
+		t.Fatalf("LaunchRecencyMap 异常：%+v", recMap)
+	}
+}
