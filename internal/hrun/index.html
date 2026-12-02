@@ -9322,13 +9322,26 @@
                           ${actions.length > 0 ? `<div style="display:flex;align-items:center;gap:6px;">${actions.join("")}</div>` : ""}
                         </div>
                         <div class="adv-desc">${escapeHTML(descText)}</div>
+                        ${(rec.hostCounts || []).length > 0 ? `
+                          <div class="adv-chips">
+                            ${rec.hostCounts.map(hc => `<span class="tag-pill mono" style="font-size:11px;">${escapeHTML(hc.hostName)}${hc.kind === "ssh" ? " (SSH)" : ""}: ${hc.count}</span>`).join("")}
+                          </div>
+                        ` : ""}
                         ${rec.summary && rec.code === "fragmented_roots" ? `<div class="adv-cmd"><span>${escapeHTML(rec.summary)}</span></div>` : ""}
-                        ${rec.command ? `
+                        ${(rec.hostCommands || []).length > 0 ? rec.hostCommands.map(hc => `
+                          <div class="adv-cmd">
+                            <span style="display:inline-flex;align-items:center;gap:7px;min-width:0;flex:1;">
+                              <span class="tag-pill" style="flex-shrink:0;">${escapeHTML(hc.hostName)}${hc.kind === "ssh" ? " · SSH" : ""}</span>
+                              <span style="overflow-x:auto;">${escapeHTML(hc.command)}</span>
+                            </span>
+                            <button class="btn btn-ghost btn-xs" type="button" data-copy-cli-snip="${escapeHTML(hc.command)}">${escapeHTML(t("common.copy"))}</button>
+                          </div>
+                        `).join("") : (rec.command ? `
                           <div class="adv-cmd">
                             <span>${escapeHTML(rec.command)}</span>
                             <button class="btn btn-ghost btn-xs" type="button" data-copy-cli-snip="${escapeHTML(rec.command)}">${escapeHTML(t("common.copy"))}</button>
                           </div>
-                        ` : ""}
+                        ` : "")}
                         ${(rec.items || []).length > 0 ? `
                           <div class="adv-chips">
                             ${rec.items.map(it => `<button class="tag-pill" type="button" data-audit-detail="${it.id}" style="cursor:pointer;">${escapeHTML(it.name)}${(it.hostNames && it.hostNames.length) ? ` · ${escapeHTML(it.hostNames.join("/"))}` : ""}</button>`).join("")}

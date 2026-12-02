@@ -113,13 +113,30 @@ type RecentLaunchEvent struct {
 	LaunchedAt  string `json:"launchedAt"`
 }
 
+type AdvisorHostCount struct {
+	HostID   int64  `json:"hostId"`
+	HostName string `json:"hostName"`
+	Kind     string `json:"kind"`
+	Count    int    `json:"count"`
+}
+
+type AdvisorHostCommand struct {
+	HostID   int64  `json:"hostId"`
+	HostName string `json:"hostName"`
+	Kind     string `json:"kind"`
+	Count    int    `json:"count"`
+	Command  string `json:"command"`
+}
+
 type WorkspaceRecommendation struct {
-	Code     string             `json:"code"`     // "icloud_protected" | "single_host_no_git" | "fragmented_roots" | "duplicate_host_paths" | "unorganized_assets" | "deprecated_cleanup"
-	Severity string             `json:"severity"` // "high" | "medium" | "low"
-	Count    int                `json:"count"`
-	Summary  string             `json:"summary,omitempty"`
-	Command  string             `json:"command,omitempty"`
-	Items    []ProjectAuditItem `json:"items,omitempty"`
+	Code         string               `json:"code"`     // "icloud_protected" | "single_host_no_git" | "fragmented_roots" | "duplicate_host_paths" | "unorganized_assets" | "deprecated_cleanup"
+	Severity     string               `json:"severity"` // "high" | "medium" | "low"
+	Count        int                  `json:"count"`
+	Summary      string               `json:"summary,omitempty"`
+	Command      string               `json:"command,omitempty"`
+	HostCounts   []AdvisorHostCount   `json:"hostCounts,omitempty"`
+	HostCommands []AdvisorHostCommand `json:"hostCommands,omitempty"`
+	Items        []ProjectAuditItem   `json:"items,omitempty"`
 }
 
 type AnalyticsReport struct {
@@ -657,64 +674,149 @@ func computeWorkspaceRecommendations(
 ) []WorkspaceRecommendation {
 	recs := []WorkspaceRecommendation{}
 
+	// Helper to build sorted AdvisorHostCount slices (local first, then by count desc).
+	buildHostCounts := func(counts map[int64]int) []AdvisorHostCount {
+		out := make([]AdvisorHostCount, 0, len(counts))
+		for hid, c := range counts {
+			if c <= 0 {
+				continue
+			}
+			h := hostByID[hid]
+			out = append(out, AdvisorHostCount{
+				HostID:   hid,
+				HostName: h.Name,
+				Kind:     h.Kind,
+				Count:    c,
+			})
+		}
+		sort.Slice(out, func(i, j int) bool {
+			if out[i].Kind != out[j].Kind {
+				return out[i].Kind == HostKindLocal
+			}
+			if out[i].Count != out[j].Count {
+				return out[i].Count > out[j].Count
+			}
+			return out[i].HostName < out[j].HostName
+		})
+		return out
+	}
+
+	// Helper to sample up to `limit` items round-robin across host buckets so remote hosts aren't crowded out.
+	sampleAcrossHosts := func(byHostItems map[int64][]ProjectAuditItem, hostOrder []AdvisorHostCount, limit int) []ProjectAuditItem {
+		out := []ProjectAuditItem{}
+		seenProj := map[int64]bool{}
+		idx := map[int64]int{}
+		for len(out) < limit {
+			progressed := false
+			for _, hc := range hostOrder {
+				list := byHostItems[hc.HostID]
+				for idx[hc.HostID] < len(list) {
+					cand := list[idx[hc.HostID]]
+					idx[hc.HostID]++
+					if seenProj[cand.ID] {
+						continue
+					}
+					seenProj[cand.ID] = true
+					out = append(out, cand)
+					progressed = true
+					break
+				}
+				if len(out) >= limit {
+					break
+				}
+			}
+			if !progressed {
+				break
+			}
+		}
+		return out
+	}
+
 	// 1. High: Projects located inside iCloud / macOS TCC-protected folders (Documents/Desktop/Downloads/Mobile Documents)
-	icloudItems := []ProjectAuditItem{}
+	// Covers both Local Mac AND remote SSH hosts (e.g., MacStudio Desktop/Documents) with per-host move commands.
 	icloudTotal := 0
-	icloudMovePaths := []string{}
+	icloudCountByHost := map[int64]int{}
+	icloudMovePathsByHost := map[int64][]string{}
+	icloudItemsByHost := map[int64][]ProjectAuditItem{}
 	for _, p := range snap.Projects {
 		if p.ParentID != nil || p.Status == ProjectStatusDeprecated {
 			continue
 		}
 		matchedHosts := []string{}
-		var firstLocalProtected string
+		matchedHostIDs := []int64{}
+		seenHost := map[int64]bool{}
 		for _, loc := range p.Locations {
 			if isProtectedOrICloudPath(loc.Path) {
 				if h, ok := hostByID[loc.HostID]; ok {
-					matchedHosts = append(matchedHosts, h.Name)
-					if h.Kind == HostKindLocal && firstLocalProtected == "" {
-						firstLocalProtected = loc.Path
+					if !seenHost[h.ID] {
+						seenHost[h.ID] = true
+						matchedHosts = append(matchedHosts, h.Name)
+						matchedHostIDs = append(matchedHostIDs, h.ID)
+						icloudCountByHost[h.ID]++
+					}
+					if len(icloudMovePathsByHost[h.ID]) < 5 {
+						icloudMovePathsByHost[h.ID] = append(icloudMovePathsByHost[h.ID], ShellQuote(loc.Path))
 					}
 				}
 			}
 		}
 		if len(matchedHosts) > 0 {
 			icloudTotal++
-			if len(icloudItems) < 12 {
-				icloudItems = append(icloudItems, ProjectAuditItem{
-					ID: p.ID, Slug: p.Slug, Name: p.Name, Priority: p.Priority, Status: p.Status, HostNames: matchedHosts,
-				})
+			item := ProjectAuditItem{
+				ID: p.ID, Slug: p.Slug, Name: p.Name, Priority: p.Priority, Status: p.Status, HostNames: matchedHosts,
 			}
-			if firstLocalProtected != "" && len(icloudMovePaths) < 5 {
-				icloudMovePaths = append(icloudMovePaths, ShellQuote(firstLocalProtected))
+			for _, hid := range matchedHostIDs {
+				icloudItemsByHost[hid] = append(icloudItemsByHost[hid], item)
 			}
 		}
 	}
 	if icloudTotal > 0 {
-		mvCmd := ""
-		if len(icloudMovePaths) > 0 {
-			mvCmd = "mkdir -p ~/Codes && mv " + strings.Join(icloudMovePaths, " ") + " ~/Codes/"
+		hCounts := buildHostCounts(icloudCountByHost)
+		hCmds := make([]AdvisorHostCommand, 0, len(hCounts))
+		firstCmd := ""
+		for _, hc := range hCounts {
+			paths := icloudMovePathsByHost[hc.HostID]
+			if len(paths) == 0 {
+				continue
+			}
+			cmd := "mkdir -p ~/Codes && mv " + strings.Join(paths, " ") + " ~/Codes/"
+			if firstCmd == "" {
+				firstCmd = cmd
+			}
+			hCmds = append(hCmds, AdvisorHostCommand{
+				HostID:   hc.HostID,
+				HostName: hc.HostName,
+				Kind:     hc.Kind,
+				Count:    hc.Count,
+				Command:  cmd,
+			})
 		}
 		recs = append(recs, WorkspaceRecommendation{
-			Code:     "icloud_protected",
-			Severity: "high",
-			Count:    icloudTotal,
-			Command:  mvCmd,
-			Items:    icloudItems,
+			Code:         "icloud_protected",
+			Severity:     "high",
+			Count:        icloudTotal,
+			Command:      firstCmd,
+			HostCounts:   hCounts,
+			HostCommands: hCmds,
+			Items:        sampleAcrossHosts(icloudItemsByHost, hCounts, 12),
 		})
 	}
 
-	// 2. High: Active single-host projects with no Git remote (orphan backup risk)
-	orphanItems := []ProjectAuditItem{}
+	// 2. High: Active single-host projects with no Git remote (orphan backup risk across Local + SSH hosts)
 	orphanTotal := 0
+	orphanCountByHost := map[int64]int{}
+	orphanItemsByHost := map[int64][]ProjectAuditItem{}
 	for _, p := range snap.Projects {
 		if p.Status != ProjectStatusActive || p.GitURL != "" || parentHasChildGit[p.ID] {
 			continue
 		}
 		seenH := map[int64]bool{}
+		var onlyHostID int64
 		hNames := []string{}
 		for _, loc := range p.Locations {
 			if !seenH[loc.HostID] {
 				seenH[loc.HostID] = true
+				onlyHostID = loc.HostID
 				if h, ok := hostByID[loc.HostID]; ok {
 					hNames = append(hNames, h.Name)
 				}
@@ -722,19 +824,20 @@ func computeWorkspaceRecommendations(
 		}
 		if len(seenH) == 1 {
 			orphanTotal++
-			if len(orphanItems) < 12 {
-				orphanItems = append(orphanItems, ProjectAuditItem{
-					ID: p.ID, Slug: p.Slug, Name: p.Name, IsSub: p.ParentID != nil, Priority: p.Priority, HostNames: hNames,
-				})
-			}
+			orphanCountByHost[onlyHostID]++
+			orphanItemsByHost[onlyHostID] = append(orphanItemsByHost[onlyHostID], ProjectAuditItem{
+				ID: p.ID, Slug: p.Slug, Name: p.Name, IsSub: p.ParentID != nil, Priority: p.Priority, HostNames: hNames,
+			})
 		}
 	}
 	if orphanTotal > 0 {
+		hCounts := buildHostCounts(orphanCountByHost)
 		recs = append(recs, WorkspaceRecommendation{
-			Code:     "single_host_no_git",
-			Severity: "high",
-			Count:    orphanTotal,
-			Items:    orphanItems,
+			Code:       "single_host_no_git",
+			Severity:   "high",
+			Count:      orphanTotal,
+			HostCounts: hCounts,
+			Items:      sampleAcrossHosts(orphanItemsByHost, hCounts, 12),
 		})
 	}
 
@@ -756,11 +859,13 @@ func computeWorkspaceRecommendations(
 		}
 	}
 	var fragParts []string
+	fragCountByHost := map[int64]int{}
 	maxRoots := 0
 	for hid, rmap := range rootsByHost {
 		if len(rmap) < 3 {
 			continue
 		}
+		fragCountByHost[hid] = len(rmap)
 		if len(rmap) > maxRoots {
 			maxRoots = len(rmap)
 		}
@@ -792,16 +897,18 @@ func computeWorkspaceRecommendations(
 	if maxRoots >= 3 {
 		sort.Strings(fragParts)
 		recs = append(recs, WorkspaceRecommendation{
-			Code:     "fragmented_roots",
-			Severity: "medium",
-			Count:    maxRoots,
-			Summary:  strings.Join(fragParts, " | "),
+			Code:       "fragmented_roots",
+			Severity:   "medium",
+			Count:      maxRoots,
+			Summary:    strings.Join(fragParts, " | "),
+			HostCounts: buildHostCounts(fragCountByHost),
 		})
 	}
 
 	// 4. Medium: Duplicate paths on the same host for a single project
 	dupItems := []ProjectAuditItem{}
 	dupTotal := 0
+	dupCountByHost := map[int64]int{}
 	for _, p := range snap.Projects {
 		cntByHost := map[int64]int{}
 		dupHosts := []string{}
@@ -810,6 +917,7 @@ func computeWorkspaceRecommendations(
 		}
 		for hid, c := range cntByHost {
 			if c >= 2 {
+				dupCountByHost[hid]++
 				dupHosts = append(dupHosts, fmt.Sprintf("%s ×%d", hostByID[hid].Name, c))
 			}
 		}
@@ -824,10 +932,11 @@ func computeWorkspaceRecommendations(
 	}
 	if dupTotal > 0 {
 		recs = append(recs, WorkspaceRecommendation{
-			Code:     "duplicate_host_paths",
-			Severity: "medium",
-			Count:    dupTotal,
-			Items:    dupItems,
+			Code:       "duplicate_host_paths",
+			Severity:   "medium",
+			Count:      dupTotal,
+			HostCounts: buildHostCounts(dupCountByHost),
+			Items:      dupItems,
 		})
 	}
 
