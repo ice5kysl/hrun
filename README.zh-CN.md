@@ -30,6 +30,7 @@
 - **本机 + 远端多端协同**：
   - **本机端（`local`）**：直接在 Ghostty 中打开项目目录启动 Harness，不经 SSH、不套 `screen`。
   - **远端 SSH 端（`ssh`）**：通过 `screen -xRR` 保持会话，本机合盖或断网后重连自动恢复。
+- **自定义 Harness、多终端适配与设置中心（`v2.2.0`）**：内置 7 大主流 AI Agent 预设（`agy` / `claude` / `codex` / `gemini` / `opencode` / `kimi` / `aider`）与自定义命令模板，支持本机与远端 SSH 并行安装探测；支持 `Ghostty` / `iTerm2` / `WezTerm` / `Kitty` / `Terminal.app` 自动探测与切换；新增独立「设置（`/settings`）」与「更新日志（`/changelog`）」页面及 Homebrew 自动化发版流水线。
 - **跨机项目文件浏览器与非 Git 资料直传（`v2.1.0`）**：
   - 无需手工 `scp` / `sftp`，直接在 Web 界面浏览本机或任意 SSH 机器上的项目目录，并实时标注每个条目的 Git 状态（`Git 已跟踪` / `Git 已修改` / `未入 Git` / `Git 已忽略`）。
   - 支持多选或从 Finder 直接拖拽文件/整文件夹通过单条 `tar | ssh` 管道直传，一键初始化专用非 Git 资料目录 `_local-docs/`（自动写入 `.git/info/exclude`，不污染项目 `.gitignore`），支持单文件下载、文件/空目录安全删除，以及一键复制完整/相对路径发给 AI 模型。
