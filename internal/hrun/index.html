@@ -2741,6 +2741,7 @@
       background: var(--bg-surface);
     }
     .sess-bar-left, .sess-bar-right { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .sess-bar-sep { width: 1px; height: 18px; background: var(--border-subtle); margin: 0 2px; flex-shrink: 0; }
     .sess-kpi-pill {
       display: inline-flex;
       align-items: center;
@@ -3882,7 +3883,9 @@
         "sessions.send": "发送",
         "sessions.expand": "展开完整输出",
         "sessions.collapse": "收起",
-        "sessions.attached": "终端已附着",
+        "sessions.attached": "终端已连接",
+        "sessions.detached": "后台保活",
+        "sessions.detachedTip": "本地终端窗口已关闭，但远端 Agent 进程仍在 tmux/screen 后台保活；点「切回终端」可原样重连，点右上角 × 可彻底终止。",
         "sessions.idleFor": "静止 {sec}s",
         "sessions.emptyTitle": "当前没有可监控的活跃会话",
         "sessions.emptySub": "通过 HRun 在远端 SSH 主机启动的会话（tmux -L hrun）会自动出现在这里，支持实时抓屏、等待确认高亮与网页快捷回复。",
@@ -4653,6 +4656,8 @@
         "sessions.expand": "Expand",
         "sessions.collapse": "Collapse",
         "sessions.attached": "Attached",
+        "sessions.detached": "Background",
+        "sessions.detachedTip": "Terminal tab was closed, but the agent is still alive in the background via tmux/screen. Click Terminal to reattach, or × to kill it.",
         "sessions.idleFor": "Idle {sec}s",
         "sessions.emptyTitle": "No live sessions detected",
         "sessions.emptySub": "Remote SSH sessions launched via HRun (tmux -L hrun) appear here automatically with live pane previews, approval alerts, and quick reply.",
@@ -10225,7 +10230,9 @@
               <span class="tag-pill">${escapeHTML(s.hostName || "")}</span>
               ${s.harness ? `<span class="tag-pill mono" style="display:inline-flex;align-items:center;gap:4px;"><span class="h-dot" style="background:${escapeHTML(hMeta.color || harnessColor(s.harness))};"></span>${escapeHTML(s.harness)}</span>` : ""}
               <span class="tag-pill mono" style="opacity:.78;">${escapeHTML(s.mux || "tmux")}</span>
-              ${s.attached ? `<span class="tag-pill">${escapeHTML(t("sessions.attached"))}</span>` : ""}
+              ${s.attached
+                ? `<span class="tag-pill tag-create">${escapeHTML(t("sessions.attached"))}</span>`
+                : `<span class="tag-pill" style="opacity:.78;" title="${escapeHTML(t("sessions.detachedTip"))}">${escapeHTML(t("sessions.detached"))}</span>`}
               ${st !== "running" && s.idleSeconds >= 5 ? `<span style="font-size:11px;color:var(--text-quaternary);margin-left:auto;white-space:nowrap;" class="mono">${escapeHTML(t("sessions.idleFor", { sec: s.idleSeconds }))}</span>` : ""}
             </div>
             ${st === "waiting" ? `
@@ -10321,10 +10328,19 @@
                 <span class="mono">${idleCnt}</span>
               </button>
               ${state.hosts.length > 1 ? `
-                <select class="select" id="sess-host-filter" style="height:29px;font-size:12px;padding:0 26px 0 9px;width:auto;">
-                  <option value="0">${escapeHTML(t("sessions.allHosts"))}</option>
-                  ${state.hosts.map(h => `<option value="${h.id}"${state.sessionsFilterHostId === h.id ? " selected" : ""}>${escapeHTML(h.name)}</option>`).join("")}
-                </select>
+                <span class="sess-bar-sep" aria-hidden="true"></span>
+                <button class="sess-kpi-pill${state.sessionsFilterHostId === 0 ? " active" : ""}" type="button" data-sess-host="0">
+                  <span>${escapeHTML(t("sessions.allHosts"))}</span>
+                </button>
+                ${state.hosts.map(h => {
+                  const hCnt = all.filter(s => s.hostId === h.id).length;
+                  return `
+                    <button class="sess-kpi-pill${state.sessionsFilterHostId === h.id ? " active" : ""}" type="button" data-sess-host="${h.id}">
+                      <span>${escapeHTML(h.name)}</span>
+                      <span class="mono">${hCnt}</span>
+                    </button>
+                  `;
+                }).join("")}
               ` : ""}
             </div>
             <div class="sess-bar-right">
@@ -11993,6 +12009,12 @@
       const sessFilterBtn = event.target.closest("[data-sess-filter]");
       if (sessFilterBtn) {
         state.sessionsFilterStatus = sessFilterBtn.dataset.sessFilter || "all";
+        renderSessionsView();
+        return;
+      }
+      const sessHostBtn = event.target.closest("[data-sess-host]");
+      if (sessHostBtn) {
+        state.sessionsFilterHostId = Number(sessHostBtn.dataset.sessHost) || 0;
         renderSessionsView();
         return;
       }

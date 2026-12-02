@@ -251,7 +251,7 @@ if command -v tmux >/dev/null 2>&1; then
   done
 fi
 if command -v screen >/dev/null 2>&1; then
-  screen -ls 2>/dev/null | sed -n 's/^[[:space:]]*[0-9][0-9]*\.\([^[:space:]]*\).*/\1/p' | while IFS= read -r s; do
+  screen -ls 2>/dev/null | grep -vi '(Dead' | sed -n 's/^[[:space:]]*[0-9][0-9]*\.\([^[:space:]]*\).*/\1/p' | while IFS= read -r s; do
     [ -n "$s" ] && printf 'screen\t%s\n' "$s"
   done
 fi
@@ -283,6 +283,9 @@ fi
 if command -v screen >/dev/null 2>&1; then
   SC_TMP="/tmp/.hrun-scap-$$"
   screen -ls 2>/dev/null | while IFS= read -r line; do
+    case "$line" in
+      *"(Dead"*|*"(dead"*) continue ;;
+    esac
     full=$(printf '%%s\n' "$line" | sed -n 's/^[[:space:]]*\([0-9][0-9]*\.hrun-[^[:space:]]*\).*/\1/p')
     [ -n "$full" ] || continue
     s="${full#*.}"
