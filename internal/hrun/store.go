@@ -61,6 +61,7 @@ type Host struct {
 	SSHPort        int      `json:"sshPort"`     // default 22
 	SSHUser        string   `json:"sshUser"`     // SSH login account
 	IdentityFile   string   `json:"identityFile"` // path to private key (e.g. ~/.ssh/id_ed25519)
+	StandardRoot   string   `json:"standardRoot"` // preferred standard code root for migrations & cross-host pull
 	ScanRoots      []string `json:"scanRoots"`
 	IsDefault      bool     `json:"isDefault"`
 	ProxyMode      string   `json:"proxyMode"`      // "auto" | "profile" | "none"
@@ -552,6 +553,7 @@ func (s *Store) initSchema() error {
 			ssh_port INTEGER NOT NULL DEFAULT 22,
 			ssh_user TEXT NOT NULL DEFAULT '',
 			identity_file TEXT NOT NULL DEFAULT '',
+			standard_root TEXT NOT NULL DEFAULT '',
 			scan_roots TEXT NOT NULL DEFAULT '[]',
 			is_default INTEGER NOT NULL DEFAULT 0,
 			proxy_mode TEXT NOT NULL DEFAULT 'auto',
@@ -638,6 +640,11 @@ func (s *Store) initSchema() error {
 	}
 	if !cols["scan_roots"] {
 		if _, err := s.db.Exec("ALTER TABLE hosts ADD COLUMN scan_roots TEXT NOT NULL DEFAULT '[]'"); err != nil {
+			return err
+		}
+	}
+	if !cols["standard_root"] {
+		if _, err := s.db.Exec("ALTER TABLE hosts ADD COLUMN standard_root TEXT NOT NULL DEFAULT ''"); err != nil {
 			return err
 		}
 	}
@@ -1097,6 +1104,19 @@ func ValidateHost(host Host) (Host, error) {
 			host.Destination = base
 		}
 	}
+	host.StandardRoot = strings.TrimRight(strings.TrimSpace(host.StandardRoot), "/")
+	if host.StandardRoot != "" {
+		if host.Kind == HostKindLocal && strings.HasPrefix(host.StandardRoot, "~/") {
+			host.StandardRoot = ExpandHomePath(host.StandardRoot)
+		}
+		if !strings.HasPrefix(host.StandardRoot, "/") && !strings.HasPrefix(host.StandardRoot, "~/") {
+			return host, NewAPIError(http.StatusBadRequest, "标准代码根目录必须以 / 或 ~/ 开头："+host.StandardRoot)
+		}
+		// If absolute path, automatically ensure it's included in ScanRoots so migrated repos are always discovered.
+		if strings.HasPrefix(host.StandardRoot, "/") {
+			host.ScanRoots = append([]string{host.StandardRoot}, host.ScanRoots...)
+		}
+	}
 	for _, root := range host.ScanRoots {
 		trimmed := strings.TrimSpace(root)
 		if trimmed != "" && !strings.HasPrefix(trimmed, "/") {
@@ -1174,7 +1194,22 @@ func (s *Store) AddHostScanRoot(hostID int64, root string) error {
 	return err
 }
 
-const hostSelectCols = "id, name, destination, kind, ssh_host, ssh_port, ssh_user, identity_file, scan_roots, is_default, proxy_mode, proxy_profile_id"
+const hostSelectCols = "id, name, destination, kind, ssh_host, ssh_port, ssh_user, identity_file, standard_root, scan_roots, is_default, proxy_mode, proxy_profile_id"
+
+// PreferredStandardRoot returns the host's configured StandardRoot, or falls back to the
+// first non-protected ScanRoot, or "~/Codes".
+func (h Host) PreferredStandardRoot() string {
+	if s := strings.TrimRight(strings.TrimSpace(h.StandardRoot), "/"); s != "" {
+		return s
+	}
+	for _, r := range h.ScanRoots {
+		r = strings.TrimRight(strings.TrimSpace(r), "/")
+		if r != "" && !isProtectedOrICloudPath(r+"/") {
+			return r
+		}
+	}
+	return "~/Codes"
+}
 
 func scanHostRow(scanner interface{ Scan(dest ...any) error }) (Host, error) {
 	var h Host
@@ -1184,7 +1219,7 @@ func scanHostRow(scanner interface{ Scan(dest ...any) error }) (Host, error) {
 	if err := scanner.Scan(
 		&h.ID, &h.Name, &h.Destination, &h.Kind,
 		&h.SSHHost, &h.SSHPort, &h.SSHUser, &h.IdentityFile,
-		&rootsRaw, &isDef, &h.ProxyMode, &proxyProfileID,
+		&h.StandardRoot, &rootsRaw, &isDef, &h.ProxyMode, &proxyProfileID,
 	); err != nil {
 		return h, err
 	}
@@ -1311,8 +1346,8 @@ func (s *Store) CreateHost(host Host) (Host, error) {
 		isDef = 1
 	}
 	res, err := tx.Exec(
-		"INSERT INTO hosts (name, destination, kind, ssh_host, ssh_port, ssh_user, identity_file, scan_roots, is_default, proxy_mode, proxy_profile_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-		host.Name, host.Destination, host.Kind, host.SSHHost, host.SSHPort, host.SSHUser, host.IdentityFile, string(rootsJSON), isDef, host.ProxyMode, nullableInt64(host.ProxyProfileID),
+		"INSERT INTO hosts (name, destination, kind, ssh_host, ssh_port, ssh_user, identity_file, standard_root, scan_roots, is_default, proxy_mode, proxy_profile_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		host.Name, host.Destination, host.Kind, host.SSHHost, host.SSHPort, host.SSHUser, host.IdentityFile, host.StandardRoot, string(rootsJSON), isDef, host.ProxyMode, nullableInt64(host.ProxyProfileID),
 	)
 	if isUniqueConstraintErr(err) {
 		return host, NewAPIError(http.StatusConflict, "端名称或 SSH 地址已存在")
@@ -1366,8 +1401,8 @@ func (s *Store) UpdateHost(id int64, host Host) (Host, error) {
 		isDef = 1
 	}
 	_, err = tx.Exec(
-		"UPDATE hosts SET name = ?, destination = ?, kind = ?, ssh_host = ?, ssh_port = ?, ssh_user = ?, identity_file = ?, scan_roots = ?, is_default = ?, proxy_mode = ?, proxy_profile_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
-		host.Name, host.Destination, host.Kind, host.SSHHost, host.SSHPort, host.SSHUser, host.IdentityFile, string(rootsJSON), isDef, host.ProxyMode, nullableInt64(host.ProxyProfileID), id,
+		"UPDATE hosts SET name = ?, destination = ?, kind = ?, ssh_host = ?, ssh_port = ?, ssh_user = ?, identity_file = ?, standard_root = ?, scan_roots = ?, is_default = ?, proxy_mode = ?, proxy_profile_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+		host.Name, host.Destination, host.Kind, host.SSHHost, host.SSHPort, host.SSHUser, host.IdentityFile, host.StandardRoot, string(rootsJSON), isDef, host.ProxyMode, nullableInt64(host.ProxyProfileID), id,
 	)
 	if isUniqueConstraintErr(err) {
 		return host, NewAPIError(http.StatusConflict, "端名称或 SSH 地址已存在")

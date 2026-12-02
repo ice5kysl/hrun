@@ -1345,7 +1345,15 @@ func TestV230LiveSessionsContextSyncAndAdvisor(t *testing.T) {
 		t.Fatalf("同步 .git 应被拒绝（400），实际 %d", badSync.Code)
 	}
 
-	// 4. Test Workspace Advisor recommendations (iCloud/Documents, single_host_no_git, duplicate_host_paths)
+	// 4. Test Workspace Advisor recommendations (iCloud/Documents, single_host_no_git, duplicate_host_paths, custom StandardRoot)
+	hostA.StandardRoot = "/Users/alice/Ice/Codes"
+	hostA, err = store.UpdateHost(hostA.ID, hostA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if hostA.StandardRoot != "/Users/alice/Ice/Codes" || len(hostA.ScanRoots) == 0 || hostA.ScanRoots[0] != "/Users/alice/Ice/Codes" {
+		t.Fatalf("StandardRoot 未持久保存或未自动加入 ScanRoots：%+v", hostA)
+	}
 	_, err = store.CreateProject(Project{
 		Slug: "icloud-app", Name: "ICloudApp", DefaultHarness: "agy",
 		Locations: []ProjectLocation{
@@ -1364,8 +1372,8 @@ func TestV230LiveSessionsContextSyncAndAdvisor(t *testing.T) {
 	for _, r := range report.Recommendations {
 		recCodes[r.Code] = r
 	}
-	if r, ok := recCodes["icloud_protected"]; !ok || r.Count != 1 || !strings.Contains(r.Command, "mv") {
-		t.Fatalf("应检出 icloud_protected 建议，实际：%+v", report.Recommendations)
+	if r, ok := recCodes["icloud_protected"]; !ok || r.Count != 1 || !strings.Contains(r.Command, "/Users/alice/Ice/Codes") {
+		t.Fatalf("应检出 icloud_protected 并使用主机 StandardRoot，实际：%+v", report.Recommendations)
 	}
 	if r, ok := recCodes["single_host_no_git"]; !ok || r.Count < 1 {
 		t.Fatalf("应检出 single_host_no_git 建议，实际：%+v", report.Recommendations)

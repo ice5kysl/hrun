@@ -779,7 +779,14 @@ func computeWorkspaceRecommendations(
 			if len(paths) == 0 {
 				continue
 			}
-			cmd := "mkdir -p ~/Codes && mv " + strings.Join(paths, " ") + " ~/Codes/"
+			targetRoot := hostByID[hc.HostID].PreferredStandardRoot()
+			mkdirArg := ShellQuote(targetRoot)
+			mvDst := ShellQuote(targetRoot + "/")
+			if strings.HasPrefix(targetRoot, "~/") && !strings.ContainsAny(targetRoot, " \t'\"$") {
+				mkdirArg = targetRoot
+				mvDst = targetRoot + "/"
+			}
+			cmd := fmt.Sprintf("mkdir -p %s && mv %s %s", mkdirArg, strings.Join(paths, " "), mvDst)
 			if firstCmd == "" {
 				firstCmd = cmd
 			}

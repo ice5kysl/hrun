@@ -3475,6 +3475,11 @@
           </div>
         </div>
         <div class="field">
+          <label for="edit-host-standard-root" data-i18n="hostForm.standardRoot">标准代码目录（首选归拢路径，可选）</label>
+          <input id="edit-host-standard-root" type="text" data-i18n-placeholder="hostForm.standardRootPh" placeholder="例如 /Users/dev/Codes 或 ~/Ice/Codes">
+          <div class="field-hint" data-i18n="hostForm.standardRootHint">用作跨机拉取默认目录、以及工作区整理建议（Workspace Advisor）的迁移目标；填写绝对路径时会自动加入下方扫描根目录。</div>
+        </div>
+        <div class="field">
           <label for="edit-host-roots" data-i18n="hostForm.roots">代码根目录（每行一个绝对路径，用于目录扫描）</label>
           <textarea id="edit-host-roots" rows="3" placeholder="/Users/dev/Codes"></textarea>
         </div>
@@ -4120,7 +4125,7 @@
         "scan.badgeExists": "已收录",
         "scan.relocateParent": "同步调整层级",
         "scan.staleTitle": "发现失效路径（磁盘目录已不存在）",
-        "scan.staleSub": "不会自动删除，可编辑重指路径或手动移除失效端目录。",
+        "scan.staleSub": "不会自动删除，可编辑重指路径或移除失效目录；若已挪至新文件夹，请先在「端与机器」把新目录设为标准代码目录或加入扫描根目录再重扫即可原地迁移。",
         "scan.staleRemove": "移除失效路径",
         "scan.staleRemoved": "已移除失效路径",
         "analytics.count": "{count} 项",
@@ -4199,6 +4204,11 @@
         "hostForm.proxyNone": "直连（不导出代理环境变量）",
         "hostForm.fixedProfile": "固定代理方案",
         "hostForm.roots": "代码根目录（每行一个绝对路径，用于目录扫描）",
+        "hostForm.standardRoot": "标准代码目录（首选归拢路径，可选）",
+        "hostForm.standardRootPh": "例如 /Users/dev/Codes 或 ~/Ice/Codes",
+        "hostForm.standardRootHint": "用作跨机拉取默认目标与工作区整理建议的迁移目标；填写绝对路径时会自动加入扫描根目录。",
+        "hostDetail.standardRoot": "标准代码目录",
+        "hostDetail.standardRootUnset": "未设置（自动选用首个非受保护目录）",
         "hostForm.delete": "删除端",
         "hostForm.save": "保存端配置",
         "hostForm.add": "添加 SSH 端",
@@ -4880,7 +4890,7 @@
         "scan.badgeExists": "Tracked",
         "scan.relocateParent": "Update hierarchy",
         "scan.staleTitle": "Stale Paths (Folder No Longer Exists)",
-        "scan.staleSub": "Never auto-deleted. Re-point the path in Edit or remove the stale endpoint path.",
+        "scan.staleSub": "Never auto-deleted. Re-point in Edit, or if you moved folders to a new root, add that root in Endpoints and re-scan to auto-relocate in place.",
         "scan.staleRemove": "Remove Path",
         "scan.staleRemoved": "Stale path removed",
         "analytics.count": "{count} items",
@@ -4959,6 +4969,11 @@
         "hostForm.proxyNone": "Direct (no proxy env vars)",
         "hostForm.fixedProfile": "Proxy Profile",
         "hostForm.roots": "Scan Root Directories (one absolute path per line)",
+        "hostForm.standardRoot": "Standard Code Root (Preferred Directory, Optional)",
+        "hostForm.standardRootPh": "e.g. /Users/dev/Codes or ~/Ice/Codes",
+        "hostForm.standardRootHint": "Used as default target for cross-host pull and Workspace Advisor move commands; absolute paths are auto-added to scan roots.",
+        "hostDetail.standardRoot": "Standard Root",
+        "hostDetail.standardRootUnset": "Not set (auto picks first non-protected root)",
         "hostForm.delete": "Delete Host",
         "hostForm.save": "Save Endpoint",
         "hostForm.add": "Add SSH Host",
@@ -6862,7 +6877,9 @@
         folder = parts[parts.length - 1] || "";
       }
       if (!folder) folder = (project.slug || project.name || "project").split("/").pop();
-      const root = (targetHost.scanRoots && targetHost.scanRoots[0]) ? targetHost.scanRoots[0].replace(/\/+$/, "") : "";
+      const root = (targetHost.standardRoot || "").trim().replace(/\/+$/, "")
+        || ((targetHost.scanRoots || []).find(r => !/\/(Documents|Desktop|Downloads|Library\/Mobile Documents)\//i.test(r + "/")) || "").replace(/\/+$/, "")
+        || ((targetHost.scanRoots && targetHost.scanRoots[0]) ? targetHost.scanRoots[0].replace(/\/+$/, "") : "");
       if (root) return `${root}/${folder}`;
       return targetHost.kind === "ssh" ? `~/${folder}` : `/${folder}`;
     }
@@ -7703,6 +7720,14 @@
           <div class="detail-meta-list">
             ${sshConfigRows}
             <div class="detail-meta-row">
+              <div class="detail-meta-key">${escapeHTML(t("hostDetail.standardRoot"))}</div>
+              <div class="detail-meta-val">
+                ${host.standardRoot
+                  ? `<span class="tag-pill tag-create mono" style="font-size:11.5px;">${escapeHTML(host.standardRoot)}</span>`
+                  : `<span style="color:var(--text-quaternary);font-size:12px;">${escapeHTML(t("hostDetail.standardRootUnset"))}</span>`}
+              </div>
+            </div>
+            <div class="detail-meta-row">
               <div class="detail-meta-key">${escapeHTML(t("hostDetail.scanRoots"))}</div>
               <div class="detail-meta-val">${rootsHTML}</div>
             </div>
@@ -7921,6 +7946,7 @@
       document.querySelector("#edit-host-proxy-mode").value = isCreate ? "auto" : (host.proxyMode || "auto");
       if (!isCreate && host.proxyProfileId) profSel.value = String(host.proxyProfileId);
       syncHostProxySelectVisibility();
+      document.querySelector("#edit-host-standard-root").value = isCreate ? "" : (host.standardRoot || "");
       document.querySelector("#edit-host-roots").value = isCreate ? "" : (host.scanRoots || []).join("\n");
       hostEditError.textContent = "";
 
@@ -12278,6 +12304,7 @@
       const sshPassword = (!id && kind === "ssh") ? document.querySelector("#edit-host-password").value : "";
       const btn = document.querySelector("#save-host-edit");
       const origLabel = btn.textContent;
+      const standardRoot = document.querySelector("#edit-host-standard-root").value.trim();
       const scanRoots = document.querySelector("#edit-host-roots").value.split(/[\n,;]+/).map(s => s.trim()).filter(Boolean);
       const payload = {
         name: document.querySelector("#edit-host-name").value,
@@ -12287,6 +12314,7 @@
         sshHost: kind === "local" ? "" : document.querySelector("#edit-host-ip").value,
         sshPort: kind === "local" ? 22 : Number(document.querySelector("#edit-host-port").value || "22"),
         identityFile: kind === "local" ? "" : document.querySelector("#edit-host-key").value,
+        standardRoot,
         scanRoots,
         proxyMode,
         proxyProfileId: proxyMode === "profile" && proxyProfileVal > 0 ? proxyProfileVal : null
