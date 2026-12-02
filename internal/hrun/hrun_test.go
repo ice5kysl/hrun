@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func newTestStore(t *testing.T, legacyContent string) *Store {
@@ -1379,4 +1380,125 @@ func TestV230LiveSessionsContextSyncAndAdvisor(t *testing.T) {
 	if recMap[pCtx.ID].LaunchCount != 1 || recMap[pCtx.ID].LastLaunchedAt == "" {
 		t.Fatalf("LaunchRecencyMap 异常：%+v", recMap)
 	}
+}
+
+func TestV240SessionCockpitAndSSHMultiplex(t *testing.T) {
+	// 1. SSH ControlMaster args (enabled vs disabled via env, and skipped for local hosts)
+	remoteHost := Host{ID: 9, Name: "MacStudio", Kind: HostKindSSH, Destination: "dev@10.0.0.2", SSHPort: 2222}
+	localHostObj := Host{ID: 1, Name: "Local", Kind: HostKindLocal}
+	if len(localHostObj.SSHControlArgs()) != 0 {
+		t.Fatalf("local host 不应生成 ControlArgs")
+	}
+	t.Setenv("HRUN_SSH_MULTIPLEX", "1")
+	ctrlArgs := strings.Join(remoteHost.SSHControlArgs(), " ")
+	if !strings.Contains(ctrlArgs, "ControlMaster=auto") || !strings.Contains(ctrlArgs, "ControlPersist=300") || !strings.Contains(ctrlArgs, "ControlPath=") {
+		t.Fatalf("SSHControlArgs 缺少关键复用参数：%q", ctrlArgs)
+	}
+	batchArgs := strings.Join(remoteHost.SSHBatchArgs(4), " ")
+	if !strings.Contains(batchArgs, "BatchMode=yes") || !strings.Contains(batchArgs, "ControlMaster=auto") || !strings.Contains(batchArgs, "-p 2222") {
+		t.Fatalf("SSHBatchArgs 构造不完整：%q", batchArgs)
+	}
+	t.Setenv("HRUN_SSH_MULTIPLEX", "0")
+	if len(remoteHost.SSHControlArgs()) != 0 {
+		t.Fatalf("HRUN_SSH_MULTIPLEX=0 时应关闭 ControlMaster")
+	}
+	t.Setenv("HRUN_SSH_MULTIPLEX", "1")
+
+	// 2. Parse captured tmux + screen combined output
+	rawCap := strings.Join([]string{
+		captureTmuxBeginMarker + "\thrun-demo-claude\t1\t1764680000",
+		"\x1b[32m● Bash(git status)\x1b[0m",
+		"Do you want to proceed?",
+		"❯ 1. Yes",
+		"  2. No",
+		"Esc to cancel",
+		captureTmuxEndMarker,
+		captureScreenMarker + "\thrun-legacy-agy",
+	}, "\n")
+	parsed := parseCapturedMuxOutput(rawCap)
+	if len(parsed) != 2 {
+		t.Fatalf("期望解析出 2 个会话，实际 %d：%+v", len(parsed), parsed)
+	}
+	if parsed[0].name != "hrun-demo-claude" || !parsed[0].attached || parsed[0].createdUnix != 1764680000 {
+		t.Fatalf("tmux 元数据解析错误：%+v", parsed[0])
+	}
+	if parsed[1].mux != "screen" || parsed[1].name != "hrun-legacy-agy" {
+		t.Fatalf("screen 条目解析错误：%+v", parsed[1])
+	}
+
+	// 3. ANSI cleaning & state classification (waiting / running / idle)
+	cleaned := CleanTerminalPane(parsed[0].rawPane, 36)
+	if len(cleaned) != 5 || strings.Contains(cleaned[0], "\x1b") {
+		t.Fatalf("ANSI 清洗失败：%#v", cleaned)
+	}
+	now := time.Now()
+	st, reason, _ := AnalyzeSessionPane(99, "hrun-demo-claude", cleaned, now)
+	if st != SessionStatusWaiting || !strings.Contains(reason, "Do you want to proceed?") {
+		t.Fatalf("期望识别为 waiting 且提取问题行，实际 status=%q reason=%q", st, reason)
+	}
+	stRun, _, _ := AnalyzeSessionPane(99, "hrun-run-codex", []string{"Reading internal/hrun/sessions.go", "⠋ Thinking... (Esc to interrupt)"}, now)
+	if stRun != SessionStatusRunning {
+		t.Fatalf("期望识别为 running，实际 %q", stRun)
+	}
+	stIdle, _, _ := AnalyzeSessionPane(99, "hrun-idle-agy", []string{"All tests passed.", "❯"}, now)
+	if stIdle != SessionStatusIdle {
+		t.Fatalf("期望识别为 idle，实际 %q", stIdle)
+	}
+
+	// 4. Input script validation & injection resistance
+	if _, err := buildSessionInputScript("other-session", "yes", "", true); err == nil {
+		t.Fatalf("非 hrun-* 会话应被拒绝")
+	}
+	if _, err := buildSessionInputScript("hrun-bad;rm -rf /", "yes", "", true); err == nil {
+		t.Fatalf("包含非法字符的会话名应被拒绝")
+	}
+	script, err := buildSessionInputScript("hrun-demo-claude", "", "continue with `tests`", true)
+	if err != nil {
+		t.Fatalf("合法输入构造失败：%v", err)
+	}
+	if !strings.Contains(script, "send-keys -t 'hrun-demo-claude' -l -- 'continue with `tests`'") || !strings.Contains(script, "send-keys -t 'hrun-demo-claude' Enter") {
+		t.Fatalf("输入脚本不符合安全预期：%s", script)
+	}
+
+	// 5. Web API tests: /sessions SPA, /api/sessions?capture=1, /api/sessions/input validation, /api/settings/local-mux
+	dir := t.TempDir()
+	store, err := OpenStore(filepath.Join(dir, "hrun.db"), filepath.Join(dir, "legacy.tsv"), "dev@192.0.2.9", "claude")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	app, err := NewWebApp(store, "/usr/local/bin/hrun")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	pageResp := performAPI(t, app, http.MethodGet, "/sessions?token="+app.Token(), "", "")
+	if pageResp.Code != http.StatusOK || !strings.Contains(pageResp.Body.String(), "sessions-view") {
+		t.Fatalf("GET /sessions 页面失败：%d", pageResp.Code)
+	}
+	capResp := performAPI(t, app, http.MethodGet, "/api/sessions?capture=1&remote=0", app.Token(), "")
+	if capResp.Code != http.StatusOK {
+		t.Fatalf("GET /api/sessions?capture=1 失败：%d %s", capResp.Code, capResp.Body.String())
+	}
+	var radar SessionRadarResult
+	if err := json.Unmarshal(capResp.Body.Bytes(), &radar); err != nil || !radar.Captured {
+		t.Fatalf("返回结果应标记 captured=true：%+v err=%v", radar, err)
+	}
+
+	localHost, _ := store.GetLocalHost()
+	badIn := performAPI(t, app, http.MethodPost, "/api/sessions/input", app.Token(),
+		fmt.Sprintf(`{"hostId":%d,"sessionName":"not-hrun","action":"yes"}`, localHost.ID))
+	if badIn.Code != http.StatusBadRequest {
+		t.Fatalf("非法 sessionName 应返回 400，实际 %d", badIn.Code)
+	}
+
+	muxResp := performAPI(t, app, http.MethodPut, "/api/settings/local-mux", app.Token(), `{"localMux":"tmux"}`)
+	if muxResp.Code != http.StatusOK || store.LocalMux() != "tmux" {
+		t.Fatalf("PUT /api/settings/local-mux 失败：%d mode=%s body=%s", muxResp.Code, store.LocalMux(), muxResp.Body.String())
+	}
+	badMux := performAPI(t, app, http.MethodPut, "/api/settings/local-mux", app.Token(), `{"localMux":"screen"}`)
+	if badMux.Code != http.StatusBadRequest {
+		t.Fatalf("无效 localMux 应返回 400，实际 %d", badMux.Code)
+	}
+	_ = store.SetLocalMux("direct")
 }

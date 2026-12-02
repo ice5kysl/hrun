@@ -17,7 +17,7 @@ import (
 )
 
 // Version can be overridden at build time via -ldflags "-X github.com/ice5kysl/hrun/internal/hrun.Version=v2.1.0".
-var Version = "v2.3.0"
+var Version = "v2.4.0"
 
 const (
 	HostKindLocal = "local"
@@ -101,6 +101,53 @@ func (h Host) SSHCommonArgs() []string {
 	return args
 }
 
+// SSHMultiplexEnabled reports whether SSH ControlMaster connection reuse is enabled.
+// Set HRUN_SSH_MULTIPLEX=0 to disable.
+func SSHMultiplexEnabled() bool {
+	v := strings.ToLower(strings.TrimSpace(os.Getenv("HRUN_SSH_MULTIPLEX")))
+	return v != "0" && v != "false" && v != "off"
+}
+
+// SSHControlSocketDir returns a 0700 directory for SSH ControlMaster sockets,
+// staying safely under macOS/Unix sun_path (104-byte) limits.
+func SSHControlSocketDir() string {
+	dir := filepath.Join(DefaultConfigDir(), "sockets")
+	// %C expands to a 40-char hash; keep dir + "/" + 40 chars safely below 100 bytes.
+	if len(dir) > 54 {
+		dir = filepath.Join(os.TempDir(), fmt.Sprintf("hrun-ssh-%d", os.Getuid()))
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		fallback := filepath.Join(os.TempDir(), fmt.Sprintf("hrun-ssh-%d", os.Getuid()))
+		_ = os.MkdirAll(fallback, 0o700)
+		return fallback
+	}
+	return dir
+}
+
+// SSHControlArgs returns ControlMaster options for fast multiplexed non-interactive SSH commands.
+func (h Host) SSHControlArgs() []string {
+	if h.Kind == HostKindLocal || !SSHMultiplexEnabled() {
+		return nil
+	}
+	sockPath := filepath.Join(SSHControlSocketDir(), "%C")
+	return []string{
+		"-o", "ControlMaster=auto",
+		"-o", "ControlPersist=300",
+		"-o", "ControlPath=" + sockPath,
+	}
+}
+
+// SSHBatchArgs builds non-interactive SSH flags combining BatchMode, ConnectTimeout, ControlMaster, and host options.
+func (h Host) SSHBatchArgs(timeoutSec int) []string {
+	if timeoutSec <= 0 {
+		timeoutSec = 5
+	}
+	args := []string{"-o", "BatchMode=yes", "-o", fmt.Sprintf("ConnectTimeout=%d", timeoutSec)}
+	args = append(args, h.SSHControlArgs()...)
+	args = append(args, h.SSHCommonArgs()...)
+	return args
+}
+
 type ProjectGroup struct {
 	ID        int64  `json:"id"`
 	Name      string `json:"name"`
@@ -147,11 +194,14 @@ type WorkspaceSnapshot struct {
 	Harnesses          []string        `json:"harnesses"`
 	HarnessConfigs     []HarnessConfig `json:"harnessConfigs"`
 	DefaultHarness     string          `json:"defaultHarness"`
-	DefaultTerminal    string          `json:"defaultTerminal"`
-	ResolvedTerminal   string          `json:"resolvedTerminal"`
-	Terminals          []TerminalInfo  `json:"terminals"`
-	HasMuM             bool            `json:"hasMum"`
-	Version            string          `json:"version"`
+	DefaultTerminal     string          `json:"defaultTerminal"`
+	ResolvedTerminal    string          `json:"resolvedTerminal"`
+	Terminals           []TerminalInfo  `json:"terminals"`
+	LocalMux            string          `json:"localMux"`
+	HasLocalTmux        bool            `json:"hasLocalTmux"`
+	SSHMultiplexEnabled bool            `json:"sshMultiplexEnabled"`
+	HasMuM              bool            `json:"hasMum"`
+	Version             string          `json:"version"`
 }
 
 type Store struct {
@@ -161,6 +211,7 @@ type Store struct {
 	defaultHost     string
 	defaultHarness  string
 	defaultTerminal string
+	localMux        string
 }
 
 func EnvPath(key, fallback string) string {
@@ -370,6 +421,10 @@ func OpenStore(dbFile, legacyFile, defaultHost, defaultHarness string) (*Store, 
 	if savedTerm := store.getMeta("default_terminal"); savedTerm != "" && ValidateTerminal(savedTerm) == nil {
 		store.defaultTerminal = strings.ToLower(strings.TrimSpace(savedTerm))
 	}
+	store.localMux = "direct"
+	if savedMux := strings.ToLower(strings.TrimSpace(store.getMeta("local_mux"))); savedMux == "tmux" || savedMux == "direct" {
+		store.localMux = savedMux
+	}
 	return store, nil
 }
 
@@ -422,6 +477,31 @@ func (s *Store) SetDefaultTerminal(term string) error {
 		return err
 	}
 	s.defaultTerminal = term
+	return nil
+}
+
+func (s *Store) LocalMux() string {
+	if s.localMux == "tmux" {
+		return "tmux"
+	}
+	return "direct"
+}
+
+func (s *Store) SetLocalMux(mode string) error {
+	mode = strings.ToLower(strings.TrimSpace(mode))
+	if mode == "" {
+		mode = "direct"
+	}
+	if mode != "direct" && mode != "tmux" {
+		return NewAPIError(http.StatusBadRequest, "不支持的本机模式（仅支持 direct 或 tmux）")
+	}
+	if _, err := s.db.Exec(
+		"INSERT INTO meta (key, value) VALUES ('local_mux', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+		mode,
+	); err != nil {
+		return err
+	}
+	s.localMux = mode
 	return nil
 }
 
@@ -2036,11 +2116,14 @@ func (s *Store) Snapshot() (WorkspaceSnapshot, error) {
 		Harnesses:          harnessIDs,
 		HarnessConfigs:     harnessConfigs,
 		DefaultHarness:     s.defaultHarness,
-		DefaultTerminal:    s.DefaultTerminal(),
-		ResolvedTerminal:   resolvedTerminal,
-		Terminals:          terminals,
-		HasMuM:             DetectMuM(),
-		Version:            Version,
+		DefaultTerminal:     s.DefaultTerminal(),
+		ResolvedTerminal:    resolvedTerminal,
+		Terminals:           terminals,
+		LocalMux:            s.LocalMux(),
+		HasLocalTmux:        DetectLocalTmux(),
+		SSHMultiplexEnabled: SSHMultiplexEnabled(),
+		HasMuM:              DetectMuM(),
+		Version:             Version,
 	}, nil
 }
 

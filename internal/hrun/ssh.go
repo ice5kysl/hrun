@@ -465,6 +465,7 @@ func TestHostHealth(ctx context.Context, host Host, proxies []ProxyProfile) Host
 	remoteScript := strings.Join(probeLines, "; ")
 
 	sshArgs := []string{"-o", "BatchMode=yes", "-o", "ConnectTimeout=6", "-o", "StrictHostKeyChecking=accept-new"}
+	sshArgs = append(sshArgs, host.SSHControlArgs()...)
 	sshArgs = append(sshArgs, host.SSHCommonArgs()...)
 	sshArgs = append(sshArgs, host.SSHTarget(), "/bin/zsh -ic "+ShellQuote(remoteScript))
 

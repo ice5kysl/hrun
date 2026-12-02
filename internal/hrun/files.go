@@ -160,6 +160,7 @@ func remoteJoinedPathExpr(rootRaw, rel string) string {
 
 func runHostSSHScript(ctx context.Context, host Host, script string, stdin io.Reader) ([]byte, error) {
 	args := []string{"-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "StrictHostKeyChecking=accept-new"}
+	args = append(args, host.SSHControlArgs()...)
 	args = append(args, host.SSHCommonArgs()...)
 	args = append(args, host.SSHTarget(), "sh", "-c", ShellQuote(script))
 	cmd := exec.CommandContext(ctx, "ssh", args...)
@@ -878,6 +879,7 @@ func streamDirToRemoteSSH(host Host, localDir, remoteRoot, targetRel string) err
 	remoteDest := remoteJoinedPathExpr(remoteRoot, targetRel)
 	remoteScript := fmt.Sprintf("set -e; DEST=%s; mkdir -p -- \"$DEST\"; tar -xf - -C \"$DEST\"", remoteDest)
 	sshArgs := []string{"-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "StrictHostKeyChecking=accept-new"}
+	sshArgs = append(sshArgs, host.SSHControlArgs()...)
 	sshArgs = append(sshArgs, host.SSHCommonArgs()...)
 	sshArgs = append(sshArgs, host.SSHTarget(), "sh", "-c", ShellQuote(remoteScript))
 
@@ -969,6 +971,7 @@ func StreamProjectFileDownload(w http.ResponseWriter, r *http.Request, store *St
 	}
 
 	sshArgs := []string{"-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "StrictHostKeyChecking=accept-new"}
+	sshArgs = append(sshArgs, host.SSHControlArgs()...)
 	sshArgs = append(sshArgs, host.SSHCommonArgs()...)
 	sshArgs = append(sshArgs, host.SSHTarget(), "sh", "-c", ShellQuote(fmt.Sprintf("cat -- %s", remoteExpr)))
 	cmd := exec.CommandContext(ctx, "ssh", sshArgs...)
@@ -1073,6 +1076,7 @@ func SyncProjectContext(store *Store, projectID int64, req ContextSyncRequest) (
 		}
 		remoteScript := fmt.Sprintf("tar -C %s -cf - %s", remotePathExpr(srcLoc.Path), strings.Join(quotedRels, " "))
 		sshArgs := []string{"-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "StrictHostKeyChecking=accept-new"}
+		sshArgs = append(sshArgs, srcHost.SSHControlArgs()...)
 		sshArgs = append(sshArgs, srcHost.SSHCommonArgs()...)
 		sshArgs = append(sshArgs, srcHost.SSHTarget(), "sh", "-c", ShellQuote(remoteScript))
 		cmd := exec.CommandContext(ctx, "ssh", sshArgs...)
@@ -1154,6 +1158,7 @@ func OpenProjectFileInMuM(store *Store, projectID, hostID int64, relRaw string) 
 		defer cancel()
 		remoteExpr := remoteJoinedPathExpr(loc.Path, rel)
 		sshArgs := []string{"-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "-o", "StrictHostKeyChecking=accept-new"}
+		sshArgs = append(sshArgs, host.SSHControlArgs()...)
 		sshArgs = append(sshArgs, host.SSHCommonArgs()...)
 		sshArgs = append(sshArgs, host.SSHTarget(), "sh", "-c", ShellQuote(fmt.Sprintf("cat -- %s", remoteExpr)))
 		var outBuf bytes.Buffer

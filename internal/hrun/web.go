@@ -230,7 +230,7 @@ func (a *WebApp) stopPreviousFile(rtFile string) error {
 }
 
 func isSPARoute(path string) bool {
-	if path == "/" || path == "/index.html" || path == "/projects" || path == "/groups" || path == "/tags" || path == "/hosts" || path == "/harnesses" || path == "/scan" || path == "/analytics" || path == "/settings" || path == "/guide" || path == "/changelog" || path == "/about" {
+	if path == "/" || path == "/index.html" || path == "/projects" || path == "/sessions" || path == "/groups" || path == "/tags" || path == "/hosts" || path == "/harnesses" || path == "/scan" || path == "/analytics" || path == "/settings" || path == "/guide" || path == "/changelog" || path == "/about" {
 		return true
 	}
 	for _, prefix := range []string{"/projects/", "/groups/", "/hosts/"} {
@@ -1444,13 +1444,97 @@ func (a *WebApp) handleSessions(w http.ResponseWriter, r *http.Request) {
 		writeError(w, NewAPIError(http.StatusMethodNotAllowed, "请求方法不支持"))
 		return
 	}
-	probeRemote := r.URL.Query().Get("remote") != "0"
-	res, err := ProbeLiveSessions(r.Context(), a.store, probeRemote)
+	q := r.URL.Query()
+	probeRemote := q.Get("remote") != "0"
+	capture := q.Get("capture") == "1" || q.Get("capture") == "true"
+	lines := 36
+	if rawLines := strings.TrimSpace(q.Get("lines")); rawLines != "" {
+		if n, err := strconv.Atoi(rawLines); err == nil && n > 0 {
+			lines = n
+		}
+	}
+	res, err := ProbeLiveSessionsWithOptions(r.Context(), a.store, SessionProbeOptions{
+		ProbeRemote:  probeRemote,
+		Capture:      capture,
+		CaptureLines: lines,
+	})
 	if err != nil {
 		writeError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, res)
+}
+
+func (a *WebApp) handleSessionsInput(w http.ResponseWriter, r *http.Request) {
+	if !a.requireToken(w, r) {
+		return
+	}
+	if r.Method != http.MethodPost {
+		writeError(w, NewAPIError(http.StatusMethodNotAllowed, "请求方法不支持"))
+		return
+	}
+	var req SessionInputRequest
+	if err := decodeJSON(w, r, &req); err != nil {
+		writeError(w, err)
+		return
+	}
+	if err := SendSessionInput(r.Context(), a.store, req); err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (a *WebApp) handleSessionsKill(w http.ResponseWriter, r *http.Request) {
+	if !a.requireToken(w, r) {
+		return
+	}
+	if r.Method != http.MethodPost {
+		writeError(w, NewAPIError(http.StatusMethodNotAllowed, "请求方法不支持"))
+		return
+	}
+	var req struct {
+		HostID      int64  `json:"hostId"`
+		SessionName string `json:"sessionName"`
+	}
+	if err := decodeJSON(w, r, &req); err != nil {
+		writeError(w, err)
+		return
+	}
+	if err := KillLiveSession(r.Context(), a.store, req.HostID, req.SessionName); err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (a *WebApp) handleLocalMux(w http.ResponseWriter, r *http.Request) {
+	if !a.requireToken(w, r) {
+		return
+	}
+	if r.Method != http.MethodPut {
+		writeError(w, NewAPIError(http.StatusMethodNotAllowed, "请求方法不支持"))
+		return
+	}
+	var req struct {
+		LocalMux string `json:"localMux"`
+	}
+	if err := decodeJSON(w, r, &req); err != nil {
+		writeError(w, err)
+		return
+	}
+	a.mu.Lock()
+	err := a.store.SetLocalMux(req.LocalMux)
+	mode := a.store.LocalMux()
+	a.mu.Unlock()
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"localMux":     mode,
+		"hasLocalTmux": DetectLocalTmux(),
+	})
 }
 
 func (a *WebApp) handleAnalytics(w http.ResponseWriter, r *http.Request) {
@@ -1582,7 +1666,10 @@ func (a *WebApp) Routes() http.Handler {
 	mux.HandleFunc("/api/harnesses/", a.handleHarnessItem)
 	mux.HandleFunc("/api/terminals", a.handleTerminals)
 	mux.HandleFunc("/api/terminals/default", a.handleDefaultTerminal)
+	mux.HandleFunc("/api/settings/local-mux", a.handleLocalMux)
 	mux.HandleFunc("/api/sessions", a.handleSessions)
+	mux.HandleFunc("/api/sessions/input", a.handleSessionsInput)
+	mux.HandleFunc("/api/sessions/kill", a.handleSessionsKill)
 	mux.HandleFunc("/api/analytics", a.handleAnalytics)
 	mux.HandleFunc("/api/launch", a.handleLaunch)
 	mux.HandleFunc("/api/scan", a.handleScan)

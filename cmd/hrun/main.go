@@ -860,6 +860,7 @@ func main() {
 	if hcmd, err := store.ResolveHarnessCommand(target.Harness); err == nil {
 		target.HarnessCmd = hcmd
 	}
+	target.LocalMux = store.LocalMux()
 	if err := hrun.PopulateTargetProxy(store, &target, proxyOverride); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)

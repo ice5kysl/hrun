@@ -3,22 +3,43 @@ package hrun
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"net/http"
 	"os/exec"
+	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 )
 
+const (
+	SessionStatusWaiting = "waiting"
+	SessionStatusRunning = "running"
+	SessionStatusIdle    = "idle"
+	SessionStatusUnknown = "unknown"
+)
+
 type LiveSession struct {
-	SessionName string `json:"sessionName"`
-	ProjectID   int64  `json:"projectId"`
-	ProjectSlug string `json:"projectSlug"`
-	ProjectName string `json:"projectName"`
-	HostID      int64  `json:"hostId"`
-	HostName    string `json:"hostName"`
-	Harness     string `json:"harness"`
-	Mux         string `json:"mux"` // "tmux" | "screen"
+	SessionName  string   `json:"sessionName"`
+	ProjectID    int64    `json:"projectId"`
+	ProjectSlug  string   `json:"projectSlug"`
+	ProjectName  string   `json:"projectName"`
+	HostID       int64    `json:"hostId"`
+	HostName     string   `json:"hostName"`
+	Harness      string   `json:"harness"`
+	Mux          string   `json:"mux"` // "tmux" | "screen"
+	Status       string   `json:"status,omitempty"`
+	StatusReason string   `json:"statusReason,omitempty"`
+	CanInteract  bool     `json:"canInteract"`
+	TailLines    []string `json:"tailLines,omitempty"`
+	IdleSeconds  int      `json:"idleSeconds,omitempty"`
+	UpdatedAt    string   `json:"updatedAt,omitempty"`
+	Attached     bool     `json:"attached,omitempty"`
+	CreatedUnix  int64    `json:"createdUnix,omitempty"`
 }
 
 type SessionProbeHost struct {
@@ -27,16 +48,54 @@ type SessionProbeHost struct {
 	Kind      string `json:"kind"`
 	Reachable bool   `json:"reachable"`
 	LiveCount int    `json:"liveCount"`
+	LatencyMs int64  `json:"latencyMs,omitempty"`
 }
 
 type SessionRadarResult struct {
-	Sessions []LiveSession      `json:"sessions"`
-	Hosts    []SessionProbeHost `json:"hosts"`
+	Sessions     []LiveSession      `json:"sessions"`
+	Hosts        []SessionProbeHost `json:"hosts"`
+	WaitingCount int                `json:"waitingCount"`
+	RunningCount int                `json:"runningCount"`
+	IdleCount    int                `json:"idleCount"`
+	Captured     bool               `json:"captured"`
+	ProbedAt     string             `json:"probedAt"`
+}
+
+type SessionProbeOptions struct {
+	ProbeRemote  bool
+	Capture      bool
+	CaptureLines int
+}
+
+type SessionInputRequest struct {
+	HostID      int64  `json:"hostId"`
+	SessionName string `json:"sessionName"`
+	Action      string `json:"action"` // optional preset: yes|no|enter|esc|ctrl-c|up|down|tab|1|2|3
+	Text        string `json:"text"`   // optional literal text
+	Enter       *bool  `json:"enter"`  // defaults to true when text is non-empty
 }
 
 type rawMuxSession struct {
-	name string
-	mux  string
+	name        string
+	mux         string
+	attached    bool
+	createdUnix int64
+	rawPane     string
+}
+
+var (
+	validHRunSessionNameRe = regexp.MustCompile(`^hrun-[A-Za-z0-9_-]{1,120}$`)
+	ansiOSCRe              = regexp.MustCompile(`\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)`)
+	ansiCSIRe              = regexp.MustCompile(`\x1b\[[0-9;?]*[ -/]*[@-~]`)
+	ansiSingleRe           = regexp.MustCompile(`\x1b[@-Z\\-_]`)
+)
+
+// ValidateHRunSessionName ensures only HRun-managed session names can be targeted for input/kill.
+func ValidateHRunSessionName(name string) error {
+	if !validHRunSessionNameRe.MatchString(name) {
+		return NewAPIError(http.StatusBadRequest, "仅允许操作 HRun 托管的会话（hrun-*）")
+	}
+	return nil
 }
 
 func parseMuxSessionOutput(raw string) []rawMuxSession {
@@ -47,8 +106,8 @@ func parseMuxSessionOutput(raw string) []rawMuxSession {
 		if line == "" {
 			continue
 		}
-		parts := strings.SplitN(line, "\t", 2)
-		if len(parts) != 2 {
+		parts := strings.SplitN(line, "\t", 4)
+		if len(parts) < 2 {
 			continue
 		}
 		mux := strings.TrimSpace(parts[0])
@@ -61,15 +120,87 @@ func parseMuxSessionOutput(raw string) []rawMuxSession {
 			continue
 		}
 		seen[key] = true
-		out = append(out, rawMuxSession{name: name, mux: mux})
+		rs := rawMuxSession{name: name, mux: mux}
+		if len(parts) >= 3 {
+			rs.attached = strings.TrimSpace(parts[2]) != "" && strings.TrimSpace(parts[2]) != "0"
+		}
+		if len(parts) >= 4 {
+			rs.createdUnix, _ = strconv.ParseInt(strings.TrimSpace(parts[3]), 10, 64)
+		}
+		out = append(out, rs)
+	}
+	return out
+}
+
+const (
+	captureTmuxBeginMarker = "<<<HRUN_TMUX_BEGIN>>>"
+	captureTmuxEndMarker   = "<<<HRUN_TMUX_END>>>"
+	captureScreenMarker    = "<<<HRUN_SCREEN>>>"
+)
+
+func parseCapturedMuxOutput(raw string) []rawMuxSession {
+	seen := map[string]bool{}
+	out := []rawMuxSession{}
+	lines := strings.Split(raw, "\n")
+	var current *rawMuxSession
+	var buf []string
+	for _, line := range lines {
+		trimmed := strings.TrimRight(line, "\r")
+		if current != nil {
+			if trimmed == captureTmuxEndMarker {
+				current.rawPane = strings.Join(buf, "\n")
+				key := current.mux + "|" + current.name
+				if !seen[key] {
+					seen[key] = true
+					out = append(out, *current)
+				}
+				current = nil
+				buf = nil
+				continue
+			}
+			buf = append(buf, trimmed)
+			continue
+		}
+		if strings.HasPrefix(trimmed, captureTmuxBeginMarker+"\t") {
+			parts := strings.Split(trimmed, "\t")
+			if len(parts) >= 2 && strings.HasPrefix(parts[1], "hrun-") {
+				rs := rawMuxSession{name: parts[1], mux: "tmux"}
+				if len(parts) >= 3 {
+					rs.attached = parts[2] != "" && parts[2] != "0"
+				}
+				if len(parts) >= 4 {
+					rs.createdUnix, _ = strconv.ParseInt(parts[3], 10, 64)
+				}
+				current = &rs
+				buf = []string{}
+			}
+			continue
+		}
+		if strings.HasPrefix(trimmed, captureScreenMarker+"\t") {
+			name := strings.TrimSpace(strings.TrimPrefix(trimmed, captureScreenMarker+"\t"))
+			if strings.HasPrefix(name, "hrun-") {
+				key := "screen|" + name
+				if !seen[key] {
+					seen[key] = true
+					out = append(out, rawMuxSession{name: name, mux: "screen"})
+				}
+			}
+		}
+	}
+	if current != nil {
+		current.rawPane = strings.Join(buf, "\n")
+		key := current.mux + "|" + current.name
+		if !seen[key] {
+			out = append(out, *current)
+		}
 	}
 	return out
 }
 
 const probeMuxShellScript = `PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 if command -v tmux >/dev/null 2>&1; then
-  tmux -L hrun list-sessions -F '#{session_name}' 2>/dev/null | while IFS= read -r s; do
-    [ -n "$s" ] && printf 'tmux\t%s\n' "$s"
+  tmux -L hrun list-sessions -F '#{session_name}	#{session_attached}	#{session_created}' 2>/dev/null | while IFS= read -r line; do
+    [ -n "$line" ] && printf 'tmux\t%s\n' "$line"
   done
 fi
 if command -v screen >/dev/null 2>&1; then
@@ -79,35 +210,342 @@ if command -v screen >/dev/null 2>&1; then
 fi
 `
 
-func probeHostLiveSessions(ctx context.Context, host Host) ([]rawMuxSession, bool) {
-	tctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+func buildCaptureMuxScript(lines int) string {
+	if lines <= 0 {
+		lines = 36
+	}
+	if lines > 80 {
+		lines = 80
+	}
+	return fmt.Sprintf(`PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+if command -v tmux >/dev/null 2>&1; then
+  tmux -L hrun list-sessions -F '#{session_name}	#{session_attached}	#{session_created}' 2>/dev/null | while IFS='	' read -r s att crt; do
+    case "$s" in
+      hrun-*)
+        printf '%s\t%%s\t%%s\t%%s\n' "$s" "$att" "$crt"
+        tmux -L hrun capture-pane -p -J -t "$s" -S -%d 2>/dev/null || true
+        printf '\n%s\n'
+        ;;
+    esac
+  done
+fi
+if command -v screen >/dev/null 2>&1; then
+  screen -ls 2>/dev/null | sed -n 's/^[[:space:]]*[0-9][0-9]*\.\([^[:space:]]*\).*/\1/p' | while IFS= read -r s; do
+    case "$s" in
+      hrun-*) printf '%s\t%%s\n' "$s" ;;
+    esac
+  done
+fi
+`, captureTmuxBeginMarker, lines, captureTmuxEndMarker, captureScreenMarker)
+}
+
+// CleanTerminalPane strips ANSI escape codes and trims trailing blank lines from a captured tmux pane.
+func CleanTerminalPane(raw string, maxLines int) []string {
+	if maxLines <= 0 {
+		maxLines = 36
+	}
+	cleaned := ansiOSCRe.ReplaceAllString(raw, "")
+	cleaned = ansiCSIRe.ReplaceAllString(cleaned, "")
+	cleaned = ansiSingleRe.ReplaceAllString(cleaned, "")
+	cleaned = strings.ReplaceAll(cleaned, "\r", "")
+
+	rawLines := strings.Split(cleaned, "\n")
+	lines := make([]string, 0, len(rawLines))
+	for _, l := range rawLines {
+		// Remove non-printable control chars except tab.
+		var sb strings.Builder
+		for _, r := range l {
+			if r == '\t' || r >= 32 {
+				sb.WriteRune(r)
+			}
+		}
+		lines = append(lines, strings.TrimRight(sb.String(), " \t"))
+	}
+	for len(lines) > 0 && strings.TrimSpace(lines[len(lines)-1]) == "" {
+		lines = lines[:len(lines)-1]
+	}
+	for len(lines) > 0 && strings.TrimSpace(lines[0]) == "" {
+		lines = lines[1:]
+	}
+	if len(lines) > maxLines {
+		lines = lines[len(lines)-maxLines:]
+	}
+	return lines
+}
+
+type paneWatchRecord struct {
+	hash      string
+	changedAt time.Time
+	seenAt    time.Time
+}
+
+type paneWatchCache struct {
+	mu      sync.Mutex
+	records map[string]paneWatchRecord
+}
+
+var globalPaneWatch = &paneWatchCache{
+	records: map[string]paneWatchRecord{},
+}
+
+func (c *paneWatchCache) observe(key string, contentHash string, now time.Time) (changed bool, idleSec int, firstSeen bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if len(c.records) > 256 {
+		cutoff := now.Add(-30 * time.Minute)
+		for k, rec := range c.records {
+			if rec.seenAt.Before(cutoff) {
+				delete(c.records, k)
+			}
+		}
+	}
+	rec, ok := c.records[key]
+	if !ok {
+		c.records[key] = paneWatchRecord{hash: contentHash, changedAt: now, seenAt: now}
+		return false, 0, true
+	}
+	if rec.hash != contentHash {
+		c.records[key] = paneWatchRecord{hash: contentHash, changedAt: now, seenAt: now}
+		return true, 0, false
+	}
+	rec.seenAt = now
+	c.records[key] = rec
+	sec := int(now.Sub(rec.changedAt).Seconds())
+	if sec < 0 {
+		sec = 0
+	}
+	return false, sec, false
+}
+
+var (
+	waitingStrongTokens = []string{
+		"do you want to",
+		"would you like to",
+		"allow once",
+		"allow always",
+		"allow for this session",
+		"allow this tool",
+		"approve this",
+		"approve?",
+		"permission required",
+		"needs approval",
+		"waiting for approval",
+		"waiting for confirmation",
+		"waiting for user",
+		"waiting for input",
+		"esc to cancel",
+		"enter to confirm",
+		"press enter to continue",
+		"press enter",
+		"hit enter",
+		"proceed?",
+		"continue?",
+		"confirm?",
+		"[y/n]",
+		"(y/n)",
+		"[yes/no]",
+		"(yes/no)",
+		"select an option",
+		"choose an option",
+		"1. yes",
+		"❯ 1.",
+		"› 1.",
+		"❯ yes",
+		"› yes",
+	}
+	runningActiveTokens = []string{
+		"esc to interrupt",
+		"ctrl+c to cancel",
+		"ctrl+c to interrupt",
+		"thinking...",
+		"thinking…",
+		"working...",
+		"working…",
+		"running tool",
+		"executing",
+		"searching...",
+		"searching…",
+		"reading file",
+		"editing file",
+		"generating...",
+		"generating…",
+		"compacting",
+		"analyzing...",
+		"analyzing…",
+		"pondering",
+	}
+	spinnerRunes = []rune{'⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'}
+	idlePromptRe = regexp.MustCompile(`^(?:[>❯›$%#]|>>>|\([a-zA-Z0-9._-]+\)\s*[$%#>]|\S+[$%#])\s*$`)
+)
+
+func truncateHint(s string, maxRunes int) string {
+	s = strings.TrimSpace(s)
+	runes := []rune(s)
+	if len(runes) <= maxRunes {
+		return s
+	}
+	return string(runes[:maxRunes-1]) + "…"
+}
+
+func nonEmptyTail(lines []string, limit int) []string {
+	out := []string{}
+	for i := len(lines) - 1; i >= 0 && len(out) < limit; i-- {
+		t := strings.TrimSpace(lines[i])
+		if t == "" {
+			continue
+		}
+		out = append(out, t)
+	}
+	// reverse to chronological order
+	for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
+		out[i], out[j] = out[j], out[i]
+	}
+	return out
+}
+
+// AnalyzeSessionPane classifies a cleaned terminal pane into waiting | running | idle with a short human-readable reason.
+func AnalyzeSessionPane(hostID int64, sessionName string, lines []string, now time.Time) (status, reason string, idleSec int) {
+	tail := nonEmptyTail(lines, 10)
+	h := sha256.Sum256([]byte(strings.Join(tail, "\n")))
+	key := fmt.Sprintf("%d|%s", hostID, sessionName)
+	changed, idleSec, firstSeen := globalPaneWatch.observe(key, hex.EncodeToString(h[:]), now)
+
+	if len(tail) == 0 {
+		return SessionStatusIdle, "", idleSec
+	}
+
+	// 1. Check explicit waiting-for-confirmation / interactive approval prompts in the last 10 non-empty lines.
+	for i := len(tail) - 1; i >= 0; i-- {
+		line := tail[i]
+		lower := strings.ToLower(line)
+		for _, tok := range waitingStrongTokens {
+			if strings.Contains(lower, tok) {
+				hint := line
+				// If matched line is a generic footer like "Esc to cancel", look slightly above for the question line.
+				if (strings.Contains(lower, "esc to cancel") || strings.Contains(lower, "enter to confirm")) && i > 0 {
+					for j := i - 1; j >= 0 && j >= i-4; j-- {
+						cand := strings.TrimSpace(tail[j])
+						if strings.HasSuffix(cand, "?") || strings.Contains(strings.ToLower(cand), "allow") || strings.Contains(strings.ToLower(cand), "want to") || strings.Contains(strings.ToLower(cand), "approve") {
+							hint = cand
+							break
+						}
+					}
+				}
+				return SessionStatusWaiting, truncateHint(hint, 90), idleSec
+			}
+		}
+	}
+
+	// 2. Check active running/streaming indicators in the last 6 non-empty lines.
+	recent := tail
+	if len(recent) > 6 {
+		recent = recent[len(recent)-6:]
+	}
+	for i := len(recent) - 1; i >= 0; i-- {
+		line := recent[i]
+		lower := strings.ToLower(line)
+		for _, r := range spinnerRunes {
+			if strings.ContainsRune(line, r) {
+				return SessionStatusRunning, truncateHint(line, 90), idleSec
+			}
+		}
+		for _, tok := range runningActiveTokens {
+			if strings.Contains(lower, tok) {
+				return SessionStatusRunning, truncateHint(line, 90), idleSec
+			}
+		}
+	}
+
+	// 3. If output changed since the previous poll, treat as actively running.
+	if changed {
+		return SessionStatusRunning, truncateHint(tail[len(tail)-1], 90), 0
+	}
+
+	// 4. Check explicit idle input prompts in the last 4 non-empty lines.
+	lastFew := tail
+	if len(lastFew) > 4 {
+		lastFew = lastFew[len(lastFew)-4:]
+	}
+	for i := len(lastFew) - 1; i >= 0; i-- {
+		line := lastFew[i]
+		lower := strings.ToLower(line)
+		if idlePromptRe.MatchString(line) ||
+			strings.Contains(lower, "ask anything") ||
+			strings.Contains(lower, "type a message") ||
+			strings.Contains(lower, "send a message") ||
+			strings.Contains(lower, "try \"") {
+			return SessionStatusIdle, truncateHint(line, 90), idleSec
+		}
+	}
+
+	// 5. Fallback heuristic: recently active (< 6s since last change, and not first unseen snapshot) -> running; else idle.
+	if !firstSeen && idleSec < 6 {
+		return SessionStatusRunning, truncateHint(tail[len(tail)-1], 90), idleSec
+	}
+	return SessionStatusIdle, truncateHint(tail[len(tail)-1], 90), idleSec
+}
+
+func probeHostLiveSessions(ctx context.Context, host Host, opts SessionProbeOptions) ([]rawMuxSession, bool, int64) {
+	started := time.Now()
+	timeout := 5 * time.Second
+	if opts.Capture {
+		timeout = 7 * time.Second
+	}
+	tctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
+
+	script := probeMuxShellScript
+	if opts.Capture {
+		script = buildCaptureMuxScript(opts.CaptureLines)
+	}
 	var cmd *exec.Cmd
 	if host.Kind == HostKindLocal {
-		cmd = exec.CommandContext(tctx, "/bin/sh", "-c", probeMuxShellScript)
+		cmd = exec.CommandContext(tctx, "/bin/sh", "-c", script)
 	} else {
-		sshArgs := []string{"-o", "BatchMode=yes", "-o", "ConnectTimeout=4"}
-		sshArgs = append(sshArgs, host.SSHCommonArgs()...)
-		sshArgs = append(sshArgs, host.SSHTarget(), "/bin/sh -c "+ShellQuote(probeMuxShellScript))
+		sshArgs := host.SSHBatchArgs(4)
+		sshArgs = append(sshArgs, host.SSHTarget(), "/bin/sh -c "+ShellQuote(script))
 		cmd = exec.CommandContext(tctx, "ssh", sshArgs...)
 	}
 	var stdout bytes.Buffer
 	cmd.Stdout = &stdout
 	if err := cmd.Run(); err != nil && host.Kind != HostKindLocal {
-		return nil, false
+		return nil, false, time.Since(started).Milliseconds()
 	}
-	return parseMuxSessionOutput(stdout.String()), true
+	latency := time.Since(started).Milliseconds()
+	if opts.Capture {
+		return parseCapturedMuxOutput(stdout.String()), true, latency
+	}
+	return parseMuxSessionOutput(stdout.String()), true, latency
+}
+
+func sessionStatusRank(status string) int {
+	switch status {
+	case SessionStatusWaiting:
+		return 0
+	case SessionStatusRunning:
+		return 1
+	case SessionStatusIdle:
+		return 2
+	default:
+		return 3
+	}
 }
 
 // ProbeLiveSessions checks Local Mac and SSH hosts in parallel for active HRun tmux/screen sessions.
-// Set probeRemote=false in offline/unit tests to skip SSH calls.
 func ProbeLiveSessions(ctx context.Context, store *Store, probeRemote bool) (SessionRadarResult, error) {
+	return ProbeLiveSessionsWithOptions(ctx, store, SessionProbeOptions{ProbeRemote: probeRemote})
+}
+
+// ProbeLiveSessionsWithOptions checks active HRun sessions and optionally captures terminal panes + detects status.
+func ProbeLiveSessionsWithOptions(ctx context.Context, store *Store, opts SessionProbeOptions) (SessionRadarResult, error) {
 	snap, err := store.Snapshot()
 	if err != nil {
 		return SessionRadarResult{}, err
 	}
+	if opts.Capture && opts.CaptureLines <= 0 {
+		opts.CaptureLines = 36
+	}
 
-	// Precompute SessionName(project.Slug, harness) -> (project, harness) lookup for exact matching.
 	type sessMatch struct {
 		project Project
 		harness string
@@ -123,10 +561,12 @@ func ProbeLiveSessions(ctx context.Context, store *Store, probeRemote bool) (Ses
 		status   SessionProbeHost
 		sessions []LiveSession
 	}
+	now := time.Now()
+	nowRFC := now.Format(time.RFC3339)
 	results := make([]hostResult, len(snap.Hosts))
 	var wg sync.WaitGroup
 	for i, host := range snap.Hosts {
-		if host.Kind != HostKindLocal && !probeRemote {
+		if host.Kind != HostKindLocal && !opts.ProbeRemote {
 			results[i] = hostResult{
 				status: SessionProbeHost{
 					HostID: host.ID, HostName: host.Name, Kind: host.Kind, Reachable: false,
@@ -137,21 +577,49 @@ func ProbeLiveSessions(ctx context.Context, store *Store, probeRemote bool) (Ses
 		wg.Add(1)
 		go func(idx int, h Host) {
 			defer wg.Done()
-			raws, ok := probeHostLiveSessions(ctx, h)
+			raws, ok, latency := probeHostLiveSessions(ctx, h, opts)
 			matched := []LiveSession{}
 			for _, rs := range raws {
-				if m, found := matchMap[rs.name]; found {
-					matched = append(matched, LiveSession{
-						SessionName: rs.name,
-						ProjectID:   m.project.ID,
-						ProjectSlug: m.project.Slug,
-						ProjectName: m.project.Name,
-						HostID:      h.ID,
-						HostName:    h.Name,
-						Harness:     m.harness,
-						Mux:         rs.mux,
-					})
+				ls := LiveSession{
+					SessionName: rs.name,
+					HostID:      h.ID,
+					HostName:    h.Name,
+					Mux:         rs.mux,
+					CanInteract: rs.mux == "tmux",
+					Attached:    rs.attached,
+					CreatedUnix: rs.createdUnix,
+					UpdatedAt:   nowRFC,
 				}
+				if m, found := matchMap[rs.name]; found {
+					ls.ProjectID = m.project.ID
+					ls.ProjectSlug = m.project.Slug
+					ls.ProjectName = m.project.Name
+					ls.Harness = m.harness
+				} else {
+					// Surface ad-hoc or renamed hrun-* sessions too so nothing is hidden in the cockpit.
+					trimmed := strings.TrimPrefix(rs.name, "hrun-")
+					ls.ProjectSlug = trimmed
+					ls.ProjectName = trimmed
+					if dash := strings.LastIndex(trimmed, "-"); dash > 0 && dash < len(trimmed)-1 {
+						ls.ProjectSlug = trimmed[:dash]
+						ls.ProjectName = trimmed[:dash]
+						ls.Harness = trimmed[dash+1:]
+					}
+				}
+				if opts.Capture {
+					if rs.mux == "tmux" {
+						lines := CleanTerminalPane(rs.rawPane, opts.CaptureLines)
+						ls.TailLines = lines
+						st, reason, idleSec := AnalyzeSessionPane(h.ID, rs.name, lines, now)
+						ls.Status = st
+						ls.StatusReason = reason
+						ls.IdleSeconds = idleSec
+					} else {
+						ls.Status = SessionStatusUnknown
+						ls.StatusReason = "screen 会话不支持无侵入抓屏，建议切回终端或安装 tmux"
+					}
+				}
+				matched = append(matched, ls)
 			}
 			results[idx] = hostResult{
 				status: SessionProbeHost{
@@ -160,6 +628,7 @@ func ProbeLiveSessions(ctx context.Context, store *Store, probeRemote bool) (Ses
 					Kind:      h.Kind,
 					Reachable: ok,
 					LiveCount: len(matched),
+					LatencyMs: latency,
 				},
 				sessions: matched,
 			}
@@ -170,16 +639,164 @@ func ProbeLiveSessions(ctx context.Context, store *Store, probeRemote bool) (Ses
 	out := SessionRadarResult{
 		Sessions: []LiveSession{},
 		Hosts:    make([]SessionProbeHost, 0, len(results)),
+		Captured: opts.Capture,
+		ProbedAt: nowRFC,
 	}
 	for _, r := range results {
 		out.Hosts = append(out.Hosts, r.status)
-		out.Sessions = append(out.Sessions, r.sessions...)
+		for _, s := range r.sessions {
+			switch s.Status {
+			case SessionStatusWaiting:
+				out.WaitingCount++
+			case SessionStatusRunning:
+				out.RunningCount++
+			case SessionStatusIdle:
+				out.IdleCount++
+			}
+			out.Sessions = append(out.Sessions, s)
+		}
 	}
 	sort.Slice(out.Sessions, func(i, j int) bool {
+		if opts.Capture {
+			ri, rj := sessionStatusRank(out.Sessions[i].Status), sessionStatusRank(out.Sessions[j].Status)
+			if ri != rj {
+				return ri < rj
+			}
+		}
 		if out.Sessions[i].HostName != out.Sessions[j].HostName {
 			return out.Sessions[i].HostName < out.Sessions[j].HostName
 		}
 		return out.Sessions[i].ProjectSlug < out.Sessions[j].ProjectSlug
 	})
 	return out, nil
+}
+
+func buildSessionInputScript(sessionName, action, text string, sendEnter bool) (string, error) {
+	if err := ValidateHRunSessionName(sessionName); err != nil {
+		return "", err
+	}
+	action = strings.ToLower(strings.TrimSpace(action))
+	if len(text) > 2000 {
+		return "", NewAPIError(http.StatusBadRequest, "单次发送内容不能超过 2000 字节")
+	}
+	if strings.ContainsRune(text, 0) {
+		return "", NewAPIError(http.StatusBadRequest, "发送内容包含非法空字节")
+	}
+	if action == "" && text == "" {
+		return "", NewAPIError(http.StatusBadRequest, "请提供快捷动作或输入内容")
+	}
+
+	qSess := ShellQuote(sessionName)
+	cmds := []string{
+		`PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"`,
+		fmt.Sprintf(`tmux -L hrun has-session -t %s 2>/dev/null || { echo '会话不存在或已结束' >&2; exit 44; }`, qSess),
+	}
+
+	if action != "" {
+		switch action {
+		case "yes":
+			cmds = append(cmds,
+				fmt.Sprintf(`tmux -L hrun send-keys -t %s -l -- 'y'`, qSess),
+				fmt.Sprintf(`tmux -L hrun send-keys -t %s Enter`, qSess),
+			)
+		case "no":
+			cmds = append(cmds,
+				fmt.Sprintf(`tmux -L hrun send-keys -t %s -l -- 'n'`, qSess),
+				fmt.Sprintf(`tmux -L hrun send-keys -t %s Enter`, qSess),
+			)
+		case "enter":
+			cmds = append(cmds, fmt.Sprintf(`tmux -L hrun send-keys -t %s Enter`, qSess))
+		case "esc":
+			cmds = append(cmds, fmt.Sprintf(`tmux -L hrun send-keys -t %s Escape`, qSess))
+		case "ctrl-c":
+			cmds = append(cmds, fmt.Sprintf(`tmux -L hrun send-keys -t %s C-c`, qSess))
+		case "up":
+			cmds = append(cmds, fmt.Sprintf(`tmux -L hrun send-keys -t %s Up`, qSess))
+		case "down":
+			cmds = append(cmds, fmt.Sprintf(`tmux -L hrun send-keys -t %s Down`, qSess))
+		case "tab":
+			cmds = append(cmds, fmt.Sprintf(`tmux -L hrun send-keys -t %s Tab`, qSess))
+		case "1", "2", "3", "4":
+			cmds = append(cmds,
+				fmt.Sprintf(`tmux -L hrun send-keys -t %s -l -- %s`, qSess, ShellQuote(action)),
+				fmt.Sprintf(`tmux -L hrun send-keys -t %s Enter`, qSess),
+			)
+		default:
+			return "", NewAPIError(http.StatusBadRequest, "不支持的快捷动作："+action)
+		}
+	}
+
+	if text != "" {
+		// Normalize CRLF -> LF; send literal text safely without tmux key parsing.
+		cleanText := strings.ReplaceAll(text, "\r\n", "\n")
+		cleanText = strings.ReplaceAll(cleanText, "\r", "\n")
+		cmds = append(cmds, fmt.Sprintf(`tmux -L hrun send-keys -t %s -l -- %s`, qSess, ShellQuote(cleanText)))
+		if sendEnter {
+			cmds = append(cmds, fmt.Sprintf(`tmux -L hrun send-keys -t %s Enter`, qSess))
+		}
+	}
+
+	return strings.Join(cmds, " && "), nil
+}
+
+func runSessionHostScript(ctx context.Context, host Host, script string) (string, error) {
+	tctx, cancel := context.WithTimeout(ctx, 6*time.Second)
+	defer cancel()
+	var cmd *exec.Cmd
+	if host.Kind == HostKindLocal {
+		cmd = exec.CommandContext(tctx, "/bin/sh", "-c", script)
+	} else {
+		sshArgs := host.SSHBatchArgs(4)
+		sshArgs = append(sshArgs, host.SSHTarget(), "/bin/sh -c "+ShellQuote(script))
+		cmd = exec.CommandContext(tctx, "ssh", sshArgs...)
+	}
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil {
+		msg := strings.TrimSpace(stderr.String())
+		if msg == "" {
+			msg = err.Error()
+		}
+		if strings.Contains(msg, "会话不存在") {
+			return "", NewAPIError(http.StatusNotFound, msg)
+		}
+		return "", NewAPIError(http.StatusBadGateway, "执行会话操作失败："+msg)
+	}
+	return stdout.String(), nil
+}
+
+// SendSessionInput sends a safe preset key or literal text input to an HRun-managed tmux session.
+func SendSessionInput(ctx context.Context, store *Store, req SessionInputRequest) error {
+	host, err := store.GetHost(req.HostID)
+	if err != nil {
+		return err
+	}
+	sendEnter := true
+	if req.Enter != nil {
+		sendEnter = *req.Enter
+	}
+	script, err := buildSessionInputScript(req.SessionName, req.Action, req.Text, sendEnter)
+	if err != nil {
+		return err
+	}
+	_, err = runSessionHostScript(ctx, host, script)
+	return err
+}
+
+// KillLiveSession terminates an HRun-managed tmux session cleanly.
+func KillLiveSession(ctx context.Context, store *Store, hostID int64, sessionName string) error {
+	if err := ValidateHRunSessionName(sessionName); err != nil {
+		return err
+	}
+	host, err := store.GetHost(hostID)
+	if err != nil {
+		return err
+	}
+	script := fmt.Sprintf(
+		`PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"; tmux -L hrun kill-session -t %s`,
+		ShellQuote(sessionName),
+	)
+	_, err = runSessionHostScript(ctx, host, script)
+	return err
 }

@@ -3,6 +3,16 @@
 All notable changes to **HRun** are documented in this file.
 We follow [Semantic Versioning](https://semver.org/) and keep release pacing calm and deliberate.
 
+## [v2.4.0] - 2026-12-02
+
+### Added
+- **Live Sessions Cockpit (`/sessions`, shortcut `L`)**: Centralized live monitoring wall for all HRun-managed `tmux` sessions across Local Mac and remote SSH hosts. Captures terminal output in parallel (`GET /api/sessions?capture=1&lines=36`), automatically classifies sessions into **Waiting for Input** (pinned to top with highlighted approval line & opt-in browser desktop notifications), **Running**, and **Idle**, with auto-refresh that pauses when hidden.
+- **Safe Web Quick Reply & Session Controls (`POST /api/sessions/input`, `POST /api/sessions/kill`)**: 1-click preset keys (`Yes`, `No`, `Enter`, `1`, `2`, `Esc`, `Ctrl+C`) and literal text replies (`tmux send-keys -l`) strictly scoped to `hrun-*` sessions, plus 1-click native terminal reattach and session termination.
+- **SSH ControlMaster Connection Multiplexing**: Enabled automatic 5-minute `ControlMaster` socket reuse across non-interactive SSH probes, file browser operations, and session captures (~15ms latency with zero remote daemon; disable via `HRUN_SSH_MULTIPLEX=0`).
+- **Optional Local Mac `tmux` Mode (`PUT /api/settings/local-mux`)**: Toggle Local Mac sessions between `direct` (default) and `tmux` (`tmux -L hrun`) in `/settings` or `/sessions` so local AI sessions can also be monitored and replied to from the `/sessions` cockpit.
+
+---
+
 ## [v2.3.0] - 2026-12-02
 
 ### Added

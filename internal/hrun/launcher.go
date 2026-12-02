@@ -26,6 +26,32 @@ type LaunchTarget struct {
 	ProxyProfile      *ProxyProfile  // used when ProxyMode == "profile"
 	AutoProxyProfiles []ProxyProfile // ordered candidates for ProxyMode == "auto"
 	ProxyFlagOverride string         // optional CLI flag to forward ("none", "auto", or profile name)
+	LocalMux          string         // "direct" (default) | "tmux" (optional local tmux -L hrun for /sessions cockpit)
+}
+
+// DetectLocalTmux checks if tmux is available on the local machine (including Homebrew paths).
+func DetectLocalTmux() bool {
+	if _, err := exec.LookPath("tmux"); err == nil {
+		return true
+	}
+	for _, candidate := range []string{"/opt/homebrew/bin/tmux", "/usr/local/bin/tmux"} {
+		if fi, err := os.Stat(candidate); err == nil && !fi.IsDir() {
+			return true
+		}
+	}
+	return false
+}
+
+func resolveLocalTmuxBin() string {
+	if p, err := exec.LookPath("tmux"); err == nil {
+		return p
+	}
+	for _, candidate := range []string{"/opt/homebrew/bin/tmux", "/usr/local/bin/tmux"} {
+		if fi, err := os.Stat(candidate); err == nil && !fi.IsDir() {
+			return candidate
+		}
+	}
+	return ""
 }
 
 func HarnessCommand(harness string) ([]string, error) {
@@ -447,6 +473,21 @@ func RunSession(target LaunchTarget) error {
 			})
 		}
 		SetTabTitle(TabTitle(target))
+		localMux := strings.ToLower(strings.TrimSpace(os.Getenv("HRUN_LOCAL_MUX")))
+		if localMux == "" {
+			localMux = strings.ToLower(strings.TrimSpace(target.LocalMux))
+		}
+		if localMux == "tmux" {
+			if tmuxBin := resolveLocalTmuxBin(); tmuxBin != "" {
+				sessionName := SessionName(target.ProjectSlug, target.Harness)
+				confPath := filepath.Join(os.TempDir(), fmt.Sprintf(".hrun-tmux-%d.conf", os.Getuid()))
+				_ = os.WriteFile(confPath, []byte(hrunTmuxConfContent), 0o600)
+				fmt.Printf("本机启动（tmux 可监控） %s · %s · %s\n", target.Path, target.Harness, proxyLabel)
+				tmuxArgs := []string{"tmux", "-L", "hrun", "-f", confPath, "new-session", "-A", "-s", sessionName, "-c", target.Path}
+				tmuxArgs = append(tmuxArgs, cmdParts...)
+				return syscall.Exec(tmuxBin, tmuxArgs, env)
+			}
+		}
 		fmt.Printf("本机启动 %s · %s · %s\n", target.Path, target.Harness, proxyLabel)
 		return syscall.Exec(binary, cmdParts, env)
 	}

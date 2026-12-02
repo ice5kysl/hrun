@@ -262,8 +262,7 @@ for d in "$root"/*; do
 done
 `, ShellQuote(root))
 
-	sshArgs := []string{"-o", "BatchMode=yes", "-o", "ConnectTimeout=8"}
-	sshArgs = append(sshArgs, host.SSHCommonArgs()...)
+	sshArgs := host.SSHBatchArgs(8)
 	sshArgs = append(sshArgs, host.SSHTarget(), "/bin/sh -c "+ShellQuote(script))
 	cmd := exec.CommandContext(ctx, "ssh", sshArgs...)
 	var stdout, stderr bytes.Buffer
@@ -340,8 +339,7 @@ for p in json.load(sys.stdin):
         else:
             print("1\t" + p)
 `
-	sshArgs := []string{"-o", "BatchMode=yes", "-o", "ConnectTimeout=8"}
-	sshArgs = append(sshArgs, host.SSHCommonArgs()...)
+	sshArgs := host.SSHBatchArgs(8)
 	sshArgs = append(sshArgs, host.SSHTarget(), "python3 -c "+ShellQuote(pyScript))
 	cmd := exec.CommandContext(ctx, "ssh", sshArgs...)
 	cmd.Stdin = bytes.NewReader(payload)

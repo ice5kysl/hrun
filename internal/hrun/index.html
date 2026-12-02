@@ -2727,6 +2727,181 @@
     .dialog-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 10px; }
     .confirm-message { margin: 0 0 18px; font-size: 13px; color: var(--text-secondary); line-height: 1.6; }
 
+    /* Live Sessions Cockpit (/sessions) - v2.4.0 */
+    .sess-shell { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+    .sess-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+    }
+    .sess-bar-left, .sess-bar-right { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .sess-kpi-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 29px;
+      padding: 0 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface-head);
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 520;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .sess-kpi-pill:hover { border-color: var(--border-default); color: var(--text-primary); }
+    .sess-kpi-pill.active { border-color: var(--accent-bd); background: var(--accent-soft); color: var(--accent); }
+    .sess-kpi-pill.is-waiting { border-color: rgba(245, 158, 11, 0.45); background: rgba(245, 158, 11, 0.12); color: #b45309; }
+    [data-theme="dark"] .sess-kpi-pill.is-waiting { color: #fbbf24; }
+    .sess-kpi-pill.is-waiting.active { box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.2); }
+    .sess-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+    .sess-dot.waiting { background: #f59e0b; box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.26); animation: livePulse 1.6s ease-in-out infinite; }
+    .sess-dot.running { background: #28cc18; box-shadow: 0 0 0 3px rgba(40, 204, 24, 0.22); animation: livePulse 2s ease-in-out infinite; }
+    .sess-dot.idle { background: var(--text-quaternary); }
+    .sess-dot.unknown { background: #64748b; }
+    .sess-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .sess-card {
+      border-radius: 12px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    .sess-card.is-waiting {
+      border-color: rgba(245, 158, 11, 0.55);
+      box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.16), 0 8px 24px rgba(245, 158, 11, 0.08);
+    }
+    .sess-card-head {
+      padding: 11px 13px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1px solid var(--border-subtle);
+      background: var(--bg-surface-head);
+    }
+    .sess-card-title-wrap { display: flex; align-items: center; gap: 7px; min-width: 0; flex-wrap: wrap; }
+    .sess-card-proj {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+      background: transparent;
+      border: 0;
+      padding: 0;
+      cursor: pointer;
+      max-width: 220px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .sess-card-proj:hover { color: var(--accent); text-decoration: underline; }
+    .sess-card-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+    .sess-alert-bar {
+      padding: 8px 13px;
+      background: rgba(245, 158, 11, 0.12);
+      border-bottom: 1px solid rgba(245, 158, 11, 0.25);
+      color: #92400e;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-family: var(--font-mono);
+      overflow: hidden;
+    }
+    [data-theme="dark"] .sess-alert-bar { color: #fcd34d; background: rgba(245, 158, 11, 0.14); }
+    .sess-alert-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+    .sess-term {
+      background: #0b0d10;
+      color: #d6dde6;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.48;
+      padding: 10px 12px;
+      margin: 0;
+      height: 220px;
+      overflow-y: auto;
+      overflow-x: auto;
+      white-space: pre;
+      tab-size: 4;
+    }
+    .sess-term.expanded { height: 390px; }
+    .sess-term-empty { color: #64748b; font-style: italic; white-space: normal; }
+    .sess-dock {
+      padding: 9px 12px 11px;
+      border-top: 1px solid var(--border-subtle);
+      background: var(--bg-surface-head);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .sess-keys { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; justify-content: space-between; }
+    .sess-keys-left { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+    .sess-key-btn {
+      height: 24px;
+      padding: 0 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border-default);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 540;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+    .sess-key-btn:hover { border-color: var(--accent-bd); color: var(--text-primary); background: var(--bg-hover); }
+    .sess-key-btn.is-yes { border-color: rgba(40, 204, 24, 0.4); color: #1ea812; background: rgba(40, 204, 24, 0.08); }
+    [data-theme="dark"] .sess-key-btn.is-yes { color: #54e846; }
+    .sess-key-btn.is-danger:hover { border-color: rgba(239, 68, 68, 0.45); color: #ef4444; }
+    .sess-reply-form { display: flex; align-items: center; gap: 6px; }
+    .sess-reply-input {
+      flex: 1;
+      min-width: 0;
+      height: 30px;
+      padding: 0 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border-default);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      font-size: 12px;
+      font-family: var(--font-mono);
+      outline: none;
+    }
+    .sess-reply-input:focus { border-color: var(--accent-bd); box-shadow: 0 0 0 2px var(--accent-soft); }
+    .sess-host-strip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 11.5px;
+      color: var(--text-tertiary);
+      padding: 0 2px;
+    }
+    .nav-count.is-waiting {
+      background: rgba(245, 158, 11, 0.18);
+      color: #b45309;
+      font-weight: 650;
+    }
+    [data-theme="dark"] .nav-count.is-waiting { color: #fbbf24; }
+    .nav-count.is-live {
+      background: rgba(40, 204, 24, 0.14);
+      color: #1ea812;
+      font-weight: 600;
+    }
+    [data-theme="dark"] .nav-count.is-live { color: #54e846; }
+    @media (max-width: 1020px) {
+      .sess-grid { grid-template-columns: 1fr; }
+    }
+
     /* Toast */
     .toast {
       position: fixed;
@@ -2795,7 +2970,7 @@
             </span>
             <span class="brand-title">HRun</span>
           </button>
-          <button class="status-pulse" id="brand-version" type="button" data-i18n-title="nav.changelog" title="更新日志">v2.3.0</button>
+          <button class="status-pulse" id="brand-version" type="button" data-i18n-title="nav.changelog" title="更新日志">v2.4.0</button>
         </div>
 
         <div class="nav-group">
@@ -2806,6 +2981,13 @@
               <span class="nav-item-text" data-i18n="nav.projects">全部项目</span>
             </span>
             <span class="nav-count" id="count-all">–</span>
+          </button>
+          <button class="nav-item" id="nav-sessions" type="button">
+            <span class="nav-item-main">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="1.8" y="2.6" width="12.4" height="10.8" rx="2" stroke="currentColor" stroke-width="1.3"/><path d="M4.6 6.4l2.2 1.8-2.2 1.8M8.4 10h2.8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span class="nav-item-text" data-i18n="nav.sessions">活跃会话</span>
+            </span>
+            <span class="nav-count" id="count-sessions">0</span>
           </button>
           <button class="nav-item" id="nav-groups" type="button">
             <span class="nav-item-main">
@@ -2927,6 +3109,7 @@
       <main class="content">
         <div class="mobile-nav">
           <button class="chip" id="mobile-projects" type="button" data-i18n="mobile.projects">项目</button>
+          <button class="chip" id="mobile-sessions" type="button" data-i18n="nav.sessions">活跃会话</button>
           <button class="chip" id="mobile-groups" type="button" data-i18n="nav.groups">分组</button>
           <button class="chip" id="mobile-tags" type="button" data-i18n="nav.tags">标签</button>
           <button class="chip" id="mobile-hosts" type="button" data-i18n="nav.hosts">端与机器</button>
@@ -2955,6 +3138,11 @@
             <div class="filter-chips" id="active-chips"></div>
           </div>
           <div id="projects-container" aria-live="polite"></div>
+        </section>
+
+        <!-- Live Sessions Cockpit View -->
+        <section id="sessions-view" hidden>
+          <div id="sessions-content"></div>
         </section>
 
         <!-- Groups Management View -->
@@ -3586,6 +3774,7 @@
         "nav.runtime": "运行环境",
         "nav.system": "系统",
         "nav.projects": "全部项目",
+        "nav.sessions": "活跃会话",
         "nav.hosts": "端与机器",
         "nav.scan": "目录扫描导入",
         "nav.analytics": "数据分析",
@@ -3632,6 +3821,53 @@
         "live.probing": "探测中…",
         "live.attachTip": "点击直接重连 {host} · {harness} ({mux})",
         "live.toastFound": "探测到 {count} 个活跃会话",
+        "sessions.count": "{count} 个活跃",
+        "sessions.waitingCount": "{count} 个待确认",
+        "sessions.filterAll": "全部",
+        "sessions.filterWaiting": "等待确认",
+        "sessions.filterRunning": "运行中",
+        "sessions.filterIdle": "空闲",
+        "sessions.allHosts": "全部主机",
+        "sessions.autoRefresh": "4s 自动刷新",
+        "sessions.notify": "确认提醒",
+        "sessions.notifyOn": "提醒已开",
+        "sessions.refreshNow": "立即刷新",
+        "sessions.refreshing": "刷新中…",
+        "sessions.statusWaiting": "等待人工确认",
+        "sessions.statusRunning": "运行中",
+        "sessions.statusIdle": "空闲就绪",
+        "sessions.statusUnknown": "无法抓屏",
+        "sessions.reattach": "切回终端",
+        "sessions.kill": "结束会话",
+        "sessions.killConfirmTitle": "结束后台会话",
+        "sessions.killConfirmMsg": "确定结束 {host} 上的会话「{session}」？正在运行的 Agent 进程将被终止。",
+        "sessions.killed": "已结束会话 {session}",
+        "sessions.sent": "已发送到 {session}",
+        "sessions.replyPlaceholder": "输入快捷回复或指令，按回车发送到该会话…",
+        "sessions.send": "发送",
+        "sessions.expand": "展开完整输出",
+        "sessions.collapse": "收起",
+        "sessions.attached": "终端已附着",
+        "sessions.idleFor": "静止 {sec}s",
+        "sessions.emptyTitle": "当前没有可监控的活跃会话",
+        "sessions.emptySub": "通过 HRun 在远端 SSH 主机启动的会话（tmux -L hrun）会自动出现在这里，支持实时抓屏、等待确认高亮与网页快捷回复。",
+        "sessions.localTmuxTipTitle": "想同时监控本机 Mac 的 AI 会话？",
+        "sessions.localTmuxTipSub": "开启「本机 tmux 可监控模式」后，你在本机 Mac 启动的 Agent 也会自动接入此监控墙（随时可在设置中切回直启）。",
+        "sessions.enableLocalTmux": "一键开启本机 tmux 监控",
+        "sessions.localTmuxMissing": "本机未检测到 tmux（可执行 brew install tmux 安装）",
+        "sessions.goProjects": "前往全部项目启动 →",
+        "sessions.notifyTitle": "HRun · 会话等待人工确认",
+        "sessions.notifyBody": "{project} ({host})：{reason}",
+        "sessions.notifyDenied": "浏览器未授予系统通知权限，请在浏览器设置中允许通知",
+        "settings.muxTitle": "会话监控与 SSH 加速",
+        "settings.muxSub": "配置本机启动模式与 SSH ControlMaster 连接复用",
+        "settings.localMuxLabel": "本机启动模式",
+        "settings.localMuxDirect": "直启（Direct · 默认）",
+        "settings.localMuxTmux": "tmux 可监控（接入 /sessions）",
+        "settings.localMuxSaved": "本机启动模式已切换为 {mode}",
+        "settings.sshMuxLabel": "SSH 连接复用",
+        "settings.sshMuxOn": "已开启 ControlMaster（5 分钟长连接复用，延迟 ~15ms；设 HRUN_SSH_MULTIPLEX=0 可关闭）",
+        "settings.sshMuxOff": "已通过环境变量 HRUN_SSH_MULTIPLEX=0 关闭",
         "live.toastNone": "当前未检测到运行中的 HRun 会话",
         "files.syncCtx": "推送上下文",
         "files.syncCtxTip": "将该非 Git 文件/目录推送到另一端（{host}）",
@@ -4295,6 +4531,7 @@
         "nav.runtime": "Runtime",
         "nav.system": "System",
         "nav.projects": "All Projects",
+        "nav.sessions": "Live Sessions",
         "nav.hosts": "Endpoints",
         "nav.scan": "Scan & Import",
         "nav.analytics": "Analytics",
@@ -4341,6 +4578,53 @@
         "live.probing": "Probing…",
         "live.attachTip": "Click to reattach {host} · {harness} ({mux})",
         "live.toastFound": "Found {count} live session(s)",
+        "sessions.count": "{count} live",
+        "sessions.waitingCount": "{count} waiting",
+        "sessions.filterAll": "All",
+        "sessions.filterWaiting": "Waiting",
+        "sessions.filterRunning": "Running",
+        "sessions.filterIdle": "Idle",
+        "sessions.allHosts": "All hosts",
+        "sessions.autoRefresh": "Auto 4s",
+        "sessions.notify": "Alerts",
+        "sessions.notifyOn": "Alerts On",
+        "sessions.refreshNow": "Refresh",
+        "sessions.refreshing": "Probing…",
+        "sessions.statusWaiting": "Waiting for Input",
+        "sessions.statusRunning": "Running",
+        "sessions.statusIdle": "Idle",
+        "sessions.statusUnknown": "No Capture",
+        "sessions.reattach": "Terminal",
+        "sessions.kill": "Kill",
+        "sessions.killConfirmTitle": "Terminate Live Session",
+        "sessions.killConfirmMsg": "Kill tmux session \"{session}\" on {host}? The running agent process will exit.",
+        "sessions.killed": "Killed session {session}",
+        "sessions.sent": "Sent to {session}",
+        "sessions.replyPlaceholder": "Type a quick reply or instruction and press Enter…",
+        "sessions.send": "Send",
+        "sessions.expand": "Expand",
+        "sessions.collapse": "Collapse",
+        "sessions.attached": "Attached",
+        "sessions.idleFor": "Idle {sec}s",
+        "sessions.emptyTitle": "No live sessions detected",
+        "sessions.emptySub": "Remote SSH sessions launched via HRun (tmux -L hrun) appear here automatically with live pane previews, approval alerts, and quick reply.",
+        "sessions.localTmuxTipTitle": "Want to monitor Local Mac sessions here too?",
+        "sessions.localTmuxTipSub": "Enable Local tmux mode so sessions started on Local Mac also show up in this cockpit (you can switch back to direct launch anytime in Settings).",
+        "sessions.enableLocalTmux": "Enable Local tmux Mode",
+        "sessions.localTmuxMissing": "tmux not found locally (install via brew install tmux)",
+        "sessions.goProjects": "Go to Projects →",
+        "sessions.notifyTitle": "HRun · Session Needs Attention",
+        "sessions.notifyBody": "{project} ({host}): {reason}",
+        "sessions.notifyDenied": "Browser notification permission was denied",
+        "settings.muxTitle": "Session Cockpit & SSH Multiplexing",
+        "settings.muxSub": "Configure Local Mac tmux mode and SSH ControlMaster reuse",
+        "settings.localMuxLabel": "Local Launch Mode",
+        "settings.localMuxDirect": "Direct (Default)",
+        "settings.localMuxTmux": "tmux Monitored (/sessions)",
+        "settings.localMuxSaved": "Local launch mode set to {mode}",
+        "settings.sshMuxLabel": "SSH Multiplexing",
+        "settings.sshMuxOn": "ControlMaster enabled (5 min socket reuse, ~15ms probes; set HRUN_SSH_MULTIPLEX=0 to disable)",
+        "settings.sshMuxOff": "Disabled via HRUN_SSH_MULTIPLEX=0",
         "live.toastNone": "No active HRun sessions detected right now",
         "files.syncCtx": "Push Context",
         "files.syncCtxTip": "Push this file/folder to another host ({host})",
@@ -5030,8 +5314,21 @@
       smartGroupBuckets: [],
       databaseFile: "",
       defaultHarness: "agy",
-      version: "v2.1.0",
-      view: "projects", // "projects" | "groups" | "tags" | "hosts" | "harnesses" | "analytics" | "about"
+      localMux: "direct",
+      hasLocalTmux: false,
+      sshMultiplexEnabled: true,
+      version: "v2.4.0",
+      view: "projects", // "projects" | "sessions" | "groups" | "tags" | "hosts" | "harnesses" | "analytics" | "settings" | "guide" | "changelog" | "about"
+      // Live Sessions Cockpit state
+      sessionsData: null,
+      sessionsLoading: false,
+      sessionsFilterStatus: "all", // "all" | "waiting" | "running" | "idle"
+      sessionsFilterHostId: 0,
+      sessionsAutoRefresh: true,
+      sessionsNotifyEnabled: false,
+      sessionsExpandedKeys: new Set(),
+      sessionsLastWaitingKeys: new Set(),
+      sessionsDraftInputs: {},
       query: "",
       filterGroups: new Set(),     // Set<string> ("<groupId>" | "ungrouped")
       filterTags: new Set(),       // Set<string> (tag names)
@@ -5274,6 +5571,8 @@
       } else if (parts[0] === "scan") {
         state.view = "projects";
         state.pendingDeepLink = { type: "scan" };
+      } else if (parts[0] === "sessions") {
+        state.view = "sessions";
       } else if (parts[0] === "analytics") {
         state.view = "analytics";
       } else if (parts[0] === "settings") {
@@ -5324,6 +5623,8 @@
         path = `/projects/${state.drawerEntityId}`;
       } else if ((state.activeDrawer === "host" || state.activeDrawer === "host-detail") && state.drawerEntityId > 0) {
         path = `/hosts/${state.drawerEntityId}`;
+      } else if (state.view === "sessions") {
+        path = "/sessions";
       } else if (state.view === "groups") {
         path = "/groups";
       } else if (state.view === "tags") {
@@ -5706,6 +6007,144 @@
       return (state.liveSessions || []).filter(s => s.projectId === projectId);
     }
 
+    let sessionsPollTimer = null;
+
+    function sessionCardKey(s) {
+      return `${s.hostId}|${s.sessionName}`;
+    }
+
+    function updateSessionsNavBadge() {
+      const el = document.querySelector("#count-sessions");
+      if (!el) return;
+      const list = state.sessionsData?.sessions || state.liveSessions || [];
+      const waiting = list.filter(s => s.status === "waiting").length;
+      el.classList.toggle("is-waiting", waiting > 0);
+      el.classList.toggle("is-live", waiting === 0 && list.length > 0);
+      el.textContent = waiting > 0 ? `${list.length} · !` : String(list.length);
+    }
+
+    function stopSessionsPoll() {
+      if (sessionsPollTimer) {
+        clearTimeout(sessionsPollTimer);
+        sessionsPollTimer = null;
+      }
+    }
+
+    function scheduleSessionsPoll() {
+      stopSessionsPoll();
+      if (state.view !== "sessions" || !state.sessionsAutoRefresh || document.hidden) return;
+      sessionsPollTimer = setTimeout(() => {
+        if (state.view === "sessions" && state.sessionsAutoRefresh && !document.hidden) {
+          loadSessionsCockpit(true);
+        }
+      }, 4000);
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        stopSessionsPoll();
+      } else if (state.view === "sessions" && state.sessionsAutoRefresh) {
+        loadSessionsCockpit(true);
+      }
+    });
+
+    async function loadSessionsCockpit(silent = false) {
+      if (state.sessionsLoading) return;
+      stopSessionsPoll();
+      state.sessionsLoading = true;
+      if (state.view === "sessions" && !state.sessionsData) renderSessionsView();
+      try {
+        const res = await api("/api/sessions?capture=1&lines=36");
+        const prevWaiting = state.sessionsLastWaitingKeys || new Set();
+        const nextWaiting = new Set();
+        for (const s of (res.sessions || [])) {
+          if (s.status === "waiting") {
+            const k = sessionCardKey(s);
+            nextWaiting.add(k);
+            if (state.sessionsNotifyEnabled && !prevWaiting.has(k) && "Notification" in window && Notification.permission === "granted") {
+              try {
+                const n = new Notification(t("sessions.notifyTitle"), {
+                  body: t("sessions.notifyBody", {
+                    project: s.projectName || s.projectSlug || s.sessionName,
+                    host: s.hostName || "",
+                    reason: s.statusReason || t("sessions.statusWaiting")
+                  }),
+                  tag: "hrun-wait-" + k
+                });
+                n.onclick = () => {
+                  window.focus();
+                  if (state.view !== "sessions") navigateView("sessions");
+                };
+              } catch (_) {}
+            }
+          }
+        }
+        state.sessionsLastWaitingKeys = nextWaiting;
+        state.sessionsData = res;
+        state.liveSessions = res.sessions || [];
+        state.liveProbedOnce = true;
+        updateSessionsNavBadge();
+      } catch (err) {
+        if (!silent) showToast(err.message, true);
+      } finally {
+        state.sessionsLoading = false;
+        if (state.view === "sessions") {
+          renderSessionsView();
+          scheduleSessionsPoll();
+        } else {
+          updateSessionsNavBadge();
+        }
+      }
+    }
+
+    async function sendSessionInput(hostId, sessionName, payload) {
+      try {
+        await api("/api/sessions/input", {
+          method: "POST",
+          body: JSON.stringify({ hostId, sessionName, ...payload })
+        });
+        showToast(t("sessions.sent", { session: sessionName }));
+        setTimeout(() => loadSessionsCockpit(true), 650);
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    async function killLiveSession(hostId, hostName, sessionName) {
+      const ok = await askConfirm(
+        t("sessions.killConfirmTitle"),
+        t("sessions.killConfirmMsg", { host: hostName || "", session: sessionName }),
+        t("sessions.kill")
+      );
+      if (!ok) return;
+      try {
+        await api("/api/sessions/kill", {
+          method: "POST",
+          body: JSON.stringify({ hostId, sessionName })
+        });
+        showToast(t("sessions.killed", { session: sessionName }));
+        await loadSessionsCockpit(true);
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    async function setWorkspaceLocalMux(mode) {
+      try {
+        const res = await api("/api/settings/local-mux", {
+          method: "PUT",
+          body: JSON.stringify({ localMux: mode })
+        });
+        state.localMux = res.localMux || mode;
+        state.hasLocalTmux = Boolean(res.hasLocalTmux);
+        showToast(t("settings.localMuxSaved", { mode: state.localMux }));
+        if (state.view === "settings") renderSettingsView();
+        if (state.view === "sessions") renderSessionsView();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
     async function loadLiveSessions(silent = false) {
       if (state.liveProbing) return;
       state.liveProbing = true;
@@ -5714,6 +6153,7 @@
         const res = await api("/api/sessions");
         state.liveSessions = res.sessions || [];
         state.liveProbedOnce = true;
+        updateSessionsNavBadge();
         if (!silent) {
           showToast(state.liveSessions.length > 0
             ? t("live.toastFound", { count: state.liveSessions.length })
@@ -5831,6 +6271,9 @@
         state.defaultTerminal = snap.defaultTerminal || "auto";
         state.resolvedTerminal = snap.resolvedTerminal || "ghostty";
         state.terminals = snap.terminals || [];
+        state.localMux = snap.localMux || "direct";
+        state.hasLocalTmux = Boolean(snap.hasLocalTmux);
+        state.sshMultiplexEnabled = snap.sshMultiplexEnabled !== false;
         state.hasMum = Boolean(snap.hasMum);
         if (snap.version) state.version = snap.version;
         const brandVerEl = document.querySelector("#brand-version");
@@ -5841,6 +6284,7 @@
         state.loading = false;
         render();
         applyPendingDeepLink();
+        if (state.view === "sessions") loadSessionsCockpit(true);
         if (state.view === "analytics") loadAnalytics(true);
         if (state.view === "harnesses") loadHarnesses(true);
         if (state.activeDrawer === "project-detail" && state.drawerEntityId > 0) {
@@ -8844,6 +9288,21 @@
 
     const CHANGELOG_ENTRIES = [
       {
+        version: "v2.4.0",
+        date: "2026-12-02",
+        title: { zh: "Live Sessions 监控墙、人工确认识别、快捷回复与 SSH ControlMaster 加速", en: "Live Sessions Cockpit, Waiting-Input Detection, Quick Reply & SSH ControlMaster" },
+        summary: {
+          zh: "把所有存活的 AI Agent 会话汇集到一个监控墙：实时抓屏、一眼识别等待确认的会话、网页快捷回复或一键切回真终端，同时通过 SSH ControlMaster 将远端探测加速至 ~15ms。",
+          en: "Monitor all running AI agent terminals in one cockpit with live pane snapshots, waiting-for-input alerts, quick reply via tmux send-keys, and ~15ms multiplexed SSH probes."
+        },
+        changes: [
+          { kind: "added", zh: "新增「活跃会话（/sessions）」集中监控墙（快捷键 L）：并行抓取所有 HRun 托管 tmux 会话的最新终端输出，自动识别「等待人工确认 / 运行中 / 空闲」状态并置顶提醒，支持浏览器桌面通知。", en: "Added Live Sessions Cockpit (/sessions, shortcut L): captures live terminal output from all HRun tmux sessions in parallel, flags Waiting for Input / Running / Idle states, pins waiting sessions to the top, and supports opt-in desktop alerts." },
+          { kind: "added", zh: "支持网页快捷确认与指令回复（POST /api/sessions/input）：一键发送 Yes / No / Enter / 1 / 2 / Esc / Ctrl+C 或任意短指令（安全字面量 tmux send-keys -l），也可一键切回原生终端或结束会话。", en: "Added safe web quick-reply controls (POST /api/sessions/input): 1-click Yes / No / Enter / 1 / 2 / Esc / Ctrl+C or literal text reply via tmux send-keys -l, plus 1-click terminal reattach and session termination." },
+          { kind: "added", zh: "全链路启用 SSH ControlMaster 长连接复用（5 分钟自动回收，支持 HRUN_SSH_MULTIPLEX=0 关闭），将远端会话抓屏、目录浏览与主机体检延迟降至 ~15ms，且远端零安装。", en: "Enabled SSH ControlMaster socket multiplexing across non-interactive SSH probes (5-min auto-persist, disable with HRUN_SSH_MULTIPLEX=0), cutting probe and file-browser latency to ~15ms with zero remote daemon." },
+          { kind: "added", zh: "设置中心新增「本机 tmux 可监控模式（PUT /api/settings/local-mux）」：按需开启后，本机 Mac 启动的 AI 会话也可与远端 SSH 会话一起接入 /sessions 监控墙。", en: "Added optional Local Mac tmux mode in Settings (PUT /api/settings/local-mux) so local sessions can join remote SSH sessions in the /sessions cockpit." }
+        ]
+      },
+      {
         version: "v2.3.0",
         date: "2026-12-02",
         title: { zh: "Live 会话雷达、跨机上下文同步、工作区整理建议与生态联动", en: "Live Session Radar, Cross-Host Context Sync, Workspace Advisor & Ecosystem" },
@@ -9587,6 +10046,197 @@
       `;
     }
 
+    function renderSessionsView() {
+      const container = document.querySelector("#sessions-content");
+      if (!container) return;
+
+      // Preserve active reply input focus & cursor across 4s auto-refresh
+      const activeEl = document.activeElement;
+      const focusedKey = (activeEl && activeEl.classList.contains("sess-reply-input")) ? activeEl.dataset.sessKey : "";
+      const selStart = focusedKey ? activeEl.selectionStart : null;
+      const selEnd = focusedKey ? activeEl.selectionEnd : null;
+
+      const data = state.sessionsData;
+      const all = data?.sessions || [];
+      const hosts = data?.hosts || [];
+      const waitCnt = all.filter(s => s.status === "waiting").length;
+      const runCnt = all.filter(s => s.status === "running").length;
+      const idleCnt = all.filter(s => s.status === "idle" || s.status === "unknown").length;
+
+      const visible = all.filter(s => {
+        if (state.sessionsFilterStatus === "waiting" && s.status !== "waiting") return false;
+        if (state.sessionsFilterStatus === "running" && s.status !== "running") return false;
+        if (state.sessionsFilterStatus === "idle" && s.status !== "idle" && s.status !== "unknown") return false;
+        if (state.sessionsFilterHostId > 0 && s.hostId !== state.sessionsFilterHostId) return false;
+        return true;
+      });
+
+      const statusLabel = st => {
+        if (st === "waiting") return t("sessions.statusWaiting");
+        if (st === "running") return t("sessions.statusRunning");
+        if (st === "idle") return t("sessions.statusIdle");
+        return t("sessions.statusUnknown");
+      };
+
+      const renderCard = s => {
+        const key = sessionCardKey(s);
+        const st = s.status || "idle";
+        const expanded = state.sessionsExpandedKeys.has(key);
+        const lines = Array.isArray(s.tailLines) ? s.tailLines : [];
+        const shownLines = expanded ? lines : lines.slice(-18);
+        const draftVal = state.sessionsDraftInputs[key] || "";
+        const hMeta = HARNESS_META[s.harness] || { color: harnessColor(s.harness || "agy"), full: s.harness || "" };
+        const canReattach = s.projectId > 0;
+        const projLabel = s.projectName || s.projectSlug || s.sessionName;
+
+        return `
+          <article class="sess-card${st === "waiting" ? " is-waiting" : ""}" data-sess-card="${escapeHTML(key)}">
+            <div class="sess-card-head">
+              <div class="sess-card-title-wrap">
+                <span class="sess-dot ${escapeHTML(st)}" title="${escapeHTML(statusLabel(st))}"></span>
+                ${s.projectId > 0
+                  ? `<button class="sess-card-proj" type="button" data-sess-open-proj="${s.projectId}" title="${escapeHTML(projLabel)}">${escapeHTML(projLabel)}</button>`
+                  : `<span class="sess-card-proj" style="cursor:default;">${escapeHTML(projLabel)}</span>`}
+                <span class="tag-pill">${escapeHTML(s.hostName || "")}</span>
+                ${s.harness ? `<span class="tag-pill mono" style="display:inline-flex;align-items:center;gap:4px;"><span class="h-dot" style="background:${escapeHTML(hMeta.color || harnessColor(s.harness))};"></span>${escapeHTML(s.harness)}</span>` : ""}
+                ${s.attached ? `<span class="tag-pill">${escapeHTML(t("sessions.attached"))}</span>` : ""}
+                ${st !== "running" && s.idleSeconds >= 5 ? `<span style="font-size:11px;color:var(--text-quaternary);" class="mono">${escapeHTML(t("sessions.idleFor", { sec: s.idleSeconds }))}</span>` : ""}
+              </div>
+              <div class="sess-card-actions">
+                ${canReattach ? `<button class="btn btn-primary btn-xs" type="button" data-sess-reattach data-proj-id="${s.projectId}" data-host-id="${s.hostId}" data-harness="${escapeHTML(s.harness || "")}">${escapeHTML(t("sessions.reattach"))}</button>` : ""}
+                ${s.canInteract ? `<button class="btn btn-ghost btn-xs" type="button" data-sess-kill data-host-id="${s.hostId}" data-host-name="${escapeHTML(s.hostName || "")}" data-sess-name="${escapeHTML(s.sessionName)}" title="${escapeHTML(t("sessions.kill"))}">×</button>` : ""}
+              </div>
+            </div>
+            ${st === "waiting" ? `
+              <div class="sess-alert-bar">
+                <span style="flex-shrink:0;">⚡</span>
+                <span class="sess-alert-text" title="${escapeHTML(s.statusReason || "")}">${escapeHTML(s.statusReason || t("sessions.statusWaiting"))}</span>
+              </div>
+            ` : ""}
+            <pre class="sess-term${expanded ? " expanded" : ""}" data-sess-term="${escapeHTML(key)}">${shownLines.length > 0
+              ? escapeHTML(shownLines.join("\n"))
+              : `<span class="sess-term-empty">${escapeHTML(s.statusReason || (s.canInteract ? "(no terminal output yet)" : t("sessions.statusUnknown")))}</span>`}</pre>
+            ${s.canInteract ? `
+              <div class="sess-dock">
+                <div class="sess-keys">
+                  <div class="sess-keys-left">
+                    <button class="sess-key-btn is-yes" type="button" data-sess-action="yes" data-host-id="${s.hostId}" data-sess-name="${escapeHTML(s.sessionName)}">Yes (y)</button>
+                    <button class="sess-key-btn" type="button" data-sess-action="no" data-host-id="${s.hostId}" data-sess-name="${escapeHTML(s.sessionName)}">No (n)</button>
+                    <button class="sess-key-btn" type="button" data-sess-action="enter" data-host-id="${s.hostId}" data-sess-name="${escapeHTML(s.sessionName)}">Enter ↵</button>
+                    <button class="sess-key-btn" type="button" data-sess-action="1" data-host-id="${s.hostId}" data-sess-name="${escapeHTML(s.sessionName)}">1</button>
+                    <button class="sess-key-btn" type="button" data-sess-action="2" data-host-id="${s.hostId}" data-sess-name="${escapeHTML(s.sessionName)}">2</button>
+                    <button class="sess-key-btn" type="button" data-sess-action="esc" data-host-id="${s.hostId}" data-sess-name="${escapeHTML(s.sessionName)}">Esc</button>
+                    <button class="sess-key-btn is-danger" type="button" data-sess-action="ctrl-c" data-host-id="${s.hostId}" data-sess-name="${escapeHTML(s.sessionName)}">Ctrl+C</button>
+                  </div>
+                  ${lines.length > 18 ? `<button class="btn btn-ghost btn-xs" type="button" data-sess-toggle-expand="${escapeHTML(key)}">${escapeHTML(expanded ? t("sessions.collapse") : t("sessions.expand"))}</button>` : ""}
+                </div>
+                <form class="sess-reply-form" data-sess-reply-form data-host-id="${s.hostId}" data-sess-name="${escapeHTML(s.sessionName)}" data-sess-key="${escapeHTML(key)}">
+                  <input class="sess-reply-input" type="text" data-sess-key="${escapeHTML(key)}" value="${escapeHTML(draftVal)}" placeholder="${escapeHTML(t("sessions.replyPlaceholder"))}" autocomplete="off" spellcheck="false">
+                  <button class="btn btn-xs" type="submit">${escapeHTML(t("sessions.send"))}</button>
+                </form>
+              </div>
+            ` : ""}
+          </article>
+        `;
+      };
+
+      const hostChips = hosts.map(h => {
+        const ms = h.latencyMs > 0 ? ` · ${h.latencyMs}ms` : "";
+        const dot = h.reachable ? `<span style="color:#28cc18;">●</span>` : `<span style="color:var(--text-quaternary);">○</span>`;
+        return `<span class="tag-pill mono">${dot} ${escapeHTML(h.hostName)} (${h.liveCount})${escapeHTML(ms)}</span>`;
+      }).join("");
+
+      container.innerHTML = `
+        <div class="sess-shell">
+          <div class="sess-bar">
+            <div class="sess-bar-left">
+              <button class="sess-kpi-pill${state.sessionsFilterStatus === "all" ? " active" : ""}" type="button" data-sess-filter="all">
+                <span>${escapeHTML(t("sessions.filterAll"))}</span>
+                <span class="mono">${all.length}</span>
+              </button>
+              <button class="sess-kpi-pill${waitCnt > 0 ? " is-waiting" : ""}${state.sessionsFilterStatus === "waiting" ? " active" : ""}" type="button" data-sess-filter="waiting">
+                <span class="sess-dot waiting" style="${waitCnt === 0 ? "animation:none;box-shadow:none;opacity:.4;" : ""}"></span>
+                <span>${escapeHTML(t("sessions.filterWaiting"))}</span>
+                <span class="mono">${waitCnt}</span>
+              </button>
+              <button class="sess-kpi-pill${state.sessionsFilterStatus === "running" ? " active" : ""}" type="button" data-sess-filter="running">
+                <span class="sess-dot running" style="${runCnt === 0 ? "animation:none;box-shadow:none;opacity:.4;" : ""}"></span>
+                <span>${escapeHTML(t("sessions.filterRunning"))}</span>
+                <span class="mono">${runCnt}</span>
+              </button>
+              <button class="sess-kpi-pill${state.sessionsFilterStatus === "idle" ? " active" : ""}" type="button" data-sess-filter="idle">
+                <span class="sess-dot idle"></span>
+                <span>${escapeHTML(t("sessions.filterIdle"))}</span>
+                <span class="mono">${idleCnt}</span>
+              </button>
+              ${state.hosts.length > 1 ? `
+                <select class="select" id="sess-host-filter" style="height:29px;font-size:12px;padding:0 26px 0 9px;width:auto;">
+                  <option value="0">${escapeHTML(t("sessions.allHosts"))}</option>
+                  ${state.hosts.map(h => `<option value="${h.id}"${state.sessionsFilterHostId === h.id ? " selected" : ""}>${escapeHTML(h.name)}</option>`).join("")}
+                </select>
+              ` : ""}
+            </div>
+            <div class="sess-bar-right">
+              <button class="sess-kpi-pill${state.sessionsAutoRefresh ? " active" : ""}" type="button" data-sess-toggle-auto>
+                <span>${escapeHTML(t("sessions.autoRefresh"))}</span>
+              </button>
+              <button class="sess-kpi-pill${state.sessionsNotifyEnabled ? " active" : ""}" type="button" data-sess-toggle-notify>
+                <span>${escapeHTML(state.sessionsNotifyEnabled ? t("sessions.notifyOn") : t("sessions.notify"))}</span>
+              </button>
+              <button class="btn btn-sm" type="button" data-sess-refresh ${state.sessionsLoading ? "disabled" : ""}>
+                ${escapeHTML(state.sessionsLoading ? t("sessions.refreshing") : t("sessions.refreshNow"))}
+              </button>
+            </div>
+          </div>
+
+          ${hostChips ? `<div class="sess-host-strip">${hostChips}</div>` : ""}
+
+          ${!data && state.sessionsLoading ? `
+            <div class="empty-state" style="padding:48px 20px;">
+              <div style="font-size:13px;color:var(--text-tertiary);">${escapeHTML(t("sessions.refreshing"))}</div>
+            </div>
+          ` : visible.length > 0 ? `
+            <div class="sess-grid">
+              ${visible.map(renderCard).join("")}
+            </div>
+          ` : `
+            <div class="group-panel" style="padding:28px 24px;text-align:center;">
+              <div style="font-size:15px;font-weight:600;color:var(--text-primary);margin-bottom:6px;">${escapeHTML(t("sessions.emptyTitle"))}</div>
+              <div style="font-size:12.5px;color:var(--text-tertiary);max-width:560px;margin:0 auto 16px;line-height:1.6;">${escapeHTML(t("sessions.emptySub"))}</div>
+              <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-bottom:${state.localMux !== "tmux" ? "18px" : "0"};">
+                <button class="btn btn-primary btn-sm" type="button" data-sess-go-projects>${escapeHTML(t("sessions.goProjects"))}</button>
+                <button class="btn btn-sm" type="button" data-sess-refresh>${escapeHTML(t("sessions.refreshNow"))}</button>
+              </div>
+              ${state.localMux !== "tmux" ? `
+                <div style="max-width:560px;margin:0 auto;padding:12px 14px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--bg-surface-head);text-align:left;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+                  <div style="flex:1;min-width:220px;">
+                    <div style="font-size:12.5px;font-weight:600;color:var(--text-primary);margin-bottom:3px;">${escapeHTML(t("sessions.localTmuxTipTitle"))}</div>
+                    <div style="font-size:11.5px;color:var(--text-tertiary);line-height:1.5;">${escapeHTML(state.hasLocalTmux ? t("sessions.localTmuxTipSub") : t("sessions.localTmuxMissing"))}</div>
+                  </div>
+                  ${state.hasLocalTmux ? `<button class="btn btn-sm" type="button" data-set-local-mux="tmux">${escapeHTML(t("sessions.enableLocalTmux"))}</button>` : ""}
+                </div>
+              ` : ""}
+            </div>
+          `}
+        </div>
+      `;
+
+      // Auto-scroll terminal panes to bottom so latest output is visible
+      container.querySelectorAll(".sess-term").forEach(pre => {
+        pre.scrollTop = pre.scrollHeight;
+      });
+      // Restore focus if user was typing a reply when auto-refresh fired
+      if (focusedKey) {
+        const input = container.querySelector(`.sess-reply-input[data-sess-key="${CSS.escape(focusedKey)}"]`);
+        if (input) {
+          input.focus();
+          if (selStart != null && selEnd != null) {
+            try { input.setSelectionRange(selStart, selEnd); } catch (_) {}
+          }
+        }
+      }
+    }
+
     function renderSettingsView() {
       const container = document.querySelector("#settings-content");
       const terms = state.terminals || [];
@@ -9642,6 +10292,35 @@
                   </button>
                 `;
               }).join("")}
+            </div>
+          </div>
+
+          <div class="group-panel">
+            <div class="group-head">
+              <div class="group-title">
+                <span>${escapeHTML(t("settings.muxTitle"))}</span>
+                <span style="font-size:11.5px;color:var(--text-quaternary);font-weight:400;">${escapeHTML(t("settings.muxSub"))}</span>
+              </div>
+              <button class="btn btn-ghost btn-xs" type="button" data-jump-sessions>${escapeHTML(t("nav.sessions"))} →</button>
+            </div>
+            <div class="detail-meta-list" style="border:0;border-radius:0;">
+              <div class="detail-meta-row">
+                <div class="detail-meta-key">${escapeHTML(t("settings.localMuxLabel"))}</div>
+                <div class="detail-meta-val" style="gap:6px;flex-wrap:wrap;">
+                  <button class="term-pill${(state.localMux || "direct") === "direct" ? " active" : ""}" type="button" data-set-local-mux="direct">${escapeHTML(t("settings.localMuxDirect"))}</button>
+                  <button class="term-pill${state.localMux === "tmux" ? " active" : ""}" type="button" data-set-local-mux="tmux" ${!state.hasLocalTmux ? "disabled" : ""}>
+                    <span class="term-pill-dot${state.hasLocalTmux ? " is-installed" : ""}"></span>
+                    <span>${escapeHTML(t("settings.localMuxTmux"))}</span>
+                    ${!state.hasLocalTmux ? `<span style="font-size:10.5px;color:var(--text-quaternary);">(${escapeHTML(t("harnessesPage.notInstalled"))})</span>` : ""}
+                  </button>
+                </div>
+              </div>
+              <div class="detail-meta-row">
+                <div class="detail-meta-key">${escapeHTML(t("settings.sshMuxLabel"))}</div>
+                <div class="detail-meta-val" style="font-size:11.5px;color:var(--text-tertiary);">
+                  ${escapeHTML(state.sshMultiplexEnabled ? t("settings.sshMuxOn") : t("settings.sshMuxOff"))}
+                </div>
+              </div>
             </div>
           </div>
 
@@ -9970,6 +10649,7 @@
       document.querySelector("#count-hosts").textContent = state.hosts.length;
 
       const isProjects = state.view === "projects";
+      const isSessions = state.view === "sessions";
       const isGroups = state.view === "groups";
       const isTags = state.view === "tags";
       const isHosts = state.view === "hosts";
@@ -9981,6 +10661,7 @@
       const isAbout = state.view === "about";
 
       document.querySelector("#nav-all").classList.toggle("active", isProjects);
+      document.querySelector("#nav-sessions").classList.toggle("active", isSessions);
       document.querySelector("#nav-groups").classList.toggle("active", isGroups);
       document.querySelector("#nav-tags").classList.toggle("active", isTags);
       document.querySelector("#nav-hosts").classList.toggle("active", isHosts);
@@ -9992,6 +10673,7 @@
       document.querySelector("#nav-about").classList.toggle("active", isAbout);
 
       document.querySelector("#mobile-projects").classList.toggle("active", isProjects);
+      document.querySelector("#mobile-sessions").classList.toggle("active", isSessions);
       document.querySelector("#mobile-groups").classList.toggle("active", isGroups);
       document.querySelector("#mobile-tags").classList.toggle("active", isTags);
       document.querySelector("#mobile-hosts").classList.toggle("active", isHosts);
@@ -10003,6 +10685,7 @@
       document.querySelector("#mobile-about").classList.toggle("active", isAbout);
 
       document.querySelector("#projects-view").hidden = !isProjects;
+      document.querySelector("#sessions-view").hidden = !isSessions;
       document.querySelector("#groups-view").hidden = !isGroups;
       document.querySelector("#tags-view").hidden = !isTags;
       document.querySelector("#hosts-view").hidden = !isHosts;
@@ -10013,9 +10696,20 @@
       document.querySelector("#changelog-view").hidden = !isChangelog;
       document.querySelector("#about-view").hidden = !isAbout;
       document.querySelector("#search-wrap").style.visibility = isProjects ? "visible" : "hidden";
+      updateSessionsNavBadge();
 
       const titleEl = document.querySelector("#view-title");
       const countEl = document.querySelector("#view-count");
+      if (isSessions) {
+        titleEl.textContent = t("nav.sessions");
+        const sList = state.sessionsData?.sessions || state.liveSessions || [];
+        const wCnt = sList.filter(s => s.status === "waiting").length;
+        countEl.textContent = wCnt > 0
+          ? t("sessions.waitingCount", { count: wCnt })
+          : t("sessions.count", { count: sList.length });
+        renderSessionsView();
+        return;
+      }
       if (isGroups) {
         titleEl.textContent = t("nav.groups");
         countEl.textContent = t("groupsPage.count", { count: state.groups.length });
@@ -10910,6 +11604,11 @@
       }
       syncURL();
       render();
+      if (view === "sessions") {
+        loadSessionsCockpit(true);
+      } else {
+        stopSessionsPoll();
+      }
       if (view === "analytics") loadAnalytics();
       if (view === "harnesses") loadHarnesses();
     }
@@ -10932,6 +11631,7 @@
     document.querySelector("#brand-about-btn").addEventListener("click", () => navigateView("about"));
     document.querySelector("#brand-version").addEventListener("click", () => navigateView("changelog"));
     document.querySelector("#nav-all").addEventListener("click", () => navigateView("projects", { resetFilters: true }));
+    document.querySelector("#nav-sessions").addEventListener("click", () => navigateView("sessions"));
     document.querySelector("#nav-groups").addEventListener("click", () => navigateView("groups"));
     document.querySelector("#nav-tags").addEventListener("click", () => navigateView("tags"));
     document.querySelector("#nav-hosts").addEventListener("click", () => navigateView("hosts"));
@@ -10942,6 +11642,7 @@
     document.querySelector("#nav-changelog").addEventListener("click", () => navigateView("changelog"));
     document.querySelector("#nav-about").addEventListener("click", () => navigateView("about"));
     document.querySelector("#mobile-projects").addEventListener("click", () => navigateView("projects"));
+    document.querySelector("#mobile-sessions").addEventListener("click", () => navigateView("sessions"));
     document.querySelector("#mobile-groups").addEventListener("click", () => navigateView("groups"));
     document.querySelector("#mobile-tags").addEventListener("click", () => navigateView("tags"));
     document.querySelector("#mobile-hosts").addEventListener("click", () => navigateView("hosts"));
@@ -11110,6 +11811,92 @@
       }
       if (event.target.closest("[data-jump-harnesses]")) {
         navigateView("harnesses");
+        return;
+      }
+      if (event.target.closest("[data-jump-sessions]")) {
+        navigateView("sessions");
+        return;
+      }
+      const localMuxBtn = event.target.closest("[data-set-local-mux]");
+      if (localMuxBtn) {
+        setWorkspaceLocalMux(localMuxBtn.dataset.setLocalMux);
+        return;
+      }
+      const sessFilterBtn = event.target.closest("[data-sess-filter]");
+      if (sessFilterBtn) {
+        state.sessionsFilterStatus = sessFilterBtn.dataset.sessFilter || "all";
+        renderSessionsView();
+        return;
+      }
+      if (event.target.closest("[data-sess-refresh]")) {
+        loadSessionsCockpit(false);
+        return;
+      }
+      if (event.target.closest("[data-sess-go-projects]")) {
+        navigateView("projects");
+        return;
+      }
+      if (event.target.closest("[data-sess-toggle-auto]")) {
+        state.sessionsAutoRefresh = !state.sessionsAutoRefresh;
+        renderSessionsView();
+        if (state.sessionsAutoRefresh) scheduleSessionsPoll();
+        else stopSessionsPoll();
+        return;
+      }
+      if (event.target.closest("[data-sess-toggle-notify]")) {
+        if (!state.sessionsNotifyEnabled) {
+          if ("Notification" in window) {
+            if (Notification.permission === "granted") {
+              state.sessionsNotifyEnabled = true;
+            } else if (Notification.permission !== "denied") {
+              const perm = await Notification.requestPermission();
+              if (perm === "granted") state.sessionsNotifyEnabled = true;
+              else showToast(t("sessions.notifyDenied"), true);
+            } else {
+              showToast(t("sessions.notifyDenied"), true);
+            }
+          }
+        } else {
+          state.sessionsNotifyEnabled = false;
+        }
+        renderSessionsView();
+        return;
+      }
+      const sessOpenProj = event.target.closest("[data-sess-open-proj]");
+      if (sessOpenProj) {
+        const pid = Number(sessOpenProj.dataset.sessOpenProj);
+        if (pid > 0) openProjectDetail(pid);
+        return;
+      }
+      const sessReattach = event.target.closest("[data-sess-reattach]");
+      if (sessReattach) {
+        const pid = Number(sessReattach.dataset.projId);
+        const hid = Number(sessReattach.dataset.hostId);
+        const har = sessReattach.dataset.harness || "";
+        if (pid > 0) launchTarget(pid, hid, har);
+        return;
+      }
+      const sessKill = event.target.closest("[data-sess-kill]");
+      if (sessKill) {
+        killLiveSession(Number(sessKill.dataset.hostId), sessKill.dataset.hostName || "", sessKill.dataset.sessName || "");
+        return;
+      }
+      const sessAct = event.target.closest("[data-sess-action]");
+      if (sessAct) {
+        sessAct.disabled = true;
+        try {
+          await sendSessionInput(Number(sessAct.dataset.hostId), sessAct.dataset.sessName || "", { action: sessAct.dataset.sessAction });
+        } finally {
+          sessAct.disabled = false;
+        }
+        return;
+      }
+      const sessExpand = event.target.closest("[data-sess-toggle-expand]");
+      if (sessExpand) {
+        const k = sessExpand.dataset.sessToggleExpand;
+        if (state.sessionsExpandedKeys.has(k)) state.sessionsExpandedKeys.delete(k);
+        else state.sessionsExpandedKeys.add(k);
+        renderSessionsView();
         return;
       }
       const sTheme = event.target.closest("[data-settings-theme]");
@@ -11518,6 +12305,43 @@
     confirmDialog.addEventListener("cancel", e => { e.preventDefault(); finishConfirm(false); });
     confirmDialog.addEventListener("click", e => { if (e.target === confirmDialog) finishConfirm(false); });
 
+    // Live Sessions Cockpit form submit, draft preservation & host filter
+    const sessionsContentEl = document.querySelector("#sessions-content");
+    sessionsContentEl.addEventListener("input", event => {
+      if (event.target.classList.contains("sess-reply-input")) {
+        const k = event.target.dataset.sessKey;
+        if (k) state.sessionsDraftInputs[k] = event.target.value;
+      }
+    });
+    sessionsContentEl.addEventListener("change", event => {
+      if (event.target.id === "sess-host-filter") {
+        state.sessionsFilterHostId = Number(event.target.value) || 0;
+        renderSessionsView();
+      }
+    });
+    sessionsContentEl.addEventListener("submit", async event => {
+      const form = event.target.closest("[data-sess-reply-form]");
+      if (!form) return;
+      event.preventDefault();
+      const input = form.querySelector(".sess-reply-input");
+      const text = (input ? input.value : "").trim();
+      if (!text) return;
+      const hostId = Number(form.dataset.hostId);
+      const sessName = form.dataset.sessName || "";
+      const key = form.dataset.sessKey || "";
+      if (input) input.disabled = true;
+      try {
+        await sendSessionInput(hostId, sessName, { text, enter: true });
+        if (key) state.sessionsDraftInputs[key] = "";
+        if (input) input.value = "";
+      } finally {
+        if (input) {
+          input.disabled = false;
+          input.focus();
+        }
+      }
+    });
+
     // Global Keyboard Shortcuts
     document.addEventListener("keydown", event => {
       if (event.key === "Escape" && state.activeDrawer && !confirmDialog.open) {
@@ -11560,6 +12384,7 @@
         if (k === "t") { event.preventDefault(); cycleTheme(); return; }
         if (k === "n") { event.preventDefault(); openProjectEditor(); return; }
         if (k === "h") { event.preventDefault(); navigateView(state.view === "hosts" ? "projects" : "hosts"); return; }
+        if (k === "l") { event.preventDefault(); navigateView(state.view === "sessions" ? "projects" : "sessions"); return; }
         if (k === "s") { event.preventDefault(); openScanDrawer(); return; }
         if (k === "a") { event.preventDefault(); navigateView(state.view === "analytics" ? "projects" : "analytics"); return; }
         if (event.key === ",") { event.preventDefault(); navigateView(state.view === "settings" ? "projects" : "settings"); return; }

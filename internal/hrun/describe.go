@@ -351,8 +351,7 @@ for d in paths:
             except Exception:
                 pass
 `
-	sshArgs := []string{"-o", "BatchMode=yes", "-o", "ConnectTimeout=8"}
-	sshArgs = append(sshArgs, host.SSHCommonArgs()...)
+	sshArgs := host.SSHBatchArgs(8)
 	remoteCmd := "python3 -c " + ShellQuote(pyScript) + " " + ShellQuote(string(pathsJSON))
 	sshArgs = append(sshArgs, host.SSHTarget(), remoteCmd)
 

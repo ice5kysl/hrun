@@ -397,8 +397,7 @@ func probeRemoteHostHarnesses(ctx context.Context, host Host, commands []string)
 		`for c in ` + strings.Join(quoted, " ") + `; do p=$(command -v "$c" 2>/dev/null || true); printf '%s\t%s\n' "$c" "$p"; done`
 	tctx, cancel := context.WithTimeout(ctx, 6*time.Second)
 	defer cancel()
-	sshArgs := []string{"-o", "BatchMode=yes", "-o", "ConnectTimeout=4"}
-	sshArgs = append(sshArgs, host.SSHCommonArgs()...)
+	sshArgs := host.SSHBatchArgs(4)
 	sshArgs = append(sshArgs, host.SSHTarget(), "/bin/sh -c "+ShellQuote(script))
 	cmd := exec.CommandContext(tctx, "ssh", sshArgs...)
 	var stdout bytes.Buffer
