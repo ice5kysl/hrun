@@ -3371,6 +3371,9 @@
         "harnessForm.save": "保存 Harness",
         "harnessesPage.addCustom": "+ 自定义 Harness",
         "harnessesPage.cmdArgs": "启动命令",
+        "harnessesPage.hosts": "各端状态",
+        "harnessesPage.offline": "离线",
+        "harnessesPage.installedOn": "已安装 {installed}/{total} 端",
         "harnessesPage.reset": "恢复预设",
         "harnessesPage.desc.codex": "OpenAI Codex CLI，支持 --full-auto 自动执行编码任务。",
         "harnessesPage.desc.gemini": "Google Gemini CLI，支持 --yolo 终端自治编码。",
@@ -4003,6 +4006,9 @@
         "harnessForm.save": "Save Harness",
         "harnessesPage.addCustom": "+ Custom Harness",
         "harnessesPage.cmdArgs": "Command",
+        "harnessesPage.hosts": "Endpoints",
+        "harnessesPage.offline": "offline",
+        "harnessesPage.installedOn": "Installed {installed}/{total}",
         "harnessesPage.reset": "Reset Preset",
         "harnessesPage.desc.codex": "OpenAI Codex CLI with --full-auto autonomous coding support.",
         "harnessesPage.desc.gemini": "Google Gemini CLI with --yolo terminal agent execution.",
@@ -5425,7 +5431,7 @@
       state.harnessesLoading = true;
       if (state.view === "harnesses") renderHarnessesView();
       try {
-        const res = await api("/api/harnesses");
+        const res = await api("/api/harnesses?remote=1");
         state.harnessesInfo = res.harnesses || [];
         if (res.defaultHarness) state.defaultHarness = res.defaultHarness;
         if (res.terminals) state.terminals = res.terminals;
@@ -8981,9 +8987,21 @@
         <div class="domain-grid">
           ${items.map(h => {
             const isDef = h.id === state.defaultHarness;
-            const statusPill = h.installed
-              ? `<span class="tag-pill tag-create">✓ ${escapeHTML(t("harnessesPage.installed"))}</span>`
+            const hostStatuses = Array.isArray(h.hostStatuses) ? h.hostStatuses : [];
+            const installedHostCount = hostStatuses.filter(s => s.installed).length;
+            const anyInstalled = hostStatuses.length > 0 ? installedHostCount > 0 : Boolean(h.installed);
+            const statusPill = anyInstalled
+              ? `<span class="tag-pill tag-create">✓ ${escapeHTML(hostStatuses.length > 1 ? t("harnessesPage.installedOn", { installed: installedHostCount, total: hostStatuses.length }) : t("harnessesPage.installed"))}</span>`
               : `<span class="tag-pill">${escapeHTML(t("harnessesPage.notInstalled"))}</span>`;
+            const hostPillsHTML = hostStatuses.map(s => {
+              if (!s.reachable) {
+                return `<span class="tag-pill" style="opacity:0.5;border-style:dashed;" title="${escapeHTML(s.hostName)}">${escapeHTML(s.hostName)} (${escapeHTML(t("harnessesPage.offline"))})</span>`;
+              }
+              if (s.installed) {
+                return `<span class="tag-pill tag-create" title="${escapeHTML(s.binaryPath || s.hostName)}">${escapeHTML(s.hostName)} ✓</span>`;
+              }
+              return `<span class="tag-pill" style="opacity:0.55;" title="${escapeHTML(s.hostName)}">${escapeHTML(s.hostName)} ✕</span>`;
+            }).join(" ");
             const cliExample = `hrun <slug> -a ${h.id}`;
             const fullCmd = [h.command || h.id, ...(h.args || [])].join(" ");
             return `
@@ -9013,6 +9031,11 @@
                     </div>
                   </div>
                   <div class="detail-meta-list">
+                    ${hostStatuses.length > 0 ? `
+                    <div class="detail-meta-row" style="grid-template-columns:76px 1fr;padding:7px 10px;">
+                      <div class="detail-meta-key">${escapeHTML(t("harnessesPage.hosts"))}</div>
+                      <div class="detail-meta-val" style="flex-wrap:wrap;gap:5px;">${hostPillsHTML}</div>
+                    </div>` : ""}
                     <div class="detail-meta-row" style="grid-template-columns:76px 1fr;padding:7px 10px;">
                       <div class="detail-meta-key">${escapeHTML(t("harnessesPage.cmdArgs"))}</div>
                       <div class="detail-meta-val mono" style="font-size:11.5px;overflow-wrap:anywhere;">${escapeHTML(fullCmd)}</div>

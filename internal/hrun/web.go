@@ -1238,15 +1238,16 @@ func (a *WebApp) handleHarnesses(w http.ResponseWriter, r *http.Request) {
 	}
 	switch r.Method {
 	case http.MethodGet:
-		a.mu.Lock()
-		items, err := InspectHarnesses(r.Context(), a.store)
-		defaultHarness := a.store.DefaultHarness()
-		defaultTerminal := a.store.DefaultTerminal()
-		a.mu.Unlock()
+		probeRemote := r.URL.Query().Get("remote") == "1"
+		items, err := InspectHarnessesWithRemote(r.Context(), a.store, probeRemote)
 		if err != nil {
 			writeError(w, err)
 			return
 		}
+		a.mu.Lock()
+		defaultHarness := a.store.DefaultHarness()
+		defaultTerminal := a.store.DefaultTerminal()
+		a.mu.Unlock()
 		terms, resolvedTerm := InspectTerminals(defaultTerminal)
 		writeJSON(w, http.StatusOK, map[string]any{
 			"harnesses":        items,

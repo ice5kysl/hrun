@@ -27,22 +27,32 @@ type HarnessConfig struct {
 	IsCustom  bool     `json:"isCustom"`
 }
 
+type HarnessHostStatus struct {
+	HostID     int64  `json:"hostId"`
+	HostName   string `json:"hostName"`
+	Kind       string `json:"kind"`
+	Installed  bool   `json:"installed"`
+	BinaryPath string `json:"binaryPath,omitempty"`
+	Reachable  bool   `json:"reachable"`
+}
+
 type HarnessInfo struct {
-	ID            string   `json:"id"`
-	Name          string   `json:"name"`
-	Vendor        string   `json:"vendor"`
-	Command       string   `json:"command"`
-	Args          []string `json:"args"`
-	Color         string   `json:"color"`
-	IsBuiltin     bool     `json:"isBuiltin"`
-	IsCustom      bool     `json:"isCustom"`
-	Installed     bool     `json:"installed"`
-	BinaryPath    string   `json:"binaryPath,omitempty"`
-	Version       string   `json:"version,omitempty"`
-	IsDefault     bool     `json:"isDefault"`
-	ProjectCount  int      `json:"projectCount"`
-	OverrideCount int      `json:"overrideCount"`
-	LaunchCount   int      `json:"launchCount"`
+	ID            string              `json:"id"`
+	Name          string              `json:"name"`
+	Vendor        string              `json:"vendor"`
+	Command       string              `json:"command"`
+	Args          []string            `json:"args"`
+	Color         string              `json:"color"`
+	IsBuiltin     bool                `json:"isBuiltin"`
+	IsCustom      bool                `json:"isCustom"`
+	Installed     bool                `json:"installed"`
+	BinaryPath    string              `json:"binaryPath,omitempty"`
+	Version       string              `json:"version,omitempty"`
+	IsDefault     bool                `json:"isDefault"`
+	ProjectCount  int                 `json:"projectCount"`
+	OverrideCount int                 `json:"overrideCount"`
+	LaunchCount   int                 `json:"launchCount"`
+	HostStatuses  []HarnessHostStatus `json:"hostStatuses,omitempty"`
 }
 
 var builtinHarnessPresets = []HarnessConfig{
@@ -364,7 +374,56 @@ func probeHarnessVersion(ctx context.Context, binPath string) string {
 	return ""
 }
 
+// probeRemoteHostHarnesses checks which harness commands exist on a remote SSH host in one lightweight SSH call.
+func probeRemoteHostHarnesses(ctx context.Context, host Host, commands []string) (map[string]string, bool) {
+	found := map[string]string{}
+	if host.Kind == HostKindLocal || len(commands) == 0 {
+		return found, false
+	}
+	var quoted []string
+	seen := map[string]bool{}
+	for _, c := range commands {
+		c = strings.TrimSpace(c)
+		if c == "" || seen[c] {
+			continue
+		}
+		seen[c] = true
+		quoted = append(quoted, ShellQuote(c))
+	}
+	if len(quoted) == 0 {
+		return found, true
+	}
+	script := `PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$HOME/.npm-global/bin:$HOME/.cargo/bin:$PATH"; ` +
+		`for c in ` + strings.Join(quoted, " ") + `; do p=$(command -v "$c" 2>/dev/null || true); printf '%s\t%s\n' "$c" "$p"; done`
+	tctx, cancel := context.WithTimeout(ctx, 6*time.Second)
+	defer cancel()
+	sshArgs := []string{"-o", "BatchMode=yes", "-o", "ConnectTimeout=4"}
+	sshArgs = append(sshArgs, host.SSHCommonArgs()...)
+	sshArgs = append(sshArgs, host.SSHTarget(), "/bin/sh -c "+ShellQuote(script))
+	cmd := exec.CommandContext(tctx, "ssh", sshArgs...)
+	var stdout bytes.Buffer
+	cmd.Stdout = &stdout
+	if err := cmd.Run(); err != nil {
+		return found, false
+	}
+	for _, line := range strings.Split(stdout.String(), "\n") {
+		line = strings.TrimRight(line, "\r")
+		if line == "" {
+			continue
+		}
+		parts := strings.SplitN(line, "\t", 2)
+		if len(parts) == 2 && strings.TrimSpace(parts[1]) != "" {
+			found[parts[0]] = strings.TrimSpace(parts[1])
+		}
+	}
+	return found, true
+}
+
 func InspectHarnesses(ctx context.Context, store *Store) ([]HarnessInfo, error) {
+	return InspectHarnessesWithRemote(ctx, store, false)
+}
+
+func InspectHarnessesWithRemote(ctx context.Context, store *Store, probeRemote bool) ([]HarnessInfo, error) {
 	snap, err := store.Snapshot()
 	if err != nil {
 		return nil, err
@@ -395,6 +454,34 @@ func InspectHarnesses(ctx context.Context, store *Store) ([]HarnessInfo, error) 
 			}
 		}
 		rows.Close()
+	}
+
+	// Probe remote SSH hosts in parallel (1 lightweight SSH call per host) when requested.
+	type remoteProbeRes struct {
+		found     map[string]string
+		reachable bool
+	}
+	remoteResults := map[int64]remoteProbeRes{}
+	var remoteMu sync.Mutex
+	var remoteWG sync.WaitGroup
+	if probeRemote {
+		allCmds := make([]string, 0, len(configs))
+		for _, c := range configs {
+			allCmds = append(allCmds, c.Command)
+		}
+		for _, h := range snap.Hosts {
+			if h.Kind == HostKindLocal {
+				continue
+			}
+			remoteWG.Add(1)
+			go func(host Host) {
+				defer remoteWG.Done()
+				found, ok := probeRemoteHostHarnesses(ctx, host, allCmds)
+				remoteMu.Lock()
+				remoteResults[host.ID] = remoteProbeRes{found: found, reachable: ok}
+				remoteMu.Unlock()
+			}(h)
+		}
 	}
 
 	results := make([]HarnessInfo, len(configs))
@@ -428,5 +515,36 @@ func InspectHarnesses(ctx context.Context, store *Store) ([]HarnessInfo, error) 
 		}(i, item)
 	}
 	wg.Wait()
+	remoteWG.Wait()
+
+	// Attach per-host availability across Local Mac and probed SSH hosts.
+	for i := range results {
+		hInfo := &results[i]
+		statuses := make([]HarnessHostStatus, 0, len(snap.Hosts))
+		for _, host := range snap.Hosts {
+			if host.Kind == HostKindLocal {
+				statuses = append(statuses, HarnessHostStatus{
+					HostID:     host.ID,
+					HostName:   host.Name,
+					Kind:       host.Kind,
+					Installed:  hInfo.BinaryPath != "",
+					BinaryPath: hInfo.BinaryPath,
+					Reachable:  true,
+				})
+			} else if probeRemote {
+				rr := remoteResults[host.ID]
+				rPath := rr.found[hInfo.Command]
+				statuses = append(statuses, HarnessHostStatus{
+					HostID:     host.ID,
+					HostName:   host.Name,
+					Kind:       host.Kind,
+					Installed:  rPath != "",
+					BinaryPath: rPath,
+					Reachable:  rr.reachable,
+				})
+			}
+		}
+		hInfo.HostStatuses = statuses
+	}
 	return results, nil
 }
