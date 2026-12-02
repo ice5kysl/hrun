@@ -373,9 +373,24 @@ func TestProxyProfilesAutoDetectAndRemoteCommand(t *testing.T) {
 	if strings.Contains(cmdNone, "http_proxy=") {
 		t.Fatalf("直连模式不应导出代理：%s", cmdNone)
 	}
-	if !strings.Contains(cmdNone, "xterm-256color") || !strings.Contains(cmdNone, "mouse on") || !strings.Contains(cmdNone, "ti@:te@") {
-		t.Fatalf("远端命令缺少 Ghostty 滚动与快捷键兼容配置：%s", cmdNone)
+	if !strings.Contains(cmdNone, "xterm-256color") ||
+		!strings.Contains(cmdNone, "mouse off") ||
+		!strings.Contains(cmdNone, "smcup@:rmcup@") ||
+		!strings.Contains(cmdNone, "hyperlinks") ||
+		!strings.Contains(cmdNone, "allow-passthrough on") ||
+		!strings.Contains(cmdNone, "source-file") ||
+		!strings.Contains(cmdNone, "ti@:te@") {
+		t.Fatalf("远端命令缺少 Ghostty 原生复制/链接/滚动兼容配置：%s", cmdNone)
 	}
+	t.Setenv("HRUN_TMUX_MOUSE", "1")
+	cmdMouseOn, err := BuildRemoteCommand(remoteTarget)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(cmdMouseOn, "mouse on") || strings.Contains(cmdMouseOn, "smcup@:rmcup@") || !strings.Contains(cmdMouseOn, "clipboard") {
+		t.Fatalf("HRUN_TMUX_MOUSE=1 未切换到 tmux 鼠标模式：%s", cmdMouseOn)
+	}
+	t.Setenv("HRUN_TMUX_MOUSE", "")
 	remoteTarget.ProxyMode = ProxyModeAuto
 	innerAuto, err := buildRemoteInnerCommand(remoteTarget)
 	if err != nil {

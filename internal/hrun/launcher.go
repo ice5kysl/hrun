@@ -336,16 +336,34 @@ func buildRemoteProxySnippet(target LaunchTarget) string {
 }
 
 const (
-	hrunTmuxConfContent = `set -qg default-terminal "xterm-256color"
-set -qas terminal-overrides ",xterm*:Tc"
+	// Default HRun tmux config keeps mouse off + smcup@:rmcup@ so native terminal
+	// selection (drag + Cmd+C), Cmd+Click URL opening, and native scrollback work
+	// identically to a normal Ghostty/iTerm2/Kitty/WezTerm tab.
+	hrunTmuxConfContent = `set -qs default-terminal "xterm-256color"
+set -qs terminal-overrides "xterm*:Tc:smcup@:rmcup@"
+set -qs terminal-features "xterm*:clipboard:ccolour:cstyle:focus:title:hyperlinks:extkeys:RGB"
+set -qg mouse off
+set -qg history-limit 50000
+set -qg status off
+set -qs escape-time 10
+set -qs focus-events on
+set -qs set-clipboard on
+set -qg allow-passthrough on
+set -qs extended-keys on
+`
+	// Opt-in tmux mouse mode (HRUN_TMUX_MOUSE=1): trackpad scrolls tmux's 50k history directly,
+	// OSC 52 copies dragged selection to system clipboard, and Shift+Cmd+Click opens URLs in Ghostty.
+	hrunTmuxConfMouseOn = `set -qs default-terminal "xterm-256color"
+set -qs terminal-overrides "xterm*:Tc"
+set -qs terminal-features "xterm*:clipboard:ccolour:cstyle:focus:title:hyperlinks:extkeys:RGB"
 set -qg mouse on
 set -qg history-limit 50000
 set -qg status off
-set -qg escape-time 10
-set -qg focus-events on
-set -qg set-clipboard on
+set -qs escape-time 10
+set -qs focus-events on
+set -qs set-clipboard on
+set -qg allow-passthrough on
 set -qs extended-keys on
-set -qas terminal-features ",xterm*:extkeys"
 `
 	hrunScreenRCContent = `defutf8 on
 term xterm-256color
@@ -355,6 +373,22 @@ defscrollback 50000
 altscreen off
 `
 )
+
+func tmuxMouseEnabled() bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("HRUN_TMUX_MOUSE"))) {
+	case "1", "true", "on", "yes":
+		return true
+	default:
+		return false
+	}
+}
+
+func hrunTmuxConf() string {
+	if tmuxMouseEnabled() {
+		return hrunTmuxConfMouseOn
+	}
+	return hrunTmuxConfContent
+}
 
 func buildRemoteInnerCommand(target LaunchTarget) (string, error) {
 	cmdParts, err := targetCommandParts(target)
@@ -380,7 +414,8 @@ func buildRemoteInnerCommand(target LaunchTarget) (string, error) {
 	tmuxShellCmd := fmt.Sprintf(`RSH="${SHELL:-/bin/zsh}"; [ -x "$RSH" ] || RSH=/bin/sh; exec "$RSH" -lc %s`, ShellQuote(sessionCmd))
 
 	// Ensure remote TERM is valid (falls back to xterm-256color if remote lacks xterm-ghostty terminfo),
-	// then prefer tmux (mouse trackpad scroll + extended keys + 50k scrollback, isolated -L hrun socket)
+	// then prefer tmux (native selection/Cmd+Click/scrollback via mouse off + smcup@:rmcup@ by default,
+	// or HRUN_TMUX_MOUSE=1 for tmux mouse scroll + OSC 52 clipboard, isolated -L hrun socket)
 	// and fall back to screen with ti@:te@ + altscreen off so Ghostty native scroll & Cmd+Backspace work.
 	return fmt.Sprintf(
 		`PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"; `+
@@ -392,6 +427,7 @@ func buildRemoteInnerCommand(target LaunchTarget) (string, error) {
 			`if [ "$MUX" != "screen" ] && command -v tmux >/dev/null 2>&1; then `+
 			`  TCFG="/tmp/.hrun-tmux-$(id -u).conf"; `+
 			`  printf '%%s' %s > "$TCFG"; `+
+			`  tmux -L hrun source-file "$TCFG" >/dev/null 2>&1 || true; `+
 			`  exec tmux -L hrun -f "$TCFG" new-session -A -s %s %s; `+
 			`fi; `+
 			`if command -v screen >/dev/null 2>&1; then `+
@@ -404,7 +440,7 @@ func buildRemoteInnerCommand(target LaunchTarget) (string, error) {
 		target.Harness,
 		muxInit,
 		ShellQuote(sessionCmd),
-		ShellQuote(hrunTmuxConfContent),
+		ShellQuote(hrunTmuxConf()),
 		ShellQuote(sessionName),
 		ShellQuote(tmuxShellCmd),
 		ShellQuote(hrunScreenRCContent),
@@ -482,7 +518,8 @@ func RunSession(target LaunchTarget) error {
 			if tmuxBin := resolveLocalTmuxBin(); tmuxBin != "" {
 				sessionName := SessionName(target.ProjectSlug, target.Harness)
 				confPath := filepath.Join(os.TempDir(), fmt.Sprintf(".hrun-tmux-%d.conf", os.Getuid()))
-				_ = os.WriteFile(confPath, []byte(hrunTmuxConfContent), 0o600)
+				_ = os.WriteFile(confPath, []byte(hrunTmuxConf()), 0o600)
+				_ = exec.Command(tmuxBin, "-L", "hrun", "source-file", confPath).Run()
 				fmt.Printf("本机启动（tmux 可监控） %s · %s · %s\n", target.Path, target.Harness, proxyLabel)
 				tmuxArgs := []string{"tmux", "-L", "hrun", "-f", confPath, "new-session", "-A", "-s", sessionName, "-c", target.Path}
 				tmuxArgs = append(tmuxArgs, cmdParts...)
