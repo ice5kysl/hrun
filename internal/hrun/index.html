@@ -3066,7 +3066,7 @@
             </span>
             <span class="brand-title">HRun</span>
           </button>
-          <button class="status-pulse" id="brand-version" type="button" data-i18n-title="nav.changelog" title="更新日志">v2.4.0</button>
+          <button class="status-pulse" id="brand-version" type="button" data-i18n-title="nav.changelog" title="更新日志">v2.4.1</button>
         </div>
 
         <div class="nav-group">
@@ -5458,7 +5458,7 @@
       localMux: "direct",
       hasLocalTmux: false,
       sshMultiplexEnabled: true,
-      version: "v2.4.0",
+      version: "v2.4.1",
       view: "projects", // "projects" | "sessions" | "groups" | "tags" | "hosts" | "harnesses" | "analytics" | "settings" | "guide" | "changelog" | "about"
       // Live Sessions Cockpit state
       sessionsData: null,
@@ -9480,6 +9480,20 @@
     }
 
     const CHANGELOG_ENTRIES = [
+      {
+        version: "v2.4.1",
+        date: "2026-12-03",
+        title: { zh: "/sessions 悬浮最大化窗口、暗色一体命令栏与终端列对齐精修", en: "/sessions Floating Maximize Modal, Unified Dark Command Bar & Terminal Alignment" },
+        summary: {
+          zh: "针对真实多机监控手感的一次 UI/UX 精修补丁，让监控墙真正达到原生终端工具的干净与顺手。",
+          en: "Focused UI/UX polish patch for the Live Sessions Cockpit: floating focus modal, unified dark command bar, and crisp pre-formatted column alignment."
+        },
+        changes: [
+          { kind: "added", zh: "新增会话卡片「悬浮最大化窗口」：点右上角 ⛶ 图标或双击终端画面即可浮出居中大窗（完整 50 行输出 + 自动聚焦输入框），按 Esc 或点遮罩瞬间归位。", en: "Added floating maximize modal in /sessions: click the maximize button or double-click any terminal pane to pop out a centered focus window (50 lines + auto-focused input), and press Esc to restore instantly." },
+          { kind: "improved", zh: "重构卡片底部操作区为无缝暗色一体命令栏（❯ 提示符 + 透明输入框 + 极简 ↵ / ^C 微键帽），等待确认操作仅在琥珀提醒条按需出现，最大化浮窗内展开完整快捷按键带。", en: "Redesigned card bottom controls into a unified dark terminal command bar (❯ prompt + borderless input + minimal ↵ / ^C micro-keys), keeping approval actions contextual in the waiting banner and expanding full quick keys inside the maximized view." },
+          { kind: "improved", zh: "终端画布切换为不强制折行的水平滚动模式（white-space: pre + 细暗色滚动条），后端自动扣除公共冗余前导空白（dedent）并收整 68 字符横分割线，彻底还原 TUI 列对齐。", en: "Switched terminal panes to horizontal-scrolling white-space: pre with thin dark scrollbars, common-indent dedent, and 68-char horizontal rule capping for crisp TUI column alignment." }
+        ]
+      },
       {
         version: "v2.4.0",
         date: "2026-12-03",

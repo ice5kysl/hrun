@@ -3,6 +3,15 @@
 All notable changes to **HRun** are documented in this file.
 We follow [Semantic Versioning](https://semver.org/) and keep release pacing calm and deliberate.
 
+## [v2.4.1] - 2026-12-03
+
+### Improved
+- **Floating Maximize Modal in `/sessions`**: Click `⛶` or double-click any terminal preview to pop out a centered frosted-glass floating window (`1100px × 84vh`, 50 captured lines) with auto-focused command input and instant `Esc` restore.
+- **Unified Dark Terminal Command Bar**: Replaced the stacked button rows and light input box with a sleek integrated dark command bar (`❯` prompt + borderless input + subtle `↵` / `^C` micro-keycaps). Approval pills (`✓ Yes`, `↵ Confirm`, `Esc`) appear contextually inside the amber alert banner only when a session is waiting for input, and full quick keys expand inside the maximized modal.
+- **Crisp Terminal Column Alignment**: Switched `/sessions` terminal panes to horizontal-scrolling `white-space: pre` with thin dark scrollbars, common leading-space dedent (preserving internal TUI column alignment), and 68-character horizontal divider capping.
+
+---
+
 ## [v2.4.0] - 2026-12-03
 
 ### Added
