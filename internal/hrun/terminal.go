@@ -134,7 +134,27 @@ func buildTerminalLaunchSpec(hrunBin string, target LaunchTarget) (title, initDi
 		initDir = target.Path
 		var httpVal, httpsVal, allVal string
 		proxyLabel, httpVal, httpsVal, allVal = resolveLocalProxyValues(target)
+
+		// Prefer launching via the hrun CLI itself (just like remote SSH) so the terminal never
+		// prints a giant inline `export ... && tmux ... env ...` command string.
+		if bin := strings.TrimSpace(hrunBin); bin != "" {
+			args := []string{bin, "-H", "local", "-a", target.Harness}
+			if target.ProxyFlagOverride != "" {
+				args = append(args, "-p", target.ProxyFlagOverride)
+			}
+			if target.ProjectSlug != "" {
+				args = append(args, "--path", target.Path, target.ProjectSlug)
+				displayCmd = fmt.Sprintf("hrun -H local -a %s %s", ShellQuote(target.Harness), ShellQuote(target.ProjectSlug))
+			} else {
+				args = append(args, target.Path)
+				displayCmd = fmt.Sprintf("hrun -H local -a %s %s", ShellQuote(target.Harness), ShellQuote(target.Path))
+			}
+			shellCmd = "HRUN_NO_LOG=1 " + ShellJoin(args)
+			return title, initDir, shellCmd, displayCmd, proxyLabel, nil
+		}
+
 		exports := proxyExportArgs(httpVal, httpsVal, allVal)
+		clearProxy := target.ProxyMode == ProxyModeNone
 		harnessCmd := ShellJoin(cmdParts)
 		localMux := strings.ToLower(strings.TrimSpace(os.Getenv("HRUN_LOCAL_MUX")))
 		if localMux == "" {
@@ -144,15 +164,18 @@ func buildTerminalLaunchSpec(hrunBin string, target LaunchTarget) (title, initDi
 			if tmuxBin := resolveLocalTmuxBin(); tmuxBin != "" {
 				sessionName := SessionName(target.ProjectSlug, target.Harness)
 				confPath := filepath.Join(os.TempDir(), fmt.Sprintf(".hrun-tmux-%d.conf", os.Getuid()))
-				_ = os.WriteFile(confPath, []byte(hrunLocalTmuxConf()), 0o600)
+				_ = os.WriteFile(confPath, []byte(hrunLocalTmuxConf(target.TmuxMouse)), 0o600)
+				paneCmd := wrapCmdWithProxyEnv(cmdParts, httpVal, httpsVal, allVal, clearProxy)
 				tmuxArgs := []string{tmuxBin, "-L", "hrun", "-f", confPath, "new-session", "-A", "-s", sessionName, "-c", target.Path}
-				tmuxArgs = append(tmuxArgs, cmdParts...)
+				tmuxArgs = append(tmuxArgs, paneCmd...)
 				harnessCmd = fmt.Sprintf("(%s -L hrun source-file %s >/dev/null 2>&1 || true) && %s",
 					ShellQuote(tmuxBin), ShellQuote(confPath), ShellJoin(tmuxArgs))
 			}
 		}
 		if len(exports) > 0 {
 			shellCmd = fmt.Sprintf("export %s && %s", strings.Join(exports, " "), harnessCmd)
+		} else if clearProxy {
+			shellCmd = fmt.Sprintf("unset http_proxy https_proxy all_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY && %s", harnessCmd)
 		} else {
 			shellCmd = harnessCmd
 		}
@@ -251,7 +274,20 @@ func LaunchHostShellInTerminal(terminalPref string, host Host) (displayCmd, term
 	return displayCmd, termID, err
 }
 
+func ghosttyCommandArg(shellCmd string) string {
+	trimmed := strings.TrimSpace(shellCmd)
+	if trimmed == "" {
+		return ""
+	}
+	shBin := os.Getenv("SHELL")
+	if shBin == "" {
+		shBin = "/bin/zsh"
+	}
+	return fmt.Sprintf("%s -lic %s", ShellQuote(shBin), ShellQuote(trimmed+"; exec "+ShellQuote(shBin)+" -l"))
+}
+
 func launchInGhosttyApp(title, initDir, shellCmd string) error {
+	ghosttyCmd := ghosttyCommandArg(shellCmd)
 	script := `on run argv
   tell application "Ghostty"
     activate
@@ -267,6 +303,9 @@ func launchInGhosttyApp(title, initDir, shellCmd string) error {
     end repeat
     set cfg to new surface configuration
     set initial working directory of cfg to item 3 of argv
+    if (item 2 of argv) is not "" then
+      set command of cfg to item 2 of argv
+    end if
     if (count of windows) > 0 then
       set newTab to new tab in front window with configuration cfg
       set targetTerm to focused terminal of newTab
@@ -275,14 +314,10 @@ func launchInGhosttyApp(title, initDir, shellCmd string) error {
       set targetTerm to focused terminal of selected tab of newWin
     end if
     perform action ("set_tab_title:" & item 1 of argv) on targetTerm
-    if (item 2 of argv) is not "" then
-      input text (item 2 of argv) to targetTerm
-      send key "enter" to targetTerm
-    end if
   end tell
 end run
 `
-	return runAppleScript(script, title, shellCmd, initDir, "Ghostty")
+	return runAppleScript(script, title, ghosttyCmd, initDir, "Ghostty")
 }
 
 func launchInITerm2(title, initDir, shellCmd string) error {

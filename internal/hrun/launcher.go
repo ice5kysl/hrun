@@ -28,6 +28,7 @@ type LaunchTarget struct {
 	AutoProxyProfiles []ProxyProfile // ordered candidates for ProxyMode == "auto"
 	ProxyFlagOverride string         // optional CLI flag to forward ("none", "auto", or profile name)
 	LocalMux          string         // "direct" (default) | "tmux" (optional local tmux -L hrun for /sessions cockpit)
+	TmuxMouse         string         // "off" (default, native drag+Cmd+C & Cmd+Click) | "on" (tmux mouse scroll)
 }
 
 // DetectLocalTmux checks if tmux is available on the local machine (including Homebrew paths).
@@ -240,18 +241,61 @@ func envProxyOverride() (httpVal, httpsVal, allVal string, hasOverride bool) {
 	return vHTTP, vHTTPS, vAll, true
 }
 
-func proxyExportArgs(httpVal, httpsVal, allVal string) []string {
-	exports := []string{}
+const defaultNoProxy = "localhost,127.0.0.1,::1"
+
+func proxyEnvPairs(httpVal, httpsVal, allVal string) [][2]string {
+	pairs := make([][2]string, 0, 8)
 	if httpsVal != "" {
-		exports = append(exports, "https_proxy="+ShellQuote(httpsVal))
+		pairs = append(pairs,
+			[2]string{"https_proxy", httpsVal},
+			[2]string{"HTTPS_PROXY", httpsVal},
+		)
 	}
 	if httpVal != "" {
-		exports = append(exports, "http_proxy="+ShellQuote(httpVal))
+		pairs = append(pairs,
+			[2]string{"http_proxy", httpVal},
+			[2]string{"HTTP_PROXY", httpVal},
+		)
 	}
 	if allVal != "" {
-		exports = append(exports, "all_proxy="+ShellQuote(allVal))
+		pairs = append(pairs,
+			[2]string{"all_proxy", allVal},
+			[2]string{"ALL_PROXY", allVal},
+		)
+	}
+	if len(pairs) > 0 {
+		pairs = append(pairs,
+			[2]string{"no_proxy", defaultNoProxy},
+			[2]string{"NO_PROXY", defaultNoProxy},
+		)
+	}
+	return pairs
+}
+
+func proxyExportArgs(httpVal, httpsVal, allVal string) []string {
+	pairs := proxyEnvPairs(httpVal, httpsVal, allVal)
+	exports := make([]string, 0, len(pairs))
+	for _, kv := range pairs {
+		exports = append(exports, kv[0]+"="+ShellQuote(kv[1]))
 	}
 	return exports
+}
+
+func wrapCmdWithProxyEnv(cmdParts []string, httpVal, httpsVal, allVal string, clearProxy bool) []string {
+	pairs := proxyEnvPairs(httpVal, httpsVal, allVal)
+	if len(pairs) == 0 && !clearProxy {
+		return cmdParts
+	}
+	wrapped := []string{"env"}
+	if clearProxy {
+		for _, k := range []string{"http_proxy", "https_proxy", "all_proxy", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"} {
+			wrapped = append(wrapped, "-u", k)
+		}
+	}
+	for _, kv := range pairs {
+		wrapped = append(wrapped, kv[0]+"="+kv[1])
+	}
+	return append(wrapped, cmdParts...)
 }
 
 func resolveLocalProxyValues(target LaunchTarget) (label, httpVal, httpsVal, allVal string) {
@@ -358,6 +402,7 @@ set -qs focus-events on
 set -qs set-clipboard on
 set -qg allow-passthrough on
 set -qs extended-keys on
+set -ga update-environment " HTTP_PROXY HTTPS_PROXY ALL_PROXY NO_PROXY http_proxy https_proxy all_proxy no_proxy"
 bind-key -T root WheelUpPane if-shell -F "#{||:#{alternate_on},#{pane_in_mode},#{mouse_any_flag}}" "send-keys -M" "copy-mode -e; send-keys -X -N 2 scroll-up"
 bind-key -T copy-mode WheelUpPane select-pane \; send-keys -X -N 2 scroll-up
 bind-key -T copy-mode WheelDownPane select-pane \; send-keys -X -N 2 scroll-down
@@ -382,6 +427,7 @@ set -qs focus-events on
 set -qs set-clipboard on
 set -qg allow-passthrough on
 set -qs extended-keys on
+set -ga update-environment " HTTP_PROXY HTTPS_PROXY ALL_PROXY NO_PROXY http_proxy https_proxy all_proxy no_proxy"
 `
 	hrunScreenRCContent = `defutf8 on
 term xterm-256color
@@ -394,30 +440,75 @@ altscreen off
 `
 )
 
-func tmuxMouseEnabled() bool {
-	switch strings.ToLower(strings.TrimSpace(os.Getenv("HRUN_TMUX_MOUSE"))) {
-	case "0", "false", "off", "no":
-		return false
-	default:
+func tmuxMouseEnabled(pref string) bool {
+	if env := strings.ToLower(strings.TrimSpace(os.Getenv("HRUN_TMUX_MOUSE"))); env != "" {
+		switch env {
+		case "1", "true", "on", "yes":
+			return true
+		case "0", "false", "off", "no":
+			return false
+		}
+	}
+	switch strings.ToLower(strings.TrimSpace(pref)) {
+	case "1", "true", "on", "yes":
 		return true
+	default:
+		return false
 	}
 }
 
-func hrunTmuxConf() string {
-	if !tmuxMouseEnabled() {
+func hrunTmuxConf(pref string) string {
+	if !tmuxMouseEnabled(pref) {
 		return hrunTmuxConfMouseOff
 	}
 	return hrunTmuxConfContent
 }
 
-func hrunLocalTmuxConf() string {
-	conf := hrunTmuxConf()
-	if tmuxMouseEnabled() && runtime.GOOS == "darwin" {
+func hrunLocalTmuxConf(pref string) string {
+	conf := hrunTmuxConf(pref)
+	if tmuxMouseEnabled(pref) && runtime.GOOS == "darwin" {
 		// On local macOS, also pipe tmux copy-mode selections to pbcopy so
 		// Terminal.app (which lacks OSC 52) copies dragged text to the clipboard.
 		conf += "set -qs copy-command \"pbcopy\"\n"
 	}
 	return conf
+}
+
+// ReloadLocalTmuxConfig writes the active local tmux config and reloads any running local tmux -L hrun server.
+func ReloadLocalTmuxConfig(pref string) {
+	tmuxBin := resolveLocalTmuxBin()
+	if tmuxBin == "" {
+		return
+	}
+	confPath := filepath.Join(os.TempDir(), fmt.Sprintf(".hrun-tmux-%d.conf", os.Getuid()))
+	_ = os.WriteFile(confPath, []byte(hrunLocalTmuxConf(pref)), 0o600)
+	_ = exec.Command(tmuxBin, "-L", "hrun", "source-file", confPath).Run()
+}
+
+// ReloadRemoteTmuxConfigAsync pushes the active tmux config to all configured SSH hosts in the background
+// so already-running remote tmux -L hrun sessions immediately pick up mouse/copy mode changes.
+func ReloadRemoteTmuxConfigAsync(hosts []Host, pref string) {
+	conf := hrunTmuxConf(pref)
+	script := fmt.Sprintf(
+		`PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"; `+
+			`if command -v tmux >/dev/null 2>&1 && tmux -L hrun list-sessions >/dev/null 2>&1; then `+
+			`  TCFG="/tmp/.hrun-tmux-$(id -u).conf"; `+
+			`  printf '%%s' %s > "$TCFG"; `+
+			`  tmux -L hrun source-file "$TCFG" >/dev/null 2>&1 || true; `+
+			`fi`,
+		ShellQuote(conf),
+	)
+	for _, h := range hosts {
+		if h.Kind != HostKindSSH {
+			continue
+		}
+		host := h
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+			defer cancel()
+			_, _ = runHostSSHScript(ctx, host, script, nil)
+		}()
+	}
 }
 
 func buildRemoteInnerCommand(target LaunchTarget) (string, error) {
@@ -470,7 +561,7 @@ func buildRemoteInnerCommand(target LaunchTarget) (string, error) {
 		target.Harness,
 		muxInit,
 		ShellQuote(sessionCmd),
-		ShellQuote(hrunTmuxConf()),
+		ShellQuote(hrunTmuxConf(target.TmuxMouse)),
 		ShellQuote(sessionName),
 		ShellQuote(tmuxShellCmd),
 		ShellQuote(hrunScreenRCContent),
@@ -521,14 +612,11 @@ func RunSession(target LaunchTarget) error {
 		proxyLabel, httpVal, httpsVal, allVal := resolveLocalProxyValues(target)
 		env := os.Environ()
 		if httpVal != "" || httpsVal != "" || allVal != "" {
-			env = applyEnvOverrides(env, map[string]string{
-				"http_proxy":  httpVal,
-				"https_proxy": httpsVal,
-				"all_proxy":   allVal,
-				"HTTP_PROXY":  httpVal,
-				"HTTPS_PROXY": httpsVal,
-				"ALL_PROXY":   allVal,
-			})
+			overrides := map[string]string{}
+			for _, kv := range proxyEnvPairs(httpVal, httpsVal, allVal) {
+				overrides[kv[0]] = kv[1]
+			}
+			env = applyEnvOverrides(env, overrides)
 		} else if target.ProxyMode == ProxyModeNone {
 			env = applyEnvOverrides(env, map[string]string{
 				"http_proxy":  "",
@@ -548,11 +636,12 @@ func RunSession(target LaunchTarget) error {
 			if tmuxBin := resolveLocalTmuxBin(); tmuxBin != "" {
 				sessionName := SessionName(target.ProjectSlug, target.Harness)
 				confPath := filepath.Join(os.TempDir(), fmt.Sprintf(".hrun-tmux-%d.conf", os.Getuid()))
-				_ = os.WriteFile(confPath, []byte(hrunLocalTmuxConf()), 0o600)
+				_ = os.WriteFile(confPath, []byte(hrunLocalTmuxConf(target.TmuxMouse)), 0o600)
 				_ = exec.Command(tmuxBin, "-L", "hrun", "source-file", confPath).Run()
 				fmt.Printf("本机启动（tmux 可监控） %s · %s · %s\n", target.Path, target.Harness, proxyLabel)
+				paneCmd := wrapCmdWithProxyEnv(cmdParts, httpVal, httpsVal, allVal, target.ProxyMode == ProxyModeNone)
 				tmuxArgs := []string{"tmux", "-L", "hrun", "-f", confPath, "new-session", "-A", "-s", sessionName, "-c", target.Path}
-				tmuxArgs = append(tmuxArgs, cmdParts...)
+				tmuxArgs = append(tmuxArgs, paneCmd...)
 				return syscall.Exec(tmuxBin, tmuxArgs, env)
 			}
 		}
@@ -574,6 +663,78 @@ func RunSession(target LaunchTarget) error {
 	sshArgs = append(sshArgs, target.Host.SSHCommonArgs()...)
 	sshArgs = append(sshArgs, target.Host.SSHTarget(), remoteCmd)
 	return syscall.Exec(sshBin, sshArgs, os.Environ())
+}
+
+// LaunchInBackgroundTmux starts (or keeps) a detached tmux -L hrun session without opening any GUI terminal window.
+// Ideal for headless servers (e.g. MacStudio under launchd) and remote triggers such as hrun-bot.
+func LaunchInBackgroundTmux(ctx context.Context, target LaunchTarget) (displayCmd, proxyLabel string, err error) {
+	cmdParts, err := targetCommandParts(target)
+	if err != nil {
+		return "", "", err
+	}
+	sessionName := SessionName(target.ProjectSlug, target.Harness)
+	if target.Host.Kind == HostKindLocal {
+		tmuxBin := resolveLocalTmuxBin()
+		if tmuxBin == "" {
+			return "", "", NewAPIError(http.StatusBadRequest, "本机未安装 tmux，无法后台静默拉起会话")
+		}
+		if fi, statErr := os.Stat(target.Path); statErr != nil || !fi.IsDir() {
+			return "", "", NewAPIError(http.StatusBadRequest, "本地目录不存在："+target.Path)
+		}
+		var httpVal, httpsVal, allVal string
+		proxyLabel, httpVal, httpsVal, allVal = resolveLocalProxyValues(target)
+		confPath := filepath.Join(os.TempDir(), fmt.Sprintf(".hrun-tmux-%d.conf", os.Getuid()))
+		_ = os.WriteFile(confPath, []byte(hrunLocalTmuxConf(target.TmuxMouse)), 0o600)
+		_ = exec.CommandContext(ctx, tmuxBin, "-L", "hrun", "source-file", confPath).Run()
+
+		// If session already exists, keep it untouched.
+		if exec.CommandContext(ctx, tmuxBin, "-L", "hrun", "has-session", "-t", sessionName).Run() == nil {
+			return fmt.Sprintf("tmux -L hrun attach -t %s", sessionName), proxyLabel, nil
+		}
+
+		// Resolve harness binary under standard macOS/Homebrew/user PATHs so headless launchd finds it cleanly.
+		if _, lpErr := exec.LookPath(cmdParts[0]); lpErr != nil {
+			if resolved := resolveHarnessBinary(cmdParts[0]); resolved != "" {
+				cmdParts[0] = resolved
+			}
+		}
+		paneCmd := wrapCmdWithProxyEnv(cmdParts, httpVal, httpsVal, allVal, target.ProxyMode == ProxyModeNone)
+		tmuxArgs := []string{"-L", "hrun", "-f", confPath, "new-session", "-d", "-s", sessionName, "-c", target.Path}
+		tmuxArgs = append(tmuxArgs, paneCmd...)
+		out, runErr := exec.CommandContext(ctx, tmuxBin, tmuxArgs...).CombinedOutput()
+		if runErr != nil {
+			return "", proxyLabel, NewAPIError(http.StatusInternalServerError, fmt.Sprintf("后台启动 tmux 会话失败：%s", trimCommandOutput(out)))
+		}
+		return fmt.Sprintf("tmux -L hrun attach -t %s", sessionName), proxyLabel, nil
+	}
+
+	proxySnippet := buildRemoteProxySnippet(target)
+	var sessionCmd string
+	if proxySnippet != "" {
+		sessionCmd = fmt.Sprintf("cd %s && { %s; } && exec %s", ShellQuote(target.Path), proxySnippet, ShellJoin(cmdParts))
+	} else {
+		sessionCmd = fmt.Sprintf("cd %s && exec %s", ShellQuote(target.Path), ShellJoin(cmdParts))
+	}
+	tmuxShellCmd := fmt.Sprintf(`RSH="${SHELL:-/bin/zsh}"; [ -x "$RSH" ] || RSH=/bin/sh; exec "$RSH" -lc %s`, ShellQuote(sessionCmd))
+	script := fmt.Sprintf(
+		`PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"; `+
+			`if ! command -v tmux >/dev/null 2>&1; then echo '远端未安装 tmux' >&2; exit 127; fi; `+
+			`if tmux -L hrun has-session -t %s 2>/dev/null; then exit 0; fi; `+
+			`TCFG="/tmp/.hrun-tmux-$(id -u).conf"; printf '%%s' %s > "$TCFG"; `+
+			`tmux -L hrun source-file "$TCFG" >/dev/null 2>&1 || true; `+
+			`tmux -L hrun -f "$TCFG" new-session -d -s %s %s`,
+		ShellQuote(sessionName),
+		ShellQuote(hrunTmuxConf(target.TmuxMouse)),
+		ShellQuote(sessionName),
+		ShellQuote(tmuxShellCmd),
+	)
+	sshCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	out, runErr := runHostSSHScript(sshCtx, target.Host, script, nil)
+	if runErr != nil {
+		return "", "远端代理", NewAPIError(http.StatusBadGateway, fmt.Sprintf("远端后台启动 tmux 会话失败：%s", trimCommandOutput(out)))
+	}
+	return fmt.Sprintf("ssh %s tmux -L hrun attach -t %s", target.Host.SSHTarget(), sessionName), "远端自动探测", nil
 }
 
 // LaunchInGhostty opens a new Ghostty tab (or window if none open) and starts the target session.

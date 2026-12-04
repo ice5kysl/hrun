@@ -158,10 +158,10 @@ func GenerateSSHKey(name, comment string) (SSHKeyInfo, error) {
 	}, nil
 }
 
-// LaunchSSHCopyIDInGhostty opens a Ghostty tab running ssh-copy-id so the user enters their password once natively.
-func LaunchSSHCopyIDInGhostty(host Host, publicKeyPath string) (string, error) {
+// LaunchSSHCopyIDInTerminal opens the configured terminal running ssh-copy-id so the user enters their password once natively.
+func LaunchSSHCopyIDInTerminal(terminalPref string, host Host, publicKeyPath string) (string, string, error) {
 	if host.Kind != HostKindSSH {
-		return "", NewAPIError(http.StatusBadRequest, "本机端不需要初始化免密登录")
+		return "", "", NewAPIError(http.StatusBadRequest, "本机端不需要初始化免密登录")
 	}
 	pubPath := strings.TrimSpace(publicKeyPath)
 	if pubPath == "" && host.IdentityFile != "" {
@@ -177,11 +177,11 @@ func LaunchSSHCopyIDInGhostty(host Host, publicKeyPath string) (string, error) {
 		}
 	}
 	if pubPath == "" {
-		return "", NewAPIError(http.StatusBadRequest, "本机 ~/.ssh/ 下还没有公钥，请先点击「生成新 SSH Key」")
+		return "", "", NewAPIError(http.StatusBadRequest, "本机 ~/.ssh/ 下还没有公钥，请先点击「生成新 SSH Key」")
 	}
 	expandedPub := ExpandHomePath(pubPath)
 	if _, err := os.Stat(expandedPub); err != nil {
-		return "", NewAPIError(http.StatusBadRequest, "找不到指定的公钥文件："+pubPath)
+		return "", "", NewAPIError(http.StatusBadRequest, "找不到指定的公钥文件："+pubPath)
 	}
 
 	args := []string{"ssh-copy-id", "-i", expandedPub}
@@ -191,33 +191,33 @@ func LaunchSSHCopyIDInGhostty(host Host, publicKeyPath string) (string, error) {
 	args = append(args, host.SSHTarget())
 	shellCmd := ShellJoin(args)
 	title := fmt.Sprintf("初始化免密 · %s", host.Name)
+	initDir := os.Getenv("HOME")
 
-	script := `on run argv
-  tell application "Ghostty"
-    activate
-    set cfg to new surface configuration
-    set initial working directory of cfg to item 3 of argv
-    if (count of windows) > 0 then
-      set newTab to new tab in front window with configuration cfg
-      set targetTerm to focused terminal of newTab
-    else
-      set newWin to new window with configuration cfg
-      set targetTerm to focused terminal of selected tab of newWin
-    end if
-    perform action ("set_tab_title:" & item 2 of argv) on targetTerm
-    input text (item 1 of argv) to targetTerm
-    send key "enter" to targetTerm
-  end tell
-end run
-`
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "osascript", "-", shellCmd, title, os.Getenv("HOME"))
-	cmd.Stdin = strings.NewReader(script)
-	if output, err := cmd.CombinedOutput(); err != nil {
-		return "", NewAPIError(http.StatusInternalServerError, fmt.Sprintf("无法打开 Ghostty：%s %s", err, strings.TrimSpace(string(output))))
+	termID := ResolveTerminal(terminalPref)
+	var err error
+	switch termID {
+	case TerminalITerm2:
+		err = launchInITerm2(title, initDir, shellCmd)
+	case TerminalWezTerm:
+		err = launchInWezTerm(initDir, shellCmd)
+	case TerminalKitty:
+		err = launchInKitty(title, initDir, shellCmd)
+	case TerminalAppleApp:
+		err = launchInAppleTerminal(title, initDir, shellCmd)
+	default:
+		termID = TerminalGhostty
+		err = launchInGhosttyApp(title, initDir, shellCmd)
 	}
-	return shellCmd, nil
+	if err != nil {
+		return "", termID, err
+	}
+	return shellCmd, termID, nil
+}
+
+// LaunchSSHCopyIDInGhostty opens a Ghostty tab running ssh-copy-id (compat wrapper).
+func LaunchSSHCopyIDInGhostty(host Host, publicKeyPath string) (string, error) {
+	cmd, _, err := LaunchSSHCopyIDInTerminal(TerminalGhostty, host, publicKeyPath)
+	return cmd, err
 }
 
 // resolveOrCreateBootstrapKey picks the host's configured key, or the first local ~/.ssh key,

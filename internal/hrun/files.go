@@ -1189,3 +1189,283 @@ func OpenProjectFileInMuM(store *Store, projectID, hostID int64, relRaw string) 
 	}
 	return openPath, nil
 }
+
+// DeletedProjectFileResult summarizes the outcome of deleting a single project directory on disk.
+type DeletedProjectFileResult struct {
+	LocationID int64  `json:"locationId"`
+	HostID     int64  `json:"hostId"`
+	HostName   string `json:"hostName"`
+	Path       string `json:"path"`
+	Status     string `json:"status"` // "deleted" | "not_found"
+}
+
+type projectDiskDeleteTarget struct {
+	Host     Host
+	Location ProjectLocation
+}
+
+func pathHasParentTraversal(raw string) bool {
+	s := strings.ReplaceAll(strings.TrimSpace(raw), "\\", "/")
+	for _, seg := range strings.Split(s, "/") {
+		if seg == ".." {
+			return true
+		}
+	}
+	return false
+}
+
+func isDangerousDeletePath(kind, normalized string) bool {
+	p := strings.TrimSpace(normalized)
+	if p == "" || p == "/" || p == "~" || p == "~/" || p == "." {
+		return true
+	}
+	p = strings.TrimRight(p, "/")
+	if p == "" || p == "~" {
+		return true
+	}
+
+	// Reject common home-relative protected folders (e.g. ~/Desktop)
+	if strings.HasPrefix(p, "~/") {
+		rest := strings.TrimPrefix(p, "~/")
+		parts := strings.Split(rest, "/")
+		if len(parts) == 1 {
+			switch strings.ToLower(parts[0]) {
+			case "", "desktop", "documents", "downloads", "library", "pictures", "movies", "music", "applications", ".ssh", ".config":
+				return true
+			}
+		}
+		return false
+	}
+
+	if !strings.HasPrefix(p, "/") {
+		return true
+	}
+
+	if kind == HostKindLocal {
+		if home, err := os.UserHomeDir(); err == nil && home != "" {
+			cleanHome := strings.TrimRight(filepath.Clean(home), "/")
+			if p == cleanHome {
+				return true
+			}
+			for _, sub := range []string{"Desktop", "Documents", "Downloads", "Library", "Pictures", "Movies", "Music", "Applications", ".ssh", ".config"} {
+				if p == cleanHome+"/"+sub {
+					return true
+				}
+			}
+		}
+	}
+
+	segs := strings.Split(strings.TrimPrefix(p, "/"), "/")
+	if len(segs) <= 1 {
+		// Any top-level system path like /Users, /home, /tmp, /etc, /var, /opt, /Volumes, /Applications
+		return true
+	}
+	if len(segs) == 2 {
+		switch segs[0] {
+		case "Users", "home", "Volumes", "System", "Library", "Applications", "etc", "var", "usr", "opt", "private":
+			return true
+		}
+	}
+	if len(segs) == 3 && (segs[0] == "Users" || segs[0] == "home") {
+		switch strings.ToLower(segs[2]) {
+		case "desktop", "documents", "downloads", "library", "pictures", "movies", "music", "applications", ".ssh", ".config":
+			return true
+		}
+	}
+	return false
+}
+
+func normalizeComparableHostPath(kind, raw string) string {
+	p := strings.TrimSpace(raw)
+	if p == "" {
+		return ""
+	}
+	if kind == HostKindLocal {
+		expanded := ExpandHomePath(p)
+		if abs, err := filepath.Abs(expanded); err == nil {
+			p = abs
+		} else {
+			p = filepath.Clean(expanded)
+		}
+		return strings.TrimRight(filepath.Clean(p), "/")
+	}
+	p = strings.ReplaceAll(p, "\\", "/")
+	if p == "~" || p == "~/" {
+		return "~"
+	}
+	if strings.HasPrefix(p, "~/") {
+		return "~/" + strings.Trim(path.Clean(strings.TrimPrefix(p, "~/")), "/")
+	}
+	cleaned := path.Clean(p)
+	if cleaned == "/" {
+		return "/"
+	}
+	return strings.TrimRight(cleaned, "/")
+}
+
+func validateProjectLocationForDiskDelete(project Project, host Host, loc ProjectLocation, allProjects []Project) error {
+	raw := strings.TrimSpace(loc.Path)
+	if raw == "" || strings.ContainsAny(raw, "\x00\r\n") || pathHasParentTraversal(raw) {
+		return NewAPIError(http.StatusBadRequest, fmt.Sprintf("拒绝删除非法路径：%s", loc.Path))
+	}
+	normTarget := normalizeComparableHostPath(host.Kind, raw)
+	if isDangerousDeletePath(host.Kind, normTarget) {
+		return NewAPIError(http.StatusBadRequest, fmt.Sprintf("为防止误删重要目录，拒绝删除路径：%s（%s）", loc.Path, host.Name))
+	}
+
+	// Never delete a host's configured scan root or standard root itself.
+	for _, root := range append(append([]string{}, host.ScanRoots...), host.StandardRoot) {
+		nr := normalizeComparableHostPath(host.Kind, root)
+		if nr != "" && nr == normTarget {
+			return NewAPIError(http.StatusBadRequest, fmt.Sprintf("为防止误删代码根目录，拒绝删除：%s（%s）", loc.Path, host.Name))
+		}
+	}
+
+	// Never delete a directory that is shared with or contains another unrelated project on the same host.
+	for _, other := range allProjects {
+		if other.ID == project.ID {
+			continue
+		}
+		// Direct subprojects are cascade-deleted with their parent project.
+		if other.ParentID != nil && *other.ParentID == project.ID {
+			continue
+		}
+		for _, oLoc := range other.Locations {
+			if oLoc.HostID != host.ID {
+				continue
+			}
+			normOther := normalizeComparableHostPath(host.Kind, oLoc.Path)
+			if normOther == "" {
+				continue
+			}
+			if normOther == normTarget || isPathUnderRoot(normOther, normTarget) {
+				return NewAPIError(
+					http.StatusConflict,
+					fmt.Sprintf("无法删除目录 %s（%s）：该目录仍关联或包含其他项目「%s」，为防误删已取消", loc.Path, host.Name, other.Name),
+				)
+			}
+		}
+	}
+	return nil
+}
+
+// PrepareProjectDiskDelete validates requested locationIds for a project and returns the deletion targets.
+func PrepareProjectDiskDelete(snap WorkspaceSnapshot, projectID int64, locationIDs []int64) (Project, []projectDiskDeleteTarget, error) {
+	var project *Project
+	for i := range snap.Projects {
+		if snap.Projects[i].ID == projectID {
+			project = &snap.Projects[i]
+			break
+		}
+	}
+	if project == nil {
+		return Project{}, nil, NewAPIError(http.StatusNotFound, "项目不存在")
+	}
+	if len(locationIDs) == 0 {
+		return *project, nil, nil
+	}
+
+	hostByID := make(map[int64]Host, len(snap.Hosts))
+	for _, h := range snap.Hosts {
+		hostByID[h.ID] = h
+	}
+	locByID := make(map[int64]ProjectLocation, len(project.Locations))
+	for _, l := range project.Locations {
+		locByID[l.ID] = l
+	}
+
+	seen := make(map[int64]bool, len(locationIDs))
+	targets := make([]projectDiskDeleteTarget, 0, len(locationIDs))
+	for _, locID := range locationIDs {
+		if locID <= 0 {
+			return Project{}, nil, NewAPIError(http.StatusBadRequest, "包含无效的目录路径 ID")
+		}
+		if seen[locID] {
+			continue
+		}
+		seen[locID] = true
+		loc, ok := locByID[locID]
+		if !ok {
+			return Project{}, nil, NewAPIError(http.StatusBadRequest, fmt.Sprintf("路径记录 #%d 不属于当前项目", locID))
+		}
+		host, ok := hostByID[loc.HostID]
+		if !ok {
+			return Project{}, nil, NewAPIError(http.StatusNotFound, fmt.Sprintf("路径 %s 对应的主机不存在", loc.Path))
+		}
+		if err := validateProjectLocationForDiskDelete(*project, host, loc, snap.Projects); err != nil {
+			return Project{}, nil, err
+		}
+		targets = append(targets, projectDiskDeleteTarget{Host: host, Location: loc})
+	}
+	return *project, targets, nil
+}
+
+// ExecuteProjectDiskDelete removes each validated project directory on its target host (local or SSH).
+// It returns partial results along with an error if any target fails.
+func ExecuteProjectDiskDelete(ctx context.Context, targets []projectDiskDeleteTarget) ([]DeletedProjectFileResult, error) {
+	results := make([]DeletedProjectFileResult, 0, len(targets))
+	for _, target := range targets {
+		status, err := deleteProjectLocationOnDisk(ctx, target.Host, target.Location)
+		if err != nil {
+			return results, err
+		}
+		results = append(results, DeletedProjectFileResult{
+			LocationID: target.Location.ID,
+			HostID:     target.Host.ID,
+			HostName:   target.Host.Name,
+			Path:       target.Location.Path,
+			Status:     status,
+		})
+	}
+	return results, nil
+}
+
+func deleteProjectLocationOnDisk(ctx context.Context, host Host, loc ProjectLocation) (string, error) {
+	if host.Kind == HostKindLocal {
+		targetAbs, err := filepath.Abs(ExpandHomePath(loc.Path))
+		if err != nil {
+			return "", NewAPIError(http.StatusBadRequest, "本地路径无效："+err.Error())
+		}
+		targetAbs = filepath.Clean(targetAbs)
+		fi, err := os.Lstat(targetAbs)
+		if err != nil {
+			if os.IsNotExist(err) {
+				return "not_found", nil
+			}
+			return "", NewAPIError(http.StatusInternalServerError, fmt.Sprintf("无法访问本地目录 %s：%v", loc.Path, err))
+		}
+		if fi.Mode()&os.ModeSymlink != 0 {
+			if err := os.Remove(targetAbs); err != nil {
+				return "", NewAPIError(http.StatusInternalServerError, fmt.Sprintf("删除本地软链接 %s 失败：%v", loc.Path, err))
+			}
+			return "deleted", nil
+		}
+		if err := os.RemoveAll(targetAbs); err != nil {
+			return "", NewAPIError(http.StatusInternalServerError, fmt.Sprintf("删除本地目录 %s 失败：%v", loc.Path, err))
+		}
+		return "deleted", nil
+	}
+
+	sshCtx, cancel := context.WithTimeout(ctx, 45*time.Second)
+	defer cancel()
+	script := fmt.Sprintf(
+		`T=%s; `+
+			`case "$T" in ""|"/"|"$HOME"|"$HOME/Desktop"|"$HOME/Documents"|"$HOME/Downloads"|"$HOME/Library") echo "__HRUN_REFUSED__"; exit 5 ;; esac; `+
+			`if [ ! -e "$T" ] && [ ! -L "$T" ]; then echo "__HRUN_NOT_FOUND__"; exit 0; fi; `+
+			`if [ -L "$T" ]; then rm -f -- "$T"; else rm -rf -- "$T"; fi; `+
+			`echo "__HRUN_DELETED__"`,
+		remotePathExpr(loc.Path),
+	)
+	out, err := runHostSSHScript(sshCtx, host, script, nil)
+	msg := string(out)
+	if strings.Contains(msg, "__HRUN_REFUSED__") {
+		return "", NewAPIError(http.StatusBadRequest, fmt.Sprintf("远端主机「%s」拒绝删除受保护目录：%s", host.Name, loc.Path))
+	}
+	if err != nil {
+		return "", NewAPIError(http.StatusBadGateway, fmt.Sprintf("删除远端主机「%s」目录 %s 失败：%s", host.Name, loc.Path, trimCommandOutput(out)))
+	}
+	if strings.Contains(msg, "__HRUN_NOT_FOUND__") {
+		return "not_found", nil
+	}
+	return "deleted", nil
+}

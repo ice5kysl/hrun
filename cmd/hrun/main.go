@@ -195,6 +195,10 @@ func runScanCLI(args []string) int {
 		}
 		locs := make([]string, 0, len(item.Locations))
 		for _, loc := range item.Locations {
+			if loc.RelocateFrom != "" {
+				locs = append(locs, fmt.Sprintf("⇄%s:%s -> %s", loc.HostName, loc.RelocateFrom, loc.Path))
+				continue
+			}
 			tag := ""
 			if loc.IsNew {
 				tag = "+"
@@ -205,13 +209,19 @@ func runScanCLI(args []string) int {
 		if item.GitURL != "" {
 			gitInfo = "  <" + item.GitURL + ">"
 		}
-		fmt.Printf("  %-6s %s%-28s %s%s\n", strings.ToUpper(item.Action), indent, item.Slug, strings.Join(locs, " | "), gitInfo)
-		if item.Action == "create" || item.Action == "merge" {
+		fmt.Printf("  %-8s %s%-28s %s%s\n", strings.ToUpper(item.Action), indent, item.Slug, strings.Join(locs, " | "), gitInfo)
+		if item.Action == "create" || item.Action == "merge" || item.Action == "relocate" {
 			actionable = append(actionable, item)
 		}
 	}
+	if len(result.StaleLocations) > 0 {
+		fmt.Printf("\n[!] 发现 %d 条失效路径（磁盘目录已不存在，不会自动删除，请在 `hrun web` 扫描面板或项目编辑中处理）：\n", len(result.StaleLocations))
+		for _, st := range result.StaleLocations {
+			fmt.Printf("  STALE    %-28s %s:%s\n", st.ProjectSlug, st.HostName, st.Path)
+		}
+	}
 	if !*doImport {
-		fmt.Printf("\n共 %d 项可新增/归并。执行 `hrun scan --import` 或在 `hrun web` 中勾选导入。\n", len(actionable))
+		fmt.Printf("\n共 %d 项可新增/迁移/归并。执行 `hrun scan --import` 或在 `hrun web` 中勾选导入。\n", len(actionable))
 		return 0
 	}
 	if len(actionable) == 0 {
@@ -223,8 +233,8 @@ func runScanCLI(args []string) int {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	fmt.Printf("\n导入完成：新增项目 %d，归并更新 %d，新增端目录 %d，补充 Git 地址 %d。\n",
-		summary.CreatedProjects, summary.MergedProjects, summary.AddedLocations, summary.UpdatedGitURLs)
+	fmt.Printf("\n导入完成：新增项目 %d，迁移路径 %d，归并更新 %d，新增端目录 %d，补充 Git 地址 %d。\n",
+		summary.CreatedProjects, summary.RelocatedLocations, summary.MergedProjects, summary.AddedLocations, summary.UpdatedGitURLs)
 	return 0
 }
 
@@ -861,6 +871,7 @@ func main() {
 		target.HarnessCmd = hcmd
 	}
 	target.LocalMux = store.LocalMux()
+	target.TmuxMouse = store.TmuxMouse()
 	if err := hrun.PopulateTargetProxy(store, &target, proxyOverride); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)

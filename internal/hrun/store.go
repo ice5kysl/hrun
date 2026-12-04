@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strings"
 
@@ -199,6 +200,7 @@ type WorkspaceSnapshot struct {
 	ResolvedTerminal    string          `json:"resolvedTerminal"`
 	Terminals           []TerminalInfo  `json:"terminals"`
 	LocalMux            string          `json:"localMux"`
+	TmuxMouse           string          `json:"tmuxMouse"`
 	HasLocalTmux        bool            `json:"hasLocalTmux"`
 	SSHMultiplexEnabled bool            `json:"sshMultiplexEnabled"`
 	HasMuM              bool            `json:"hasMum"`
@@ -213,6 +215,7 @@ type Store struct {
 	defaultHarness  string
 	defaultTerminal string
 	localMux        string
+	tmuxMouse       string
 }
 
 func EnvPath(key, fallback string) string {
@@ -426,6 +429,10 @@ func OpenStore(dbFile, legacyFile, defaultHost, defaultHarness string) (*Store, 
 	if savedMux := strings.ToLower(strings.TrimSpace(store.getMeta("local_mux"))); savedMux == "tmux" || savedMux == "direct" {
 		store.localMux = savedMux
 	}
+	store.tmuxMouse = "off"
+	if savedMouse := strings.ToLower(strings.TrimSpace(store.getMeta("tmux_mouse"))); savedMouse == "on" || savedMouse == "off" {
+		store.tmuxMouse = savedMouse
+	}
 	return store, nil
 }
 
@@ -503,6 +510,31 @@ func (s *Store) SetLocalMux(mode string) error {
 		return err
 	}
 	s.localMux = mode
+	return nil
+}
+
+func (s *Store) TmuxMouse() string {
+	if s.tmuxMouse == "on" {
+		return "on"
+	}
+	return "off"
+}
+
+func (s *Store) SetTmuxMouse(mode string) error {
+	mode = strings.ToLower(strings.TrimSpace(mode))
+	if mode == "" {
+		mode = "off"
+	}
+	if mode != "off" && mode != "on" {
+		return NewAPIError(http.StatusBadRequest, "不支持的 tmux 鼠标模式（仅支持 off 或 on）")
+	}
+	if _, err := s.db.Exec(
+		"INSERT INTO meta (key, value) VALUES ('tmux_mouse', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+		mode,
+	); err != nil {
+		return err
+	}
+	s.tmuxMouse = mode
 	return nil
 }
 
@@ -1773,21 +1805,33 @@ func (s *Store) validateProjectRelations(project *Project, selfID int64) error {
 		}
 	}
 	hostValid := map[int64]bool{}
+	hostKindByID := map[int64]string{}
 	hosts, err := s.ListHosts()
 	if err != nil {
 		return err
 	}
 	for _, h := range hosts {
 		hostValid[h.ID] = true
+		hostKindByID[h.ID] = h.Kind
 	}
+	// Deduplicate same-host locations using host-aware path comparison (case-insensitive on local macOS APFS).
+	deduped := make([]ProjectLocation, 0, len(project.Locations))
+	seenLocKey := map[string]bool{}
 	locHosts := map[int64]bool{}
 	for _, loc := range project.Locations {
 		if !hostValid[loc.HostID] {
 			return NewAPIError(http.StatusBadRequest, fmt.Sprintf("端 ID %d 不存在", loc.HostID))
 		}
+		k := canonicalHostPathKey(hostKindByID[loc.HostID], loc.HostID, loc.Path)
+		if seenLocKey[k] {
+			continue
+		}
+		seenLocKey[k] = true
+		deduped = append(deduped, loc)
 		locHosts[loc.HostID] = true
 	}
-	if project.DefaultHostID == nil || !locHosts[*project.DefaultHostID] {
+	project.Locations = deduped
+	if len(project.Locations) > 0 && (project.DefaultHostID == nil || !locHosts[*project.DefaultHostID]) {
 		firstHost := project.Locations[0].HostID
 		project.DefaultHostID = &firstHost
 	}
@@ -1972,14 +2016,64 @@ func (s *Store) PatchProjectMeta(id int64, priority *int, status *string, defaul
 	return existing, nil
 }
 
-func (s *Store) AddProjectLocation(projectID, hostID int64, path, harnessOverride string) error {
-	path = strings.TrimSpace(path)
-	if path != "/" {
-		path = strings.TrimRight(path, "/")
+func cleanPathForCompare(p string) string {
+	p = strings.TrimSpace(p)
+	if p != "/" {
+		p = strings.TrimRight(p, "/")
 	}
+	return p
+}
+
+func sameHostPath(hostKind, a, b string) bool {
+	ca := cleanPathForCompare(a)
+	cb := cleanPathForCompare(b)
+	if runtime.GOOS == "darwin" && hostKind == HostKindLocal {
+		return strings.EqualFold(ca, cb)
+	}
+	return ca == cb
+}
+
+func canonicalHostPathKey(hostKind string, hostID int64, p string) string {
+	cp := cleanPathForCompare(p)
+	if runtime.GOOS == "darwin" && hostKind == HostKindLocal {
+		cp = strings.ToLower(cp)
+	}
+	return fmt.Sprintf("%d|%s", hostID, cp)
+}
+
+func (s *Store) AddProjectLocation(projectID, hostID int64, path, harnessOverride string) error {
+	path = cleanPathForCompare(path)
 	if !strings.HasPrefix(path, "/") {
 		return NewAPIError(http.StatusBadRequest, "目录路径必须是绝对路径")
 	}
+	hostKind := ""
+	_ = s.db.QueryRow("SELECT kind FROM hosts WHERE id = ?", hostID).Scan(&hostKind)
+
+	// On case-insensitive local macOS, deduplicate paths that differ only in casing (e.g. diansuan vs Diansuan).
+	if runtime.GOOS == "darwin" && hostKind == HostKindLocal {
+		rows, err := s.db.Query("SELECT id, path FROM project_locations WHERE project_id = ? AND host_id = ?", projectID, hostID)
+		if err == nil {
+			var matchID int64
+			var matchPath string
+			for rows.Next() {
+				var id int64
+				var existing string
+				if rows.Scan(&id, &existing) == nil && sameHostPath(hostKind, existing, path) {
+					matchID = id
+					matchPath = existing
+					break
+				}
+			}
+			rows.Close()
+			if matchID > 0 {
+				if matchPath != path {
+					_, _ = s.db.Exec("UPDATE project_locations SET path = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?", path, matchID)
+				}
+				return nil
+			}
+		}
+	}
+
 	_, err := s.db.Exec(
 		"INSERT OR IGNORE INTO project_locations (project_id, host_id, path, harness_override) VALUES (?, ?, ?, ?)",
 		projectID, hostID, path, strings.TrimSpace(harnessOverride),
@@ -2043,19 +2137,126 @@ func (s *Store) UpdateProjectParent(projectID int64, parentID *int64) error {
 	return err
 }
 
+type DeleteLocationOutcome struct {
+	ProjectID          int64 `json:"projectId"`
+	RemainingLocations int   `json:"remainingLocations"`
+	ProjectDeleted     bool  `json:"projectDeleted"`
+}
+
+type BatchDeleteLocationsResult struct {
+	RemovedLocations int `json:"removedLocations"`
+	DeletedProjects  int `json:"deletedProjects"`
+}
+
 func (s *Store) DeleteProjectLocationByID(locationID int64) error {
+	_, err := s.DeleteProjectLocationByIDWithOptions(locationID, false)
+	return err
+}
+
+// DeleteProjectLocationByIDWithOptions removes a project_location row, auto-reconciles the project's
+// default_host_id to a remaining valid host if needed, and optionally deletes the parent project when
+// it has zero locations and zero subprojects left.
+func (s *Store) DeleteProjectLocationByIDWithOptions(locationID int64, deleteEmptyProject bool) (DeleteLocationOutcome, error) {
 	if locationID <= 0 {
-		return NewAPIError(http.StatusBadRequest, "无效的路径 ID")
+		return DeleteLocationOutcome{}, NewAPIError(http.StatusBadRequest, "无效的路径 ID")
 	}
-	res, err := s.db.Exec("DELETE FROM project_locations WHERE id = ?", locationID)
+	tx, err := s.db.Begin()
 	if err != nil {
-		return err
+		return DeleteLocationOutcome{}, err
 	}
-	n, _ := res.RowsAffected()
-	if n == 0 {
-		return NewAPIError(http.StatusNotFound, "路径记录不存在")
+	defer tx.Rollback()
+
+	var projectID int64
+	if err := tx.QueryRow("SELECT project_id FROM project_locations WHERE id = ?", locationID).Scan(&projectID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return DeleteLocationOutcome{}, NewAPIError(http.StatusNotFound, "路径记录不存在")
+		}
+		return DeleteLocationOutcome{}, err
 	}
-	return nil
+
+	if _, err := tx.Exec("DELETE FROM project_locations WHERE id = ?", locationID); err != nil {
+		return DeleteLocationOutcome{}, err
+	}
+
+	// Inspect remaining locations for this project.
+	rows, err := tx.Query("SELECT host_id FROM project_locations WHERE project_id = ? ORDER BY id ASC", projectID)
+	if err != nil {
+		return DeleteLocationOutcome{}, err
+	}
+	var remainingHostIDs []int64
+	for rows.Next() {
+		var hid int64
+		if err := rows.Scan(&hid); err == nil {
+			remainingHostIDs = append(remainingHostIDs, hid)
+		}
+	}
+	rows.Close()
+
+	outcome := DeleteLocationOutcome{
+		ProjectID:          projectID,
+		RemainingLocations: len(remainingHostIDs),
+	}
+
+	if len(remainingHostIDs) == 0 {
+		var childCount int
+		_ = tx.QueryRow("SELECT COUNT(*) FROM projects WHERE parent_id = ?", projectID).Scan(&childCount)
+		if deleteEmptyProject && childCount == 0 {
+			if _, err := tx.Exec("DELETE FROM projects WHERE id = ?", projectID); err != nil {
+				return DeleteLocationOutcome{}, err
+			}
+			outcome.ProjectDeleted = true
+		} else {
+			if _, err := tx.Exec("UPDATE projects SET default_host_id = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = ?", projectID); err != nil {
+				return DeleteLocationOutcome{}, err
+			}
+		}
+	} else {
+		var curDefault sql.NullInt64
+		_ = tx.QueryRow("SELECT default_host_id FROM projects WHERE id = ?", projectID).Scan(&curDefault)
+		stillValid := false
+		if curDefault.Valid {
+			for _, hid := range remainingHostIDs {
+				if hid == curDefault.Int64 {
+					stillValid = true
+					break
+				}
+			}
+		}
+		if !stillValid {
+			if _, err := tx.Exec("UPDATE projects SET default_host_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?", remainingHostIDs[0], projectID); err != nil {
+				return DeleteLocationOutcome{}, err
+			}
+		}
+	}
+
+	if err := tx.Commit(); err != nil {
+		return DeleteLocationOutcome{}, err
+	}
+	return outcome, nil
+}
+
+func (s *Store) DeleteProjectLocationsBatch(locationIDs []int64, deleteEmptyProjects bool) (BatchDeleteLocationsResult, error) {
+	var res BatchDeleteLocationsResult
+	seen := make(map[int64]bool, len(locationIDs))
+	for _, id := range locationIDs {
+		if id <= 0 || seen[id] {
+			continue
+		}
+		seen[id] = true
+		outcome, err := s.DeleteProjectLocationByIDWithOptions(id, deleteEmptyProjects)
+		if err != nil {
+			var apiErr *APIError
+			if errors.As(err, &apiErr) && apiErr.Status == http.StatusNotFound {
+				continue
+			}
+			return res, err
+		}
+		res.RemovedLocations++
+		if outcome.ProjectDeleted {
+			res.DeletedProjects++
+		}
+	}
+	return res, nil
 }
 
 func (s *Store) UpdateProjectGitURL(projectID int64, gitURL string) error {
@@ -2161,6 +2362,7 @@ func (s *Store) Snapshot() (WorkspaceSnapshot, error) {
 		ResolvedTerminal:    resolvedTerminal,
 		Terminals:           terminals,
 		LocalMux:            s.LocalMux(),
+		TmuxMouse:           s.TmuxMouse(),
 		HasLocalTmux:        DetectLocalTmux(),
 		SSHMultiplexEnabled: SSHMultiplexEnabled(),
 		HasMuM:              DetectMuM(),

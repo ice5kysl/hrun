@@ -246,8 +246,8 @@ func parseCapturedMuxOutput(raw string) []rawMuxSession {
 
 const probeMuxShellScript = `PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 if command -v tmux >/dev/null 2>&1; then
-  tmux -L hrun list-sessions -F '#{session_name}	#{session_attached}	#{session_created}' 2>/dev/null | while IFS= read -r line; do
-    [ -n "$line" ] && printf 'tmux\t%s\n' "$line"
+  tmux -L hrun list-sessions -F '#{session_name}|#{session_attached}|#{session_created}' 2>/dev/null | while IFS='|' read -r s att crt; do
+    [ -n "$s" ] && printf 'tmux\t%s\t%s\t%s\n' "$s" "$att" "$crt"
   done
 fi
 if command -v screen >/dev/null 2>&1; then
@@ -258,8 +258,10 @@ fi
 `
 
 func buildCaptureMuxScript(lines int) string {
-	if lines <= 0 {
-		lines = 36
+	// Always capture at least 40 lines on the mux side so AnalyzeSessionPane sees a stable window
+	// regardless of whether the caller requested lines=10, lines=20, lines=36, or lines=40.
+	if lines < 40 {
+		lines = 40
 	}
 	if lines > 80 {
 		lines = 80
@@ -270,7 +272,7 @@ H_TMUX=0
 command -v tmux >/dev/null 2>&1 && H_TMUX=1
 printf '%s\t%%s\t%%s\n' "$H_OS" "$H_TMUX"
 if [ "$H_TMUX" = "1" ]; then
-  tmux -L hrun list-sessions -F '#{session_name}	#{session_attached}	#{session_created}' 2>/dev/null | while IFS='	' read -r s att crt; do
+  tmux -L hrun list-sessions -F '#{session_name}|#{session_attached}|#{session_created}' 2>/dev/null | while IFS='|' read -r s att crt; do
     case "$s" in
       hrun-*)
         printf '%s\t%%s\t%%s\t%%s\n' "$s" "$att" "$crt"
@@ -885,13 +887,21 @@ func ProbeLiveSessionsWithOptions(ctx context.Context, store *Store, opts Sessio
 				}
 				if opts.Capture {
 					if rs.mux == "tmux" || rs.mux == "screen" {
-						lines, hadBadUTF8 := cleanTerminalPaneWithMeta(rs.rawPane, opts.CaptureLines)
-						ls.TailLines = lines
+						analyzeLimit := opts.CaptureLines
+						if analyzeLimit < 40 {
+							analyzeLimit = 40
+						}
+						lines, hadBadUTF8 := cleanTerminalPaneWithMeta(rs.rawPane, analyzeLimit)
 						ls.EncodingWarn = rs.mux == "screen" && hadBadUTF8
 						st, reason, idleSec := AnalyzeSessionPane(h.ID, rs.name, lines, now)
 						ls.Status = st
 						ls.StatusReason = reason
 						ls.IdleSeconds = idleSec
+						if opts.CaptureLines > 0 && len(lines) > opts.CaptureLines {
+							ls.TailLines = lines[len(lines)-opts.CaptureLines:]
+						} else {
+							ls.TailLines = lines
+						}
 					} else {
 						ls.Status = SessionStatusUnknown
 						ls.StatusReason = "无法识别的会话类型"

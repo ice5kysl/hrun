@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -275,7 +276,7 @@ func TestLaunchInGhosttyLocalAndRemote(t *testing.T) {
 	t.Setenv("CAPTURE_DIR", captureDir)
 	t.Setenv("HOME", "/Users/test")
 
-	// 1. Local launch: should cd directly via Ghostty initial working directory and run agy directly (no ssh/screen)
+	// 1. Local launch: should delegate via clean hrun CLI command + Ghostty surface command (no giant inline echo)
 	resp := performAPI(t, app, http.MethodPost, "/api/launch", app.Token(),
 		fmt.Sprintf(`{"projectId":%d,"hostId":%d}`, proj.ID, localHost.ID))
 	if resp.Code != http.StatusOK {
@@ -283,8 +284,13 @@ func TestLaunchInGhosttyLocalAndRemote(t *testing.T) {
 	}
 	argsBytes, _ := os.ReadFile(filepath.Join(captureDir, "args"))
 	argsStr := string(argsBytes)
-	if !strings.Contains(argsStr, "'agy' '--dangerously-skip-permissions'") || !strings.Contains(argsStr, "/Users/test/Codes/HRun") {
-		t.Fatalf("本机启动参数不符合直接启动预期：%q", argsStr)
+	stdinBytes, _ := os.ReadFile(filepath.Join(captureDir, "stdin"))
+	stdinStr := string(stdinBytes)
+	if !strings.Contains(argsStr, "HRUN_NO_LOG=1") || !strings.Contains(argsStr, "/opt/hrun/bin/hrun") || !strings.Contains(argsStr, "/Users/test/Codes/HRun") {
+		t.Fatalf("本机启动参数不符合预期：%q", argsStr)
+	}
+	if !strings.Contains(stdinStr, "set command of cfg") || strings.Contains(stdinStr, "input text") {
+		t.Fatalf("Ghostty 应使用 surface configuration command 而非 input text 回显：%s", stdinStr)
 	}
 
 	// 2. Remote launch with claude override
@@ -295,7 +301,7 @@ func TestLaunchInGhosttyLocalAndRemote(t *testing.T) {
 	}
 	argsBytes, _ = os.ReadFile(filepath.Join(captureDir, "args"))
 	argsStr = string(argsBytes)
-	if !strings.Contains(argsStr, "'/opt/hrun/bin/hrun' '-H' 'dev@build-box' '-a' 'claude' '--path' '/srv/HRun' 'hrun'") {
+	if !strings.Contains(argsStr, "/opt/hrun/bin/hrun") || !strings.Contains(argsStr, "dev@build-box") || !strings.Contains(argsStr, "claude") || !strings.Contains(argsStr, "/srv/HRun") {
 		t.Fatalf("远端启动参数不符：%q", argsStr)
 	}
 }
@@ -361,8 +367,49 @@ func TestProxyProfilesAutoDetectAndRemoteCommand(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(cmdFixed, "10809") || strings.Contains(cmdFixed, "nc -z") {
-		t.Fatalf("远端固定代理命令不符合预期：%s", cmdFixed)
+	if !strings.Contains(cmdFixed, "10809") || strings.Contains(cmdFixed, "nc -z") ||
+		!strings.Contains(cmdFixed, "HTTPS_PROXY=") || !strings.Contains(cmdFixed, "HTTP_PROXY=") ||
+		!strings.Contains(cmdFixed, "NO_PROXY=") {
+		t.Fatalf("远端固定代理命令缺少大小写/NO_PROXY 导出：%s", cmdFixed)
+	}
+
+	// Local terminal launch spec with hrunBin delegates cleanly to the hrun CLI (no giant inline command).
+	localTarget := LaunchTarget{
+		Host:         Host{Kind: HostKindLocal, Name: "本机 Mac"},
+		ProjectSlug:  "demo",
+		Path:         "/tmp/demo",
+		Harness:      "agy",
+		LocalMux:     "tmux",
+		ProxyMode:    ProxyModeProfile,
+		ProxyProfile: &profiles[1],
+	}
+	_, _, localViaCLI, _, _, err := buildTerminalLaunchSpec("hrun", localTarget)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(localViaCLI, "HRUN_NO_LOG=1 ") || !strings.Contains(localViaCLI, "'-H' 'local'") || strings.Contains(localViaCLI, "https_proxy=") {
+		t.Fatalf("有 hrunBin 时本机启动应走简洁 CLI 命令：%s", localViaCLI)
+	}
+	if gc := ghosttyCommandArg(localViaCLI); !strings.Contains(gc, "-lic") || !strings.Contains(gc, "HRUN_NO_LOG=1") {
+		t.Fatalf("ghosttyCommandArg 输出不符合预期：%s", gc)
+	}
+
+	// Fallback inline local launch spec (hrunBin == "") must export uppercase + lowercase proxy vars + NO_PROXY,
+	// and inject them into tmux pane command so an existing tmux server cannot mask proxy env.
+	_, _, localCmd, _, _, err := buildTerminalLaunchSpec("", localTarget)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"https_proxy=", "HTTPS_PROXY=", "http_proxy=", "HTTP_PROXY=", "NO_PROXY=", "no_proxy="} {
+		if !strings.Contains(localCmd, want) {
+			t.Fatalf("本机兜底启动命令缺少 %s：%s", want, localCmd)
+		}
+	}
+	if resolveLocalTmuxBin() != "" && !strings.Contains(localCmd, "new-session") {
+		t.Fatalf("本机 tmux 模式应使用 new-session：%s", localCmd)
+	}
+	if resolveLocalTmuxBin() != "" && !strings.Contains(localCmd, "'env' 'https_proxy=") {
+		t.Fatalf("本机 tmux 模式应通过 env 将代理直接注入 pane 进程：%s", localCmd)
 	}
 
 	remoteTarget.ProxyMode = ProxyModeNone
@@ -374,17 +421,16 @@ func TestProxyProfilesAutoDetectAndRemoteCommand(t *testing.T) {
 		t.Fatalf("直连模式不应导出代理：%s", cmdNone)
 	}
 	if !strings.Contains(cmdNone, "xterm-256color") ||
-		!strings.Contains(cmdNone, "mouse on") ||
-		strings.Contains(cmdNone, "smcup@:rmcup@") ||
+		!strings.Contains(cmdNone, "mouse off") ||
+		!strings.Contains(cmdNone, "smcup@:rmcup@") ||
 		!strings.Contains(cmdNone, "wezterm*:Tc") ||
 		!strings.Contains(cmdNone, "alacritty*:Tc") ||
 		!strings.Contains(cmdNone, "clipboard") ||
 		!strings.Contains(cmdNone, "hyperlinks") ||
 		!strings.Contains(cmdNone, "allow-passthrough on") ||
-		!strings.Contains(cmdNone, "WheelUpPane") ||
 		!strings.Contains(cmdNone, "source-file") ||
 		!strings.Contains(cmdNone, "ti@:te@") {
-		t.Fatalf("远端命令缺少多终端滚动/OSC52复制/链接兼容配置：%s", cmdNone)
+		t.Fatalf("远端命令默认应启用原生拖选/Cmd+Click模式（mouse off + smcup@:rmcup@）：%s", cmdNone)
 	}
 	if args := shellLoginExecArgs("/bin/zsh", ""); len(args) != 2 || args[0] != "/bin/zsh" || args[1] != "-l" {
 		t.Fatalf("空 shellCmd 不应拼接分号语法：%v", args)
@@ -392,13 +438,22 @@ func TestProxyProfilesAutoDetectAndRemoteCommand(t *testing.T) {
 	if args := shellLoginExecArgs("/bin/zsh", "ssh box"); len(args) != 3 || !strings.HasPrefix(args[2], "ssh box; exec ") {
 		t.Fatalf("非空 shellCmd 启动参数不符：%v", args)
 	}
-	t.Setenv("HRUN_TMUX_MOUSE", "0")
-	cmdMouseOff, err := BuildRemoteCommand(remoteTarget)
+	remoteTarget.TmuxMouse = "on"
+	cmdMouseOnPref, err := BuildRemoteCommand(remoteTarget)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(cmdMouseOff, "mouse off") || !strings.Contains(cmdMouseOff, "smcup@:rmcup@") || !strings.Contains(cmdMouseOff, "clipboard") {
-		t.Fatalf("HRUN_TMUX_MOUSE=0 未切换到原生无鼠标模式：%s", cmdMouseOff)
+	if !strings.Contains(cmdMouseOnPref, "mouse on") || !strings.Contains(cmdMouseOnPref, "WheelUpPane") || strings.Contains(cmdMouseOnPref, "smcup@:rmcup@") {
+		t.Fatalf("TmuxMouse=on 未切换到 tmux 鼠标滚屏模式：%s", cmdMouseOnPref)
+	}
+	remoteTarget.TmuxMouse = ""
+	t.Setenv("HRUN_TMUX_MOUSE", "1")
+	cmdMouseOnEnv, err := BuildRemoteCommand(remoteTarget)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(cmdMouseOnEnv, "mouse on") || !strings.Contains(cmdMouseOnEnv, "WheelUpPane") {
+		t.Fatalf("HRUN_TMUX_MOUSE=1 未切换到 tmux 鼠标滚屏模式：%s", cmdMouseOnEnv)
 	}
 	t.Setenv("HRUN_TMUX_MOUSE", "")
 	remoteTarget.ProxyMode = ProxyModeAuto
@@ -1071,6 +1126,82 @@ func TestScanNestedWorkspaceRepos(t *testing.T) {
 	}
 }
 
+func TestScanNonGitSubProjects(t *testing.T) {
+	root := t.TempDir()
+	mkFile := func(rel, content string) {
+		t.Helper()
+		p := filepath.Join(root, rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// 1. Pure container folder (no .git, no project manifest at top level) containing a non-Git monorepo sub-project + plain notes dir
+	mkFile("Looploop/LoopLoop.one/package.json", `{"name":"looploop"}`)
+	mkFile("Looploop/LoopLoop.one/apps/web/package.json", `{"name":"web"}`)
+	mkFile("Looploop/LoopLoop.one/packages/kernel/package.json", `{"name":"kernel"}`)
+	mkFile("Looploop/notes/README.md", "# Notes")
+
+	// 2. Top-level standalone non-Git project (has package.json itself) — should NOT scan internal apps/web as sub-project
+	mkFile("StandaloneApp/package.json", `{"name":"standalone"}`)
+	mkFile("StandaloneApp/apps/web/package.json", `{"name":"standalone-web"}`)
+
+	// 3. Top-level Git repo with a direct non-Git child containing package.json — should NOT scan examples as sub-project
+	gitDir := filepath.Join(root, "NormalGit")
+	if err := os.MkdirAll(gitDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command("git", "init", gitDir).CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v %s", err, string(out))
+	}
+	mkFile("NormalGit/examples/package.json", `{"name":"examples"}`)
+
+	host := Host{ID: 1, Name: "Local", Kind: HostKindLocal}
+	found, err := scanLocalRoot(host, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	plan := BuildScanPlan(nil, found)
+	slugs := map[string]ScanItem{}
+	for _, it := range plan {
+		slugs[it.Slug] = it
+	}
+
+	wantSlugs := []string{
+		"looploop",
+		"looploop/looploop.one",
+		"standaloneapp",
+		"normalgit",
+	}
+	for _, want := range wantSlugs {
+		if _, ok := slugs[want]; !ok {
+			t.Fatalf("缺少期望扫描到的项目 %q，实际得到：%+v", want, slugs)
+		}
+	}
+	for _, unexpected := range []string{
+		"looploop/notes",
+		"looploop/looploop.one-apps-web",
+		"looploop/apps-web",
+		"standaloneapp/apps-web",
+		"normalgit/examples",
+	} {
+		if _, exists := slugs[unexpected]; exists {
+			t.Fatalf("不应扫描到普通目录或项目内部子包：%s", unexpected)
+		}
+	}
+	if len(slugs) != len(wantSlugs) {
+		var got []string
+		for k := range slugs {
+			got = append(got, k)
+		}
+		t.Fatalf("期望扫描出 %d 个项目，实际得到 %d: %v", len(wantSlugs), len(slugs), got)
+	}
+}
+
 func TestScanPathRelocationAndStaleLocations(t *testing.T) {
 	store := newTestStore(t, "")
 	app, err := NewWebApp(store, "hrun")
@@ -1194,6 +1325,88 @@ func TestScanPathRelocationAndStaleLocations(t *testing.T) {
 	delResp := performAPI(t, app, http.MethodDelete, fmt.Sprintf("/api/locations/%d", res2.StaleLocations[0].LocationID), app.Token(), "")
 	if delResp.Code != http.StatusOK {
 		t.Fatalf("DELETE /api/locations 失败：%d %s", delResp.Code, delResp.Body.String())
+	}
+}
+
+func TestScanPartialRootErrorStillProbesCleanRoots(t *testing.T) {
+	store := newTestStore(t, "")
+	snap, err := store.Snapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	localHost := snap.Hosts[0]
+
+	cleanRoot := t.TempDir()
+	brokenRoot := filepath.Join(t.TempDir(), "unreadable-root")
+
+	if _, err := store.UpdateHost(localHost.ID, Host{
+		ID: localHost.ID, Name: localHost.Name, Kind: HostKindLocal,
+		ScanRoots: []string{cleanRoot, brokenRoot}, ProxyMode: ProxyModeNone,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Create a git repo inside cleanRoot, move it to a nested subfolder after registering its old path
+	oldMoved := filepath.Join(cleanRoot, "old-name")
+	newMoved := filepath.Join(cleanRoot, "Group", "new-name")
+	if err := os.MkdirAll(newMoved, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command("git", "init", newMoved).CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v %s", err, string(out))
+	}
+	if out, err := exec.Command("git", "-C", newMoved, "remote", "add", "origin", "git@example.com:team/moved.git").CombinedOutput(); err != nil {
+		t.Fatalf("git remote add: %v %s", err, string(out))
+	}
+
+	movedProj, err := store.CreateProject(Project{
+		Slug: "moved-repo", Name: "MovedRepo", GitURL: "git@example.com:team/moved.git",
+		Locations: []ProjectLocation{{HostID: localHost.ID, Path: oldMoved}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.CreateProject(Project{
+		Slug: "deleted-proj", Name: "DeletedProj",
+		Locations: []ProjectLocation{{HostID: localHost.ID, Path: filepath.Join(cleanRoot, "deleted-proj")}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.CreateProject(Project{
+		Slug: "protected-proj", Name: "ProtectedProj",
+		Locations: []ProjectLocation{{HostID: localHost.ID, Path: filepath.Join(brokenRoot, "protected-proj")}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	res, err := ScanHosts(context.Background(), store, []int64{localHost.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Hosts) != 1 || res.Hosts[0].Error == "" {
+		t.Fatalf("期望上报 brokenRoot 的扫描错误，实际 hosts=%+v", res.Hosts)
+	}
+
+	var relocated *ScanItem
+	for i := range res.Items {
+		if res.Items[i].ExistingProjectID == movedProj.ID {
+			relocated = &res.Items[i]
+			break
+		}
+	}
+	if relocated == nil || relocated.Action != "relocate" || len(relocated.Locations) != 1 || relocated.Locations[0].RelocateFrom != oldMoved {
+		t.Fatalf("即使另一扫描根失败，cleanRoot 下已移动仓库仍应识别为 relocate，实际=%+v", relocated)
+	}
+
+	staleBySlug := map[string]StaleLocation{}
+	for _, st := range res.StaleLocations {
+		staleBySlug[st.ProjectSlug] = st
+	}
+	if _, ok := staleBySlug["deleted-proj"]; !ok {
+		t.Fatalf("期望 cleanRoot 下已删除项目进入 StaleLocations，实际=%+v", res.StaleLocations)
+	}
+	if _, bad := staleBySlug["protected-proj"]; bad {
+		t.Fatalf("失败扫描根 brokenRoot 下的项目不应误报为 StaleLocation，实际=%+v", res.StaleLocations)
 	}
 }
 
@@ -1574,4 +1787,223 @@ func TestV240SessionCockpitAndSSHMultiplex(t *testing.T) {
 		t.Fatalf("无效 localMux 应返回 400，实际 %d", badMux.Code)
 	}
 	_ = store.SetLocalMux("direct")
+
+	if store.TmuxMouse() != "off" {
+		t.Fatalf("默认 tmuxMouse 应为 off，实际 %s", store.TmuxMouse())
+	}
+	mouseResp := performAPI(t, app, http.MethodPut, "/api/settings/tmux-mouse", app.Token(), `{"tmuxMouse":"on"}`)
+	if mouseResp.Code != http.StatusOK || store.TmuxMouse() != "on" {
+		t.Fatalf("PUT /api/settings/tmux-mouse 失败：%d mode=%s body=%s", mouseResp.Code, store.TmuxMouse(), mouseResp.Body.String())
+	}
+	badMouse := performAPI(t, app, http.MethodPut, "/api/settings/tmux-mouse", app.Token(), `{"tmuxMouse":"maybe"}`)
+	if badMouse.Code != http.StatusBadRequest {
+		t.Fatalf("无效 tmuxMouse 应返回 400，实际 %d", badMouse.Code)
+	}
+	_ = store.SetTmuxMouse("off")
+}
+
+func TestDeleteLocationAutoReconcilesDefaultHostAndEmptyProject(t *testing.T) {
+	store := newTestStore(t, "")
+	localHost, err := store.GetLocalHost()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sshHost, err := store.CreateHost(Host{Name: "RemoteBox", Kind: HostKindSSH, Destination: "dev@remote.test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Project with 2 hosts, default is localHost; deleting localHost location must switch default to sshHost.
+	p1, err := store.CreateProject(Project{
+		Name:          "MultiHostProj",
+		DefaultHostID: &localHost.ID,
+		Locations: []ProjectLocation{
+			{HostID: localHost.ID, Path: "/tmp/mh-local"},
+			{HostID: sshHost.ID, Path: "/srv/mh-remote"},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var localLocID int64
+	for _, l := range p1.Locations {
+		if l.HostID == localHost.ID {
+			localLocID = l.ID
+		}
+	}
+
+	app, err := NewWebApp(store, "hrun")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	delResp := performAPI(t, app, http.MethodDelete, fmt.Sprintf("/api/locations/%d?deleteEmptyProject=1", localLocID), app.Token(), "")
+	if delResp.Code != http.StatusOK {
+		t.Fatalf("删除单条路径失败：%d %s", delResp.Code, delResp.Body.String())
+	}
+	p1After, err := store.GetProject(p1.ID)
+	if err != nil {
+		t.Fatalf("仍有剩余路径的项目不应被删除：%v", err)
+	}
+	if p1After.DefaultHostID == nil || *p1After.DefaultHostID != sshHost.ID {
+		t.Fatalf("删除默认主机路径后应自动切换默认主机至 %d，实际 %v", sshHost.ID, p1After.DefaultHostID)
+	}
+
+	// Project with 1 location; batch-delete with deleteEmptyProjects=true removes both location and empty project.
+	p2, err := store.CreateProject(Project{
+		Name:      "SingleLocProj",
+		Locations: []ProjectLocation{{HostID: localHost.ID, Path: "/tmp/single-loc"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	batchResp := performAPI(t, app, http.MethodPost, "/api/locations/batch-delete", app.Token(),
+		fmt.Sprintf(`{"locationIds":[%d],"deleteEmptyProjects":true}`, p2.Locations[0].ID))
+	if batchResp.Code != http.StatusOK {
+		t.Fatalf("批量移除失效路径失败：%d %s", batchResp.Code, batchResp.Body.String())
+	}
+	var batchData struct {
+		OK               bool `json:"ok"`
+		RemovedLocations int  `json:"removedLocations"`
+		DeletedProjects  int  `json:"deletedProjects"`
+	}
+	if err := json.Unmarshal(batchResp.Body.Bytes(), &batchData); err != nil || !batchData.OK || batchData.RemovedLocations != 1 || batchData.DeletedProjects != 1 {
+		t.Fatalf("批量移除结果异常：%s", batchResp.Body.String())
+	}
+	if _, err := store.GetProject(p2.ID); err == nil {
+		t.Fatalf("最后一条路径被清理且开启 deleteEmptyProjects 后应删除空项目")
+	}
+}
+
+func TestMacOSCaseInsensitiveLocationDedup(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("case-insensitive APFS path dedup applies on darwin")
+	}
+	store := newTestStore(t, "")
+	localHost, err := store.GetLocalHost()
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := store.CreateProject(Project{
+		Name: "Diansuan",
+		Locations: []ProjectLocation{
+			{HostID: localHost.ID, Path: "/Users/demo/Code/diansuan"},
+			{HostID: localHost.ID, Path: "/Users/demo/Code/Diansuan"},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Locations) != 1 {
+		t.Fatalf("macOS 同机大小写不同路径应在创建时自动去重，实际 %+v", p.Locations)
+	}
+	if err := store.AddProjectLocation(p.ID, localHost.ID, "/Users/demo/Code/Diansuan", ""); err != nil {
+		t.Fatal(err)
+	}
+	reloaded, err := store.GetProject(p.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(reloaded.Locations) != 1 || reloaded.Locations[0].Path != "/Users/demo/Code/Diansuan" {
+		t.Fatalf("AddProjectLocation 应原地更新大小写而非新增重复记录，实际 %+v", reloaded.Locations)
+	}
+}
+
+func TestSyncJobManagerAsyncGitCloneAndProgress(t *testing.T) {
+	store := newTestStore(t, "")
+	localHost, err := store.GetLocalHost()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sshHost, err := store.CreateHost(Host{Name: "RemoteSrc", Kind: HostKindSSH, Destination: "dev@remote.test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Create a local bare git repo to serve as a fast deterministic clone origin.
+	tmp := t.TempDir()
+	originDir := filepath.Join(tmp, "origin.git")
+	workDir := filepath.Join(tmp, "work")
+	runCmd := func(dir string, name string, args ...string) {
+		t.Helper()
+		cmd := exec.Command(name, args...)
+		cmd.Dir = dir
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("%s %v failed: %v\n%s", name, args, err, string(out))
+		}
+	}
+	if err := os.MkdirAll(workDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	runCmd(tmp, "git", "init", "--bare", originDir)
+	runCmd(workDir, "git", "init")
+	runCmd(workDir, "git", "config", "user.email", "test@example.com")
+	runCmd(workDir, "git", "config", "user.name", "Tester")
+	if err := os.WriteFile(filepath.Join(workDir, "README.md"), []byte("# Hello Sync\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	runCmd(workDir, "git", "add", "README.md")
+	runCmd(workDir, "git", "commit", "-m", "init")
+	runCmd(workDir, "git", "remote", "add", "origin", originDir)
+	runCmd(workDir, "git", "push", "origin", "HEAD:refs/heads/main")
+
+	proj, err := store.CreateProject(Project{
+		Name:      "SyncAsyncDemo",
+		GitURL:    originDir,
+		Locations: []ProjectLocation{{HostID: sshHost.ID, Path: "/srv/sync-async-demo"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	app, err := NewWebApp(store, "hrun")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	destDir := filepath.Join(tmp, "cloned-demo")
+	startResp := performAPI(t, app, http.MethodPost, fmt.Sprintf("/api/projects/%d/sync?async=1", proj.ID), app.Token(),
+		fmt.Sprintf(`{"targetHostId":%d,"targetPath":%q,"method":"git","async":true}`, localHost.ID, destDir))
+	if startResp.Code != http.StatusAccepted {
+		t.Fatalf("异步 sync 应返回 202，实际 %d: %s", startResp.Code, startResp.Body.String())
+	}
+	var startData struct {
+		OK    bool    `json:"ok"`
+		Async bool    `json:"async"`
+		Job   SyncJob `json:"job"`
+	}
+	if err := json.Unmarshal(startResp.Body.Bytes(), &startData); err != nil || !startData.OK || !startData.Async || startData.Job.ID == "" {
+		t.Fatalf("异步 sync 响应异常：%s", startResp.Body.String())
+	}
+
+	// Poll GET /api/sync-jobs/{id} until done
+	deadline := time.Now().Add(10 * time.Second)
+	var finalJob SyncJob
+	for time.Now().Before(deadline) {
+		pollResp := performAPI(t, app, http.MethodGet, "/api/sync-jobs/"+startData.Job.ID, app.Token(), "")
+		if pollResp.Code != http.StatusOK {
+			t.Fatalf("GET /api/sync-jobs/%s 失败：%d %s", startData.Job.ID, pollResp.Code, pollResp.Body.String())
+		}
+		var pollData struct {
+			Job SyncJob `json:"job"`
+		}
+		if err := json.Unmarshal(pollResp.Body.Bytes(), &pollData); err != nil {
+			t.Fatal(err)
+		}
+		finalJob = pollData.Job
+		if finalJob.Status != SyncJobStatusRunning {
+			break
+		}
+		time.Sleep(40 * time.Millisecond)
+	}
+	if finalJob.Status != SyncJobStatusDone {
+		t.Fatalf("异步 git clone 应成功完成，实际 status=%s err=%s", finalJob.Status, finalJob.Error)
+	}
+	if _, err := os.Stat(filepath.Join(destDir, "README.md")); err != nil {
+		t.Fatalf("目标目录缺少克隆文件：%v", err)
+	}
+	updated, err := store.GetProject(proj.ID)
+	if err != nil || len(updated.Locations) != 2 {
+		t.Fatalf("克隆完成后应自动登记新端目录，实际 %+v err=%v", updated.Locations, err)
+	}
 }

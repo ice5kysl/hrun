@@ -2407,6 +2407,67 @@
       font-size: 12px;
       color: var(--text-tertiary);
     }
+    .sync-progress-box {
+      padding: 10px 12px 12px;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      background: var(--bg-surface-head);
+      border-radius: 0 0 8px 8px;
+    }
+    .sync-progress-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 12px;
+    }
+    .sync-progress-track {
+      height: 5px;
+      border-radius: 999px;
+      background: var(--border-subtle);
+      overflow: hidden;
+      position: relative;
+    }
+    .sync-progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--accent);
+      transition: width 0.25s ease;
+    }
+    .sync-progress-fill.is-indeterminate {
+      width: 38%;
+      animation: hrunSyncSlide 1.3s ease-in-out infinite;
+    }
+    @keyframes hrunSyncSlide {
+      0% { transform: translateX(-110%); }
+      100% { transform: translateX(300%); }
+    }
+    .sync-progress-item {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-tertiary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .sync-log-box {
+      margin: 0;
+      padding: 8px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-input);
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 1.45;
+      max-height: 126px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
     .sync-opt-row label {
       display: inline-flex;
       align-items: center;
@@ -2725,7 +2786,49 @@
 
     .form-error { min-height: 18px; font-size: 12.5px; color: var(--danger); margin-bottom: 6px; }
     .dialog-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 10px; }
-    .confirm-message { margin: 0 0 18px; font-size: 13px; color: var(--text-secondary); line-height: 1.6; }
+    .confirm-message { margin: 0 0 18px; font-size: 13px; color: var(--text-secondary); line-height: 1.6; white-space: pre-line; }
+
+    /* Delete Project Modal (optional per-host disk cleanup) */
+    dialog.dialog-del-proj { width: min(500px, calc(100vw - 24px)); }
+    .del-proj-locs-box { margin: 0 0 14px; }
+    .del-proj-locs-title { font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .del-proj-locs-hint { font-weight: 400; color: var(--text-quaternary); font-size: 11.5px; }
+    .del-proj-locs { display: flex; flex-direction: column; gap: 7px; max-height: 220px; overflow-y: auto; }
+    .del-proj-loc-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      padding: 9px 11px;
+      border-radius: 9px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface-head);
+      cursor: pointer;
+      transition: border-color .15s, background .15s;
+    }
+    .del-proj-loc-row:hover { border-color: var(--border-strong); }
+    .del-proj-loc-row.is-checked {
+      border-color: rgba(239, 68, 68, 0.48);
+      background: rgba(239, 68, 68, 0.07);
+    }
+    .del-proj-loc-row input[type="checkbox"] {
+      margin: 2px 0 0;
+      flex-shrink: 0;
+      accent-color: var(--danger);
+      cursor: pointer;
+    }
+    .del-proj-loc-meta { min-width: 0; flex: 1; }
+    .del-proj-loc-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12.5px; font-weight: 560; color: var(--text-primary); }
+    .del-proj-loc-path { font-family: var(--font-mono); font-size: 11.5px; color: var(--text-tertiary); margin-top: 2px; overflow-wrap: anywhere; }
+    .del-proj-warn {
+      margin: 0 0 12px;
+      padding: 9px 11px;
+      border-radius: 8px;
+      border: 1px solid rgba(239, 68, 68, 0.38);
+      background: rgba(239, 68, 68, 0.08);
+      color: var(--danger);
+      font-size: 12px;
+      line-height: 1.55;
+    }
 
     /* Live Sessions Cockpit (/sessions) - v2.4.0 */
     .sess-shell { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
@@ -3804,6 +3907,30 @@
     </div>
   </dialog>
 
+  <!-- Delete Project Dialog (with optional per-machine disk directory removal) -->
+  <dialog id="delete-project-dialog" class="dialog-sm dialog-del-proj">
+    <div class="dialog-head">
+      <h2 id="del-proj-title">移除项目</h2>
+      <button class="dialog-close" id="del-proj-close" type="button" data-i18n-aria="common.close" aria-label="关闭">×</button>
+    </div>
+    <div class="dialog-body">
+      <p class="confirm-message" id="del-proj-message"></p>
+      <div class="del-proj-locs-box" id="del-proj-locs-box" hidden>
+        <div class="del-proj-locs-title">
+          <span data-i18n="confirm.delProjDiskTitle">同时删除以下机器上的磁盘目录</span>
+          <span class="del-proj-locs-hint" data-i18n="confirm.delProjDiskHint">可选，默认不勾选</span>
+        </div>
+        <div class="del-proj-locs" id="del-proj-locs"></div>
+      </div>
+      <div class="del-proj-warn" id="del-proj-warn" hidden></div>
+      <div class="form-error" id="del-proj-error"></div>
+      <div class="dialog-actions">
+        <button class="btn" id="del-proj-cancel" type="button" data-i18n="common.cancel">取消</button>
+        <button class="btn btn-danger" id="del-proj-ok" type="button" data-i18n="confirm.delProjOk">确认移除</button>
+      </div>
+    </div>
+  </dialog>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script>
@@ -3914,7 +4041,7 @@
         "settings.langLabel": "界面语言",
         "settings.storageTitle": "本地数据与环境变量",
         "settings.storageSub": "零云账号、零常驻后台，全部配置保存在本机 SQLite（0600 权限）",
-        "settings.envHint": "高级环境变量：HRUN_TERMINAL（覆盖终端）、HRUN_REMOTE_MUX（auto / tmux / screen / direct）、HRUN_TMUX_MOUSE（0 关闭 tmux 鼠标滚动模式）",
+        "settings.envHint": "高级环境变量：HRUN_TERMINAL（覆盖终端）、HRUN_REMOTE_MUX（auto / tmux / screen / direct）、HRUN_TMUX_MOUSE（1 开启 tmux 鼠标滚屏模式）",
         "settings.raycastLabel": "Raycast",
         "settings.raycastHint": "仓库内置 scripts/raycast/hrun-launch.sh，加入 Raycast Script Directories 即可 Cmd+Space 一秒直连项目。",
         "live.radarBtn": "活跃会话",
@@ -3976,6 +4103,12 @@
         "settings.localMuxDirect": "直启（Direct · 默认）",
         "settings.localMuxTmux": "tmux 可监控（接入 /sessions）",
         "settings.localMuxSaved": "本机启动模式已切换为 {mode}",
+        "settings.tmuxMouseLabel": "tmux 鼠标与复制模式",
+        "settings.tmuxMouseOff": "原生拖选 & ⌘+点击（推荐）",
+        "settings.tmuxMouseOn": "tmux 滚屏托管（mouse on）",
+        "settings.tmuxMouseHintOff": "始终允许直接鼠标拖选 + ⌘+C 复制与直接 ⌘+点击 打开链接，内容滚入终端原生滚屏缓冲。",
+        "settings.tmuxMouseHintOn": "开启 tmux 内部 5 万行滚屏历史（Ghostty 下需 Shift+拖选 / Shift+⌘+点击）。",
+        "settings.tmuxMouseSaved": "tmux 鼠标模式已切换为 {mode}",
         "settings.sshMuxLabel": "SSH 连接复用",
         "settings.sshMuxOn": "已开启 ControlMaster（5 分钟长连接复用，延迟 ~15ms；设 HRUN_SSH_MULTIPLEX=0 可关闭）",
         "settings.sshMuxOff": "已通过环境变量 HRUN_SSH_MULTIPLEX=0 关闭",
@@ -4148,8 +4281,8 @@
         "hosts.termTitle": "在终端中打开该机器标准代码目录",
         "toast.hostShellOk": "已打开终端连接 · {host}",
         "hosts.bootstrap": "初始化免密",
-        "hosts.bootstrapTitle": "在 Ghostty 运行 ssh-copy-id 推送公钥",
-        "hosts.bootstrapNow": "立即在 Ghostty 初始化免密",
+        "hosts.bootstrapTitle": "在默认终端运行 ssh-copy-id 推送公钥",
+        "hosts.bootstrapNow": "立即在终端初始化免密",
         "hosts.scan": "扫描",
         "hosts.scanThis": "扫描此端目录",
         "hosts.viewProjects": "查看关联项目",
@@ -4161,7 +4294,7 @@
         "hosts.noHarness": "未检测到 Harness",
         "hosts.activeVpn": "活跃 VPN：{list}",
         "hosts.noProxyPort": "无活跃代理端口",
-        "hosts.securityHint": "提示：私钥始终只保存在本机 ~/.ssh/（权限 0600），不进入数据库；「初始化免密」会在 Ghostty 运行 ssh-copy-id，仅需首次输一次密码。",
+        "hosts.securityHint": "提示：私钥始终只保存在本机 ~/.ssh/（权限 0600），不进入数据库；「初始化免密」会在默认终端运行 ssh-copy-id，仅需首次输一次密码。",
         "keys.title": "本机 SSH Key（~/.ssh/）",
         "keys.genBtn": "+ 生成新 Ed25519 Key",
         "keys.count": "{count} 把",
@@ -4205,7 +4338,14 @@
         "scan.staleTitle": "发现失效路径（磁盘目录已不存在）",
         "scan.staleSub": "不会自动删除，可编辑重指路径或移除失效目录；若已挪至新文件夹，请先在「端与机器」把新目录设为标准代码目录或加入扫描根目录再重扫即可原地迁移。",
         "scan.staleRemove": "移除失效路径",
+        "scan.staleRemoveEmpty": "移除空项目",
+        "scan.staleLastTag": "唯一路径",
+        "scan.staleRemoveAll": "全部移除",
+        "scan.staleDeleteEmptyOpt": "同步移除无剩余路径的空项目",
         "scan.staleRemoved": "已移除失效路径",
+        "scan.staleRemovedProject": "已移除失效路径及空项目",
+        "scan.staleBatchRemoved": "已清理 {locs} 条失效路径{projs}",
+        "scan.staleBatchProjectsPart": "（含 {count} 个空项目）",
         "analytics.count": "{count} 项",
         "analytics.empty": "暂无分析数据",
         "analytics.kpiTotal": "项目总规模",
@@ -4327,9 +4467,15 @@
         "groupForm.save": "保存分组",
         "confirm.defaultTitle": "确认操作",
         "confirm.delProjTitle": "移除项目「{name}」",
-        "confirm.delProjMsg": "只会从 HRun 数据库中移除条目，不会删除本地或远端磁盘上的代码目录。",
+        "confirm.delProjMsg": "默认只会从 HRun 数据库中移除条目，不会删除磁盘上的代码目录。",
         "confirm.delProjKids": "\n注意：其下的 {count} 个子项目也会一并移除。",
-        "confirm.delProjOk": "确认移除",
+        "confirm.delProjOk": "仅移除记录",
+        "confirm.delProjOkWithDisk": "移除并删除 {count} 个目录",
+        "confirm.delProjDeleting": "正在删除…",
+        "confirm.delProjDiskTitle": "同时删除以下机器上的磁盘目录",
+        "confirm.delProjDiskHint": "可选，默认不勾选",
+        "confirm.delProjDiskWarn": "不可恢复：将永久删除所选 {count} 个目录及其全部文件（包含未提交代码与 .git）。",
+        "toast.projRemovedWithDisk": "项目「{name}」已移除，并已清理 {count} 个机器目录",
         "confirm.delHostTitle": "删除端「{name}」",
         "confirm.delHostMsg": "将移除 SSH 端 {dest}。",
         "confirm.delGroupTitle": "删除分组「{name}」",
@@ -4342,8 +4488,8 @@
         "toast.connOk": "{host} 连接正常（{ms}ms）",
         "toast.connFail": "{host} 连接失败：{err}",
         "toast.connFailDefault": "请检查网络或免密配置",
-        "toast.bootstrapOpened": "已在 Ghostty 打开「{host}」免密初始化窗口，请在终端输入一次密码完成推送",
-        "toast.launched": "已在 Ghostty 打开「{name}」· {host}{harness}{proxy}",
+        "toast.bootstrapOpened": "已在 {terminal} 打开「{host}」免密初始化窗口，请在终端输入一次密码完成推送",
+        "toast.launched": "已在 {terminal} 打开「{name}」· {host}{harness}{proxy}",
         "toast.projRemoved": "项目「{name}」已移除",
         "toast.localNoDelete": "本机端不可删除，可点击编辑修改名称或代码根目录",
         "toast.hostInUse": "「{name}」仍关联 {count} 个项目目录，无法删除",
@@ -4392,7 +4538,7 @@
         "detail.extractOne": "↻ 提取简介",
         "detail.extracting": "提取中…",
         "detail.endpointsTitle": "各端目录与快捷启动",
-        "detail.openGhostty": "打开 Ghostty",
+        "detail.openGhostty": "在 {terminal} 打开",
         "detail.metaTitle": "项目信息",
         "detail.cliSlug": "CLI 命令",
         "detail.gitRepo": "Git 仓库",
@@ -4554,10 +4700,15 @@
         "detail.syncGit": "Git 克隆",
         "detail.syncRsync": "rsync 同步代码",
         "detail.syncPathLabel": "目标目录路径",
-        "detail.syncExclude": "排除依赖与构建缓存（node_modules / .venv / target）",
+        "detail.syncExclude": "排除依赖与构建缓存（node_modules / vendor / .venv / build / target 等）",
         "detail.syncSetDefault": "拉取后设为默认端",
         "detail.syncStart": "开始拉取",
         "detail.syncWorking": "正在拉取…",
+        "detail.syncCancelJob": "取消拉取",
+        "detail.syncCancelling": "正在取消…",
+        "detail.syncFiles": "已传 {count} 个文件",
+        "detail.syncAlreadyRunning": "该机器的拉取任务正在进行中",
+        "detail.syncCancelled": "已取消「{name}」的拉取任务",
         "toast.syncDone": "已将「{name}」拉取到 {host}（{sec}s）",
         "toast.syncLinked": "「{host}」目录已存在该仓库，已直接关联",
         "files.btn": "文件",
@@ -4691,7 +4842,7 @@
         "settings.langLabel": "Language",
         "settings.storageTitle": "Local Storage & Env Overrides",
         "settings.storageSub": "Zero cloud accounts, zero daemons — everything lives in local SQLite (0600)",
-        "settings.envHint": "Env overrides: HRUN_TERMINAL (terminal runtime), HRUN_REMOTE_MUX (auto / tmux / screen / direct), HRUN_TMUX_MOUSE (0 to disable tmux mouse scroll mode)",
+        "settings.envHint": "Env overrides: HRUN_TERMINAL (terminal runtime), HRUN_REMOTE_MUX (auto / tmux / screen / direct), HRUN_TMUX_MOUSE (1 to enable tmux mouse scroll mode)",
         "settings.raycastLabel": "Raycast",
         "settings.raycastHint": "Add scripts/raycast/hrun-launch.sh to Raycast Script Directories to launch any host project from Cmd+Space.",
         "live.radarBtn": "Live",
@@ -4753,6 +4904,12 @@
         "settings.localMuxDirect": "Direct (Default)",
         "settings.localMuxTmux": "tmux Monitored (/sessions)",
         "settings.localMuxSaved": "Local launch mode set to {mode}",
+        "settings.tmuxMouseLabel": "tmux Mouse & Copy Mode",
+        "settings.tmuxMouseOff": "Native Drag + ⌘C & ⌘Click (Default)",
+        "settings.tmuxMouseOn": "tmux Mouse Scroll (mouse on)",
+        "settings.tmuxMouseHintOff": "Always allows direct mouse selection + ⌘C and direct ⌘Click on links using native terminal scrollback.",
+        "settings.tmuxMouseHintOn": "Captures wheel scroll for tmux's 50k history (use Shift+Drag / Shift+⌘Click in Ghostty).",
+        "settings.tmuxMouseSaved": "tmux mouse mode set to {mode}",
         "settings.sshMuxLabel": "SSH Multiplexing",
         "settings.sshMuxOn": "ControlMaster enabled (5 min socket reuse, ~15ms probes; set HRUN_SSH_MULTIPLEX=0 to disable)",
         "settings.sshMuxOff": "Disabled via HRUN_SSH_MULTIPLEX=0",
@@ -4925,8 +5082,8 @@
         "hosts.termTitle": "Open local terminal at the standard code root",
         "toast.hostShellOk": "Opened terminal shell · {host}",
         "hosts.bootstrap": "Setup Key",
-        "hosts.bootstrapTitle": "Run ssh-copy-id in Ghostty to push public key",
-        "hosts.bootstrapNow": "Bootstrap SSH Key in Ghostty",
+        "hosts.bootstrapTitle": "Run ssh-copy-id in default terminal to push public key",
+        "hosts.bootstrapNow": "Bootstrap SSH Key in Terminal",
         "hosts.scan": "Scan",
         "hosts.scanThis": "Scan Directories",
         "hosts.viewProjects": "View Projects",
@@ -4938,7 +5095,7 @@
         "hosts.noHarness": "No harness found",
         "hosts.activeVpn": "Active VPN: {list}",
         "hosts.noProxyPort": "No active proxy port",
-        "hosts.securityHint": "Private keys always remain in local ~/.ssh/ (0600) and are never stored in SQLite. Setup Key runs ssh-copy-id in Ghostty for one-time password auth.",
+        "hosts.securityHint": "Private keys always remain in local ~/.ssh/ (0600) and are never stored in SQLite. Setup Key runs ssh-copy-id in your default terminal for one-time password auth.",
         "keys.title": "Local SSH Keys (~/.ssh/)",
         "keys.genBtn": "+ New Ed25519 Key",
         "keys.count": "{count} keys",
@@ -4982,7 +5139,14 @@
         "scan.staleTitle": "Stale Paths (Folder No Longer Exists)",
         "scan.staleSub": "Never auto-deleted. Re-point in Edit, or if you moved folders to a new root, add that root in Endpoints and re-scan to auto-relocate in place.",
         "scan.staleRemove": "Remove Path",
+        "scan.staleRemoveEmpty": "Remove Empty Project",
+        "scan.staleLastTag": "Last Path",
+        "scan.staleRemoveAll": "Remove All",
+        "scan.staleDeleteEmptyOpt": "Also remove projects with no paths left",
         "scan.staleRemoved": "Stale path removed",
+        "scan.staleRemovedProject": "Stale path & empty project removed",
+        "scan.staleBatchRemoved": "Removed {locs} stale path(s){projs}",
+        "scan.staleBatchProjectsPart": " ({count} empty project(s) removed)",
         "analytics.count": "{count} items",
         "analytics.empty": "No analytics data yet",
         "analytics.kpiTotal": "Total Projects",
@@ -5104,9 +5268,15 @@
         "groupForm.save": "Save Group",
         "confirm.defaultTitle": "Confirm Action",
         "confirm.delProjTitle": "Remove \"{name}\"",
-        "confirm.delProjMsg": "This only removes the entry from HRun's database and will not delete any files on disk.",
+        "confirm.delProjMsg": "By default this only removes the entry from HRun's database and leaves files on disk untouched.",
         "confirm.delProjKids": "\nNote: {count} subproject(s) under it will also be removed.",
-        "confirm.delProjOk": "Remove",
+        "confirm.delProjOk": "Remove Record Only",
+        "confirm.delProjOkWithDisk": "Remove & Delete {count} Folder(s)",
+        "confirm.delProjDeleting": "Deleting…",
+        "confirm.delProjDiskTitle": "Also delete folder on selected machine(s)",
+        "confirm.delProjDiskHint": "Optional, unchecked by default",
+        "confirm.delProjDiskWarn": "Irreversible: permanently deletes the {count} selected folder(s) and all files inside (including uncommitted changes and .git).",
+        "toast.projRemovedWithDisk": "Removed \"{name}\" and deleted {count} folder(s) on disk",
         "confirm.delHostTitle": "Delete \"{name}\"",
         "confirm.delHostMsg": "This will remove SSH endpoint {dest}.",
         "confirm.delGroupTitle": "Delete group \"{name}\"",
@@ -5119,8 +5289,8 @@
         "toast.connOk": "{host} connected ({ms}ms)",
         "toast.connFail": "{host} failed: {err}",
         "toast.connFailDefault": "Check network or SSH key setup",
-        "toast.bootstrapOpened": "Opened ssh-copy-id for \"{host}\" in Ghostty — enter password once to finish setup",
-        "toast.launched": "Opened \"{name}\" in Ghostty · {host}{harness}{proxy}",
+        "toast.bootstrapOpened": "Opened ssh-copy-id for \"{host}\" in {terminal} — enter password once to finish setup",
+        "toast.launched": "Opened \"{name}\" in {terminal} · {host}{harness}{proxy}",
         "toast.projRemoved": "Removed \"{name}\"",
         "toast.localNoDelete": "Local endpoint cannot be deleted; edit its name or scan roots instead",
         "toast.hostInUse": "\"{name}\" is still linked to {count} project(s)",
@@ -5169,7 +5339,7 @@
         "detail.extractOne": "↻ Extract",
         "detail.extracting": "Extracting…",
         "detail.endpointsTitle": "Endpoints & Quick Launch",
-        "detail.openGhostty": "Launch",
+        "detail.openGhostty": "Open in {terminal}",
         "detail.metaTitle": "Details",
         "detail.cliSlug": "CLI Command",
         "detail.gitRepo": "Git Repo",
@@ -5331,10 +5501,15 @@
         "detail.syncGit": "Git Clone",
         "detail.syncRsync": "rsync Copy",
         "detail.syncPathLabel": "Target directory path",
-        "detail.syncExclude": "Exclude caches (node_modules / .venv / target)",
+        "detail.syncExclude": "Exclude caches (node_modules / vendor / .venv / build / target, etc.)",
         "detail.syncSetDefault": "Set as default endpoint after pull",
         "detail.syncStart": "Start Pull",
         "detail.syncWorking": "Pulling…",
+        "detail.syncCancelJob": "Cancel Pull",
+        "detail.syncCancelling": "Cancelling…",
+        "detail.syncFiles": "{count} file(s) synced",
+        "detail.syncAlreadyRunning": "A pull task for this host is already running",
+        "detail.syncCancelled": "Cancelled pull for \"{name}\"",
         "toast.syncDone": "Pulled \"{name}\" to {host} ({sec}s)",
         "toast.syncLinked": "Existing repo detected on {host} and linked",
         "files.btn": "Files",
@@ -5456,6 +5631,7 @@
       databaseFile: "",
       defaultHarness: "agy",
       localMux: "direct",
+      tmuxMouse: "off",
       hasLocalTmux: false,
       sshMultiplexEnabled: true,
       version: "v2.4.3",
@@ -5491,6 +5667,8 @@
       syncSetDefault: false,
       syncRunning: false,
       syncError: "",
+      syncJobs: [],
+      scanDeleteEmptyProjects: true,
       // Project File Browser state
       pfProjectId: 0,
       pfHostId: 0,
@@ -5593,6 +5771,9 @@
     const tagForm = document.querySelector("#tag-form");
     const tagError = document.querySelector("#tag-error");
     const confirmDialog = document.querySelector("#confirm-dialog");
+    const deleteProjectDialog = document.querySelector("#delete-project-dialog");
+    let deleteProjectTarget = null;
+    let deleteProjectBusy = false;
     const launchPopover = document.querySelector("#launch-popover");
 
     let toastTimer;
@@ -5972,6 +6153,20 @@
       return data;
     }
 
+    function terminalDisplayName(id) {
+      const targetId = (id || state.resolvedTerminal || "ghostty").toLowerCase();
+      const found = (state.terminals || []).find(item => item.id === targetId);
+      if (found && found.name) return found.name;
+      const fallback = {
+        ghostty: "Ghostty",
+        iterm2: "iTerm2",
+        wezterm: "WezTerm",
+        kitty: "Kitty",
+        terminal: "Terminal.app"
+      };
+      return fallback[targetId] || targetId || "Terminal";
+    }
+
     function hostById(id) {
       return state.hosts.find(h => h.id === id) || null;
     }
@@ -6308,6 +6503,20 @@
       }
     }
 
+    async function setWorkspaceTmuxMouse(mode) {
+      try {
+        const res = await api("/api/settings/tmux-mouse", {
+          method: "PUT",
+          body: JSON.stringify({ tmuxMouse: mode })
+        });
+        state.tmuxMouse = res.tmuxMouse || mode;
+        showToast(t("settings.tmuxMouseSaved", { mode: state.tmuxMouse === "on" ? t("settings.tmuxMouseOn") : t("settings.tmuxMouseOff") }));
+        if (state.view === "settings") renderSettingsView();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
     async function loadLiveSessions(silent = false) {
       if (state.liveProbing) return;
       state.liveProbing = true;
@@ -6435,6 +6644,7 @@
         state.resolvedTerminal = snap.resolvedTerminal || "ghostty";
         state.terminals = snap.terminals || [];
         state.localMux = snap.localMux || "direct";
+        state.tmuxMouse = snap.tmuxMouse || "off";
         state.hasLocalTmux = Boolean(snap.hasLocalTmux);
         state.sshMultiplexEnabled = snap.sshMultiplexEnabled !== false;
         state.hasMum = Boolean(snap.hasMum);
@@ -6450,6 +6660,7 @@
         if (state.view === "sessions") loadSessionsCockpit(true);
         if (state.view === "analytics") loadAnalytics(true);
         if (state.view === "harnesses") loadHarnesses(true);
+        loadSyncJobs(true);
         if (state.activeDrawer === "project-detail" && state.drawerEntityId > 0) {
           const p = projectById(state.drawerEntityId);
           if (p) renderProjectDetail(p);
@@ -6586,8 +6797,8 @@
       const h = hostById(hostId);
       if (!h) return;
       try {
-        await api(`/api/hosts/${hostId}/bootstrap`, { method: "POST", body: JSON.stringify({}) });
-        showToast(t("toast.bootstrapOpened", { host: h.name }));
+        const res = await api(`/api/hosts/${hostId}/bootstrap`, { method: "POST", body: JSON.stringify({}) });
+        showToast(t("toast.bootstrapOpened", { host: h.name, terminal: terminalDisplayName(res.terminal) }));
       } catch (error) {
         showToast(error.message, true);
       }
@@ -6607,6 +6818,7 @@
         const p = projectById(projectId);
         const proxyPart = res.proxyLabel ? ` · ${res.proxyLabel}` : "";
         showToast(t("toast.launched", {
+          terminal: terminalDisplayName(res.terminal),
           name: p?.name || projectId,
           host: res.hostName || "",
           harness: harness ? ` (${harness})` : "",
@@ -6620,24 +6832,127 @@
       }
     }
 
+    function syncDeleteProjectDialogState() {
+      const boxes = Array.from(document.querySelectorAll("#del-proj-locs input[type='checkbox']"));
+      let selectedCount = 0;
+      boxes.forEach(cb => {
+        const row = cb.closest(".del-proj-loc-row");
+        if (row) row.classList.toggle("is-checked", cb.checked);
+        if (cb.checked) selectedCount++;
+      });
+      const warnEl = document.querySelector("#del-proj-warn");
+      const okBtn = document.querySelector("#del-proj-ok");
+      if (selectedCount > 0) {
+        warnEl.textContent = t("confirm.delProjDiskWarn", { count: selectedCount });
+        warnEl.hidden = false;
+        if (!deleteProjectBusy) {
+          okBtn.textContent = t("confirm.delProjOkWithDisk", { count: selectedCount });
+        }
+      } else {
+        warnEl.hidden = true;
+        warnEl.textContent = "";
+        if (!deleteProjectBusy) {
+          okBtn.textContent = t("confirm.delProjOk");
+        }
+      }
+    }
+
+    function closeDeleteProjectDialog() {
+      if (deleteProjectBusy) return;
+      deleteProjectTarget = null;
+      deleteProjectDialog.close();
+    }
+
     async function deleteProject(project) {
+      if (!project) return;
+      deleteProjectTarget = project;
+      deleteProjectBusy = false;
       const kids = childrenOf(project.id);
       const extra = kids.length > 0 ? t("confirm.delProjKids", { count: kids.length }) : "";
-      const ok = await askConfirm(
-        t("confirm.delProjTitle", { name: project.name }),
-        t("confirm.delProjMsg") + extra,
-        t("confirm.delProjOk")
-      );
-      if (!ok) return;
+      document.querySelector("#del-proj-title").textContent = t("confirm.delProjTitle", { name: project.name });
+      document.querySelector("#del-proj-message").textContent = t("confirm.delProjMsg") + extra;
+      document.querySelector("#del-proj-error").textContent = "";
+
+      const locsBox = document.querySelector("#del-proj-locs-box");
+      const locsList = document.querySelector("#del-proj-locs");
+      const locs = Array.isArray(project.locations) ? project.locations : [];
+      if (locs.length > 0) {
+        locsList.innerHTML = locs.map(loc => {
+          const host = hostById(loc.hostId);
+          const hostName = host ? host.name : ("#" + loc.hostId);
+          const kindLabel = host && host.kind === "local" ? t("common.local") : "SSH";
+          return `
+            <label class="del-proj-loc-row">
+              <input type="checkbox" value="${loc.id}">
+              <div class="del-proj-loc-meta">
+                <div class="del-proj-loc-head">
+                  <span>${escapeHTML(hostName)}</span>
+                  <span class="tag-pill">${escapeHTML(kindLabel)}</span>
+                </div>
+                <div class="del-proj-loc-path">${escapeHTML(loc.path)}</div>
+              </div>
+            </label>
+          `;
+        }).join("");
+        locsBox.hidden = false;
+      } else {
+        locsList.innerHTML = "";
+        locsBox.hidden = true;
+      }
+
+      document.querySelector("#del-proj-ok").disabled = false;
+      document.querySelector("#del-proj-cancel").disabled = false;
+      document.querySelector("#del-proj-close").disabled = false;
+      syncDeleteProjectDialogState();
+      deleteProjectDialog.showModal();
+      document.querySelector("#del-proj-cancel").focus();
+    }
+
+    async function submitDeleteProject() {
+      const project = deleteProjectTarget;
+      if (!project || deleteProjectBusy) return;
+      const selectedIds = Array.from(document.querySelectorAll("#del-proj-locs input[type='checkbox']:checked"))
+        .map(cb => Number(cb.value))
+        .filter(id => id > 0);
+
+      deleteProjectBusy = true;
+      const okBtn = document.querySelector("#del-proj-ok");
+      const cancelBtn = document.querySelector("#del-proj-cancel");
+      const closeBtn = document.querySelector("#del-proj-close");
+      const errEl = document.querySelector("#del-proj-error");
+      errEl.textContent = "";
+      okBtn.disabled = true;
+      cancelBtn.disabled = true;
+      closeBtn.disabled = true;
+      okBtn.textContent = t("confirm.delProjDeleting");
       try {
-        await api(`/api/projects/${project.id}`, { method: "DELETE" });
+        const reqOpts = { method: "DELETE" };
+        if (selectedIds.length > 0) {
+          reqOpts.body = JSON.stringify({ deleteFileLocationIds: selectedIds });
+        }
+        const res = await api(`/api/projects/${project.id}`, reqOpts);
+        deleteProjectBusy = false;
+        deleteProjectTarget = null;
+        deleteProjectDialog.close();
         if ((state.activeDrawer === "project" || state.activeDrawer === "project-detail") && state.drawerEntityId === project.id) {
           closeDrawer({ replaceUrl: true });
         }
         await loadWorkspace(true);
-        showToast(t("toast.projRemoved", { name: project.name }));
+        const diskCount = Array.isArray(res.deletedFiles) ? res.deletedFiles.length : 0;
+        if (diskCount > 0) {
+          showToast(t("toast.projRemovedWithDisk", { name: project.name, count: diskCount }));
+        } else {
+          showToast(t("toast.projRemoved", { name: project.name }));
+        }
       } catch (error) {
-        showToast(error.message, true);
+        deleteProjectBusy = false;
+        okBtn.disabled = false;
+        cancelBtn.disabled = false;
+        closeBtn.disabled = false;
+        syncDeleteProjectDialogState();
+        errEl.textContent = error.message;
+        // Refresh workspace in case partial disk locations were already cleaned up.
+        try { await loadWorkspace(true); } catch (_) {}
       }
     }
 
@@ -6762,7 +7077,7 @@
               </button>
               <button class="btn ${isDef ? "btn-primary" : ""} btn-sm" type="button"
                 data-launch-project="${project.id}" data-launch-host="${loc.hostId}" data-launch-loc="${loc.id}">
-                ${escapeHTML(t("detail.openGhostty"))}
+                ${escapeHTML(t("detail.openGhostty", { terminal: terminalDisplayName() }))}
               </button>
             </div>
           </div>
@@ -6841,27 +7156,55 @@
             <span style="font-weight:400;opacity:.8;">${escapeHTML(t("detail.syncSubtitle"))}</span>
           </div>
           ${missingHosts.map(mh => {
-            const isOpen = state.syncTargetHostId === mh.id;
+            const activeJob = findSyncJobFor(project.id, mh.id);
+            const isJobRunning = Boolean(activeJob && activeJob.status === "running");
+            const isOpen = isJobRunning || state.syncTargetHostId === mh.id;
             const suggestedPath = suggestSyncTargetPath(project, mh);
             const canRsync = hasLocalSource || mh.kind === "local";
             const activeMethod = state.syncMethod === "rsync" && canRsync ? "rsync" : (hasGit ? "git" : (canRsync ? "rsync" : "git"));
             const pathVal = isOpen ? (state.syncTargetPath || suggestedPath) : suggestedPath;
+            const secStr = activeJob ? ((activeJob.durationMs || 0) / 1000).toFixed(1) + "s" : "";
+            const pctKnown = activeJob && typeof activeJob.percent === "number" && activeJob.percent >= 0;
+            const logText = activeJob && Array.isArray(activeJob.logLines) && activeJob.logLines.length > 0
+              ? activeJob.logLines.slice(-8).join("\n")
+              : "";
             return `
               <div class="sync-card${isOpen ? " is-open" : ""}">
                 <div class="sync-card-head">
                   <div style="min-width:0;flex:1;">
-                    <div style="display:flex;align-items:center;gap:6px;">
+                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                       ${hostIconSVG(mh.kind)}
                       <span style="font-weight:540;color:var(--text-primary);font-size:12.5px;">${escapeHTML(mh.name)}</span>
                       <span class="tag-pill">${escapeHTML(mh.kind === "local" ? t("common.local") : t("common.ssh"))}</span>
+                      ${isJobRunning ? `<span class="tag-pill tag-create">${escapeHTML(t("detail.syncWorking"))}</span>` : ""}
                     </div>
-                    <div class="mono" style="font-size:11px;color:var(--text-quaternary);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHTML(suggestedPath)}</div>
+                    <div class="mono" style="font-size:11px;color:var(--text-quaternary);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHTML(activeJob?.targetPath || suggestedPath)}</div>
                   </div>
-                  <button class="btn btn-xs${isOpen ? " btn-ghost" : ""}" type="button" data-open-sync-host="${mh.id}" data-sync-proj="${project.id}">
-                    ${escapeHTML(isOpen ? t("common.cancel") : t("detail.syncBtn"))}
-                  </button>
+                  ${isJobRunning ? `
+                    <button class="btn btn-xs btn-ghost" style="color:var(--danger);" type="button" data-cancel-sync-job="${escapeHTML(activeJob.id)}">
+                      ${escapeHTML(t("detail.syncCancelJob"))}
+                    </button>
+                  ` : `
+                    <button class="btn btn-xs${isOpen ? " btn-ghost" : ""}" type="button" data-open-sync-host="${mh.id}" data-sync-proj="${project.id}">
+                      ${escapeHTML(isOpen ? t("common.cancel") : t("detail.syncBtn"))}
+                    </button>
+                  `}
                 </div>
-                ${isOpen ? `
+                ${isJobRunning ? `
+                  <div class="sync-progress-box">
+                    <div class="sync-progress-head">
+                      <span style="font-weight:550;color:var(--text-primary);">${escapeHTML(activeJob.stage || t("detail.syncWorking"))}</span>
+                      <span class="mono" style="font-size:11px;color:var(--text-tertiary);">
+                        ${pctKnown ? `${activeJob.percent}% · ` : ""}${activeJob.filesTransferred > 0 ? `${activeJob.filesTotal > 0 ? `${activeJob.filesTransferred}/${activeJob.filesTotal}` : escapeHTML(t("detail.syncFiles", { count: activeJob.filesTransferred }))} · ` : ""}${activeJob.speed ? `${escapeHTML(activeJob.speed)} · ` : ""}${escapeHTML(secStr)}
+                      </span>
+                    </div>
+                    <div class="sync-progress-track">
+                      <div class="sync-progress-fill${pctKnown ? "" : " is-indeterminate"}" ${pctKnown ? `style="width:${Math.min(100, Math.max(4, activeJob.percent))}%;"` : ""}></div>
+                    </div>
+                    ${activeJob.currentItem ? `<div class="sync-progress-item" title="${escapeHTML(activeJob.currentItem)}">${escapeHTML(activeJob.currentItem)}</div>` : ""}
+                    ${logText ? `<pre class="sync-log-box">${escapeHTML(logText)}</pre>` : ""}
+                  </div>
+                ` : (isOpen ? `
                   <div class="sync-panel">
                     <div class="sync-method-seg">
                       <button class="sync-method-btn${activeMethod === "git" ? " active" : ""}" type="button" data-sync-method="git" ${!hasGit ? "disabled" : ""}>${escapeHTML(t("detail.syncGit"))}</button>
@@ -6878,12 +7221,13 @@
                       <label><input type="checkbox" id="sync-set-default" ${state.syncSetDefault ? "checked" : ""} ${state.syncRunning ? "disabled" : ""}><span>${escapeHTML(t("detail.syncSetDefault"))}</span></label>
                     </div>
                     ${state.syncError ? `<div class="form-error" style="min-height:0;">${escapeHTML(state.syncError)}</div>` : ""}
+                    ${activeJob && (activeJob.status === "error" || activeJob.status === "cancelled") && !state.syncError ? `<div class="form-error" style="min-height:0;">${escapeHTML(activeJob.error || activeJob.stage)}</div>` : ""}
                     <div style="display:flex;justify-content:flex-end;gap:6px;margin-top:2px;">
                       <button class="btn btn-xs" type="button" data-cancel-sync ${state.syncRunning ? "disabled" : ""}>${escapeHTML(t("common.cancel"))}</button>
                       <button class="btn btn-primary btn-xs" type="button" data-run-sync="${project.id}" data-target-host="${mh.id}" ${state.syncRunning ? "disabled" : ""}>${escapeHTML(state.syncRunning ? t("detail.syncWorking") : t("detail.syncStart"))}</button>
                     </div>
                   </div>
-                ` : ""}
+                ` : "")}
               </div>
             `;
           }).join("")}
@@ -6980,6 +7324,7 @@
       state.syncTargetHostId = 0;
       state.syncError = "";
       renderProjectDetail(project);
+      loadSyncJobs(true);
       openDrawer("project-detail", project.name, {
         badge: project.defaultHarness,
         entityId: project.id,
@@ -7437,6 +7782,91 @@
       }
     }
 
+    let syncJobsPollTimer = null;
+    const syncJobsKnownStatus = {};
+
+    function findSyncJobFor(projectId, targetHostId) {
+      const jobs = state.syncJobs || [];
+      const running = jobs.find(j => j.projectId === projectId && j.targetHostId === targetHostId && j.status === "running");
+      if (running) return running;
+      return jobs.find(j => j.projectId === projectId && j.targetHostId === targetHostId) || null;
+    }
+
+    function scheduleSyncJobsPoll() {
+      const hasRunning = (state.syncJobs || []).some(j => j.status === "running");
+      if (!hasRunning) {
+        if (syncJobsPollTimer) {
+          clearTimeout(syncJobsPollTimer);
+          syncJobsPollTimer = null;
+        }
+        return;
+      }
+      if (syncJobsPollTimer) return;
+      syncJobsPollTimer = setTimeout(() => {
+        syncJobsPollTimer = null;
+        loadSyncJobs(true);
+      }, 900);
+    }
+
+    async function loadSyncJobs(silent = false) {
+      try {
+        const res = await api("/api/sync-jobs");
+        const jobs = Array.isArray(res.jobs) ? res.jobs : [];
+        let shouldReloadWorkspace = false;
+        jobs.forEach(j => {
+          const prev = syncJobsKnownStatus[j.id];
+          if (prev === "running" && j.status !== "running") {
+            if (j.status === "done") {
+              shouldReloadWorkspace = true;
+              const sec = ((j.durationMs || 0) / 1000).toFixed(1);
+              if (j.result?.alreadyExisted) {
+                showToast(t("toast.syncLinked", { host: j.targetHostName }));
+              } else {
+                showToast(t("toast.syncDone", { name: j.projectName, host: j.targetHostName, sec }));
+              }
+            } else if (j.status === "error") {
+              showToast(j.error || "同步失败", true);
+            } else if (j.status === "cancelled") {
+              showToast(t("detail.syncCancelled", { name: j.projectName }));
+            }
+          }
+          syncJobsKnownStatus[j.id] = j.status;
+        });
+        state.syncJobs = jobs;
+        if (shouldReloadWorkspace) {
+          await loadWorkspace(true);
+        } else if (state.activeDrawer === "project-detail" && state.drawerEntityId > 0) {
+          const cur = projectById(state.drawerEntityId);
+          if (cur) {
+            renderProjectDetail(cur);
+            document.querySelectorAll(".sync-log-box").forEach(el => { el.scrollTop = el.scrollHeight; });
+          }
+        }
+        scheduleSyncJobsPoll();
+      } catch (err) {
+        if (!silent) showToast(err.message, true);
+      }
+    }
+
+    async function cancelSyncJob(jobId, btnEl) {
+      if (!jobId) return;
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.textContent = t("detail.syncCancelling");
+      }
+      try {
+        const res = await api(`/api/sync-jobs/${encodeURIComponent(jobId)}`, { method: "DELETE" });
+        if (res.job) {
+          syncJobsKnownStatus[res.job.id] = res.job.status;
+          showToast(t("detail.syncCancelled", { name: res.job.projectName }));
+        }
+        await loadSyncJobs(true);
+      } catch (err) {
+        showToast(err.message, true);
+        if (btnEl) btnEl.disabled = false;
+      }
+    }
+
     async function runProjectSync(projectId, targetHostId) {
       const project = projectById(projectId);
       const targetHost = hostById(targetHostId);
@@ -7452,26 +7882,29 @@
       state.syncError = "";
       renderProjectDetail(project);
       try {
-        const res = await api(`/api/projects/${projectId}/sync`, {
+        const res = await api(`/api/projects/${projectId}/sync?async=1`, {
           method: "POST",
           body: JSON.stringify({
             targetHostId,
             targetPath,
             method: state.syncMethod,
             excludeCaches: state.syncExcludeCaches,
-            setDefault: state.syncSetDefault
+            setDefault: state.syncSetDefault,
+            async: true
           })
         });
         state.syncRunning = false;
-        state.syncTargetHostId = 0;
         state.syncError = "";
-        await loadWorkspace(true);
-        const sec = ((res.sync?.durationMs || 0) / 1000).toFixed(1);
-        if (res.sync?.alreadyExisted) {
-          showToast(t("toast.syncLinked", { host: targetHost.name }));
-        } else {
-          showToast(t("toast.syncDone", { name: project.name, host: targetHost.name, sec }));
+        if (res.job) {
+          syncJobsKnownStatus[res.job.id] = res.job.status;
+          state.syncJobs = [res.job, ...(state.syncJobs || []).filter(j => j.id !== res.job.id)];
+          if (res.alreadyRunning) {
+            showToast(t("detail.syncAlreadyRunning"));
+          }
         }
+        const latest = projectById(projectId) || project;
+        renderProjectDetail(latest);
+        scheduleSyncJobsPoll();
       } catch (error) {
         state.syncRunning = false;
         state.syncError = error.message;
@@ -9978,6 +10411,13 @@
               <div style="font-size:12.5px;font-weight:600;color:var(--text-primary);">${escapeHTML(t("scan.staleTitle"))} (${staleLocs.length})</div>
               <div style="font-size:11.5px;color:var(--text-tertiary);margin-top:2px;">${escapeHTML(t("scan.staleSub"))}</div>
             </div>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <label style="display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--text-secondary);cursor:pointer;">
+                <input type="checkbox" id="scan-delete-empty-projects" ${state.scanDeleteEmptyProjects ? "checked" : ""}>
+                <span>${escapeHTML(t("scan.staleDeleteEmptyOpt"))}</span>
+              </label>
+              <button class="btn btn-xs" style="color:var(--danger);border-color:rgba(239,68,68,0.35);" type="button" data-remove-all-stale-locs>${escapeHTML(t("scan.staleRemoveAll"))} (${staleLocs.length})</button>
+            </div>
           </div>
           <div>
             ${staleLocs.map(sl => `
@@ -9987,12 +10427,13 @@
                     <span style="font-weight:550;color:var(--text-primary);">${escapeHTML(sl.projectName)}</span>
                     <span class="mono" style="font-size:11px;color:var(--text-quaternary);">${escapeHTML(sl.projectSlug)}</span>
                     <span class="tag-pill">${escapeHTML(sl.hostName || ("#" + sl.hostId))}</span>
+                    ${sl.isLastLocation ? `<span class="tag-pill tag-relocate">${escapeHTML(t("scan.staleLastTag"))}</span>` : ""}
                   </div>
                   <div class="mono" style="font-size:11px;color:var(--text-quaternary);margin-top:2px;overflow-wrap:anywhere;">${escapeHTML(sl.path)}</div>
                 </div>
                 <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
                   <button class="btn btn-ghost btn-xs" type="button" data-action="edit" data-id="${sl.projectId}">${escapeHTML(t("common.edit"))}</button>
-                  <button class="btn btn-ghost btn-xs" style="color:var(--danger);" type="button" data-remove-stale-loc="${sl.locationId}">${escapeHTML(t("scan.staleRemove"))}</button>
+                  <button class="btn btn-ghost btn-xs" style="color:var(--danger);" type="button" data-remove-stale-loc="${sl.locationId}">${escapeHTML(sl.isLastLocation && state.scanDeleteEmptyProjects ? t("scan.staleRemoveEmpty") : t("scan.staleRemove"))}</button>
                 </div>
               </div>
             `).join("")}
@@ -10629,6 +11070,16 @@
                     <span>${escapeHTML(t("settings.localMuxTmux"))}</span>
                     ${!state.hasLocalTmux ? `<span style="font-size:10.5px;color:var(--text-quaternary);">(${escapeHTML(t("harnessesPage.notInstalled"))})</span>` : ""}
                   </button>
+                </div>
+              </div>
+              <div class="detail-meta-row">
+                <div class="detail-meta-key">${escapeHTML(t("settings.tmuxMouseLabel"))}</div>
+                <div class="detail-meta-val" style="flex-direction:column;align-items:flex-start;gap:6px;">
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    <button class="term-pill${(state.tmuxMouse || "off") === "off" ? " active" : ""}" type="button" data-set-tmux-mouse="off">${escapeHTML(t("settings.tmuxMouseOff"))}</button>
+                    <button class="term-pill${state.tmuxMouse === "on" ? " active" : ""}" type="button" data-set-tmux-mouse="on">${escapeHTML(t("settings.tmuxMouseOn"))}</button>
+                  </div>
+                  <div style="font-size:11.5px;color:var(--text-tertiary);">${escapeHTML(state.tmuxMouse === "on" ? t("settings.tmuxMouseHintOn") : t("settings.tmuxMouseHintOff"))}</div>
                 </div>
               </div>
               <div class="detail-meta-row">
@@ -11456,6 +11907,12 @@
         return;
       }
 
+      const cancelSyncJobBtn = event.target.closest("[data-cancel-sync-job]");
+      if (cancelSyncJobBtn) {
+        cancelSyncJob(cancelSyncJobBtn.dataset.cancelSyncJob, cancelSyncJobBtn);
+        return;
+      }
+
       if (event.target.closest("[data-cancel-sync]")) {
         if (state.syncRunning) return;
         state.syncTargetHostId = 0;
@@ -11849,6 +12306,11 @@
 
     // Scan checkbox changes & Editor location input bindings
     document.addEventListener("change", event => {
+      if (event.target && event.target.id === "scan-delete-empty-projects") {
+        state.scanDeleteEmptyProjects = Boolean(event.target.checked);
+        renderScanView();
+        return;
+      }
       const scanHostToggle = event.target.closest("[data-scan-host-toggle]");
       if (scanHostToggle) {
         const id = Number(scanHostToggle.dataset.scanHostToggle);
@@ -12148,6 +12610,11 @@
         setWorkspaceLocalMux(localMuxBtn.dataset.setLocalMux);
         return;
       }
+      const tmuxMouseBtn = event.target.closest("[data-set-tmux-mouse]");
+      if (tmuxMouseBtn) {
+        setWorkspaceTmuxMouse(tmuxMouseBtn.dataset.setTmuxMouse);
+        return;
+      }
       const sessFilterBtn = event.target.closest("[data-sess-filter]");
       if (sessFilterBtn) {
         state.sessionsFilterStatus = sessFilterBtn.dataset.sessFilter || "all";
@@ -12296,19 +12763,47 @@
         setHarnessColorSwatch(hColor.dataset.harnessColor);
         return;
       }
+      const removeAllStaleBtn = event.target.closest("[data-remove-all-stale-locs]");
+      if (removeAllStaleBtn) {
+        const staleList = (state.scanResult && Array.isArray(state.scanResult.staleLocations)) ? state.scanResult.staleLocations : [];
+        const ids = staleList.map(x => x.locationId).filter(id => id > 0);
+        if (ids.length === 0) return;
+        removeAllStaleBtn.disabled = true;
+        try {
+          const res = await api("/api/locations/batch-delete", {
+            method: "POST",
+            body: JSON.stringify({
+              locationIds: ids,
+              deleteEmptyProjects: Boolean(state.scanDeleteEmptyProjects)
+            })
+          });
+          if (state.scanResult) {
+            state.scanResult.staleLocations = [];
+          }
+          await loadWorkspace(true);
+          renderScanView();
+          const projsPart = res.deletedProjects > 0 ? t("scan.staleBatchProjectsPart", { count: res.deletedProjects }) : "";
+          showToast(t("scan.staleBatchRemoved", { locs: res.removedLocations || ids.length, projs: projsPart }));
+        } catch (err) {
+          showToast(err.message, true);
+          removeAllStaleBtn.disabled = false;
+        }
+        return;
+      }
       const removeStaleBtn = event.target.closest("[data-remove-stale-loc]");
       if (removeStaleBtn) {
         const locId = Number(removeStaleBtn.dataset.removeStaleLoc || "0");
         if (!locId) return;
         removeStaleBtn.disabled = true;
         try {
-          await api(`/api/locations/${locId}`, { method: "DELETE" });
+          const qs = state.scanDeleteEmptyProjects ? "?deleteEmptyProject=1" : "";
+          const res = await api(`/api/locations/${locId}${qs}`, { method: "DELETE" });
           if (state.scanResult && Array.isArray(state.scanResult.staleLocations)) {
             state.scanResult.staleLocations = state.scanResult.staleLocations.filter(x => x.locationId !== locId);
           }
           await loadWorkspace(true);
           renderScanView();
-          showToast(t("scan.staleRemoved"));
+          showToast(res.projectDeleted ? t("scan.staleRemovedProject") : t("scan.staleRemoved"));
         } catch (err) {
           showToast(err.message, true);
           removeStaleBtn.disabled = false;
@@ -12658,6 +13153,14 @@
     document.querySelector("#confirm-ok").addEventListener("click", () => finishConfirm(true));
     confirmDialog.addEventListener("cancel", e => { e.preventDefault(); finishConfirm(false); });
     confirmDialog.addEventListener("click", e => { if (e.target === confirmDialog) finishConfirm(false); });
+
+    // Delete Project Dialog handlers
+    document.querySelector("#del-proj-close").addEventListener("click", () => closeDeleteProjectDialog());
+    document.querySelector("#del-proj-cancel").addEventListener("click", () => closeDeleteProjectDialog());
+    document.querySelector("#del-proj-ok").addEventListener("click", () => submitDeleteProject());
+    document.querySelector("#del-proj-locs").addEventListener("change", () => syncDeleteProjectDialogState());
+    deleteProjectDialog.addEventListener("cancel", e => { e.preventDefault(); closeDeleteProjectDialog(); });
+    deleteProjectDialog.addEventListener("click", e => { if (e.target === deleteProjectDialog) closeDeleteProjectDialog(); });
 
     // Live Sessions Cockpit form submit, draft preservation, hover freeze & host filter
     const sessionsContentEl = document.querySelector("#sessions-content");

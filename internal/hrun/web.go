@@ -32,6 +32,7 @@ type WebApp struct {
 	token       string
 	runtimeFile string
 	shutdown    func()
+	syncJobs    *SyncJobManager
 }
 
 type runtimeState struct {
@@ -51,6 +52,7 @@ func NewWebApp(store *Store, hrunBin string) (*WebApp, error) {
 		hrunBin:     hrunBin,
 		token:       base64.RawURLEncoding.EncodeToString(secret),
 		runtimeFile: store.File() + ".web.json",
+		syncJobs:    NewSyncJobManager(),
 	}, nil
 }
 
@@ -427,12 +429,15 @@ func (a *WebApp) handleHost(w http.ResponseWriter, r *http.Request) {
 				writeJSON(w, http.StatusOK, map[string]any{"ok": true, "bootstrap": bres})
 				return
 			}
-			cmd, berr := LaunchSSHCopyIDInGhostty(host, req.PublicKeyPath)
+			a.mu.Lock()
+			termPref := a.store.DefaultTerminal()
+			a.mu.Unlock()
+			cmd, usedTerminal, berr := LaunchSSHCopyIDInTerminal(termPref, host, req.PublicKeyPath)
 			if berr != nil {
 				writeError(w, berr)
 				return
 			}
-			writeJSON(w, http.StatusOK, map[string]any{"ok": true, "command": cmd})
+			writeJSON(w, http.StatusOK, map[string]any{"ok": true, "command": cmd, "terminal": usedTerminal})
 			return
 		case "shell":
 			if r.Method != http.MethodPost {
@@ -798,6 +803,20 @@ func (a *WebApp) handleProject(w http.ResponseWriter, r *http.Request) {
 			writeError(w, err)
 			return
 		}
+		if req.Async || r.URL.Query().Get("async") == "1" {
+			job, alreadyRunning, err := a.syncJobs.Start(a.store, id, req)
+			if err != nil {
+				writeError(w, err)
+				return
+			}
+			writeJSON(w, http.StatusAccepted, map[string]any{
+				"ok":             true,
+				"async":          true,
+				"alreadyRunning": alreadyRunning,
+				"job":            job,
+			})
+			return
+		}
 		updated, syncRes, err := SyncProjectToHost(a.store, id, req)
 		if err != nil {
 			writeError(w, err)
@@ -850,6 +869,58 @@ func (a *WebApp) handleProject(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, http.StatusOK, map[string]Project{"project": updated})
 	case http.MethodDelete:
+		var req struct {
+			DeleteFileLocationIDs []int64 `json:"deleteFileLocationIds"`
+		}
+		if r.Body != nil {
+			rawBody, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
+			if err != nil {
+				writeError(w, NewAPIError(http.StatusBadRequest, "读取请求内容失败："+err.Error()))
+				return
+			}
+			if strings.TrimSpace(string(rawBody)) != "" {
+				dec := json.NewDecoder(strings.NewReader(string(rawBody)))
+				dec.DisallowUnknownFields()
+				if err := dec.Decode(&req); err != nil {
+					writeError(w, NewAPIError(http.StatusBadRequest, "请求内容不是有效的 JSON："+err.Error()))
+					return
+				}
+				if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
+					writeError(w, NewAPIError(http.StatusBadRequest, "请求内容只能包含一个 JSON 对象"))
+					return
+				}
+			}
+		}
+
+		var deletedFiles []DeletedProjectFileResult
+		if len(req.DeleteFileLocationIDs) > 0 {
+			a.mu.Lock()
+			snap, err := a.store.Snapshot()
+			a.mu.Unlock()
+			if err != nil {
+				writeError(w, err)
+				return
+			}
+			_, targets, err := PrepareProjectDiskDelete(snap, id, req.DeleteFileLocationIDs)
+			if err != nil {
+				writeError(w, err)
+				return
+			}
+			deleted, err := ExecuteProjectDiskDelete(r.Context(), targets)
+			if err != nil {
+				if len(deleted) > 0 {
+					a.mu.Lock()
+					for _, d := range deleted {
+						_ = a.store.DeleteProjectLocationByID(d.LocationID)
+					}
+					a.mu.Unlock()
+				}
+				writeError(w, err)
+				return
+			}
+			deletedFiles = deleted
+		}
+
 		a.mu.Lock()
 		err := a.store.DeleteProject(id)
 		a.mu.Unlock()
@@ -857,7 +928,11 @@ func (a *WebApp) handleProject(w http.ResponseWriter, r *http.Request) {
 			writeError(w, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+		resp := map[string]any{"ok": true}
+		if len(deletedFiles) > 0 {
+			resp["deletedFiles"] = deletedFiles
+		}
+		writeJSON(w, http.StatusOK, resp)
 	default:
 		writeError(w, NewAPIError(http.StatusMethodNotAllowed, "请求方法不支持"))
 	}
@@ -1117,6 +1192,7 @@ func (a *WebApp) handleLaunch(w http.ResponseWriter, r *http.Request) {
 		LocationID int64  `json:"locationId"`
 		Harness    string `json:"harness"`
 		Proxy      string `json:"proxy"`
+		Background bool   `json:"background"`
 	}
 	if err := decodeJSON(w, r, &req); err != nil {
 		writeError(w, err)
@@ -1191,6 +1267,7 @@ func (a *WebApp) handleLaunch(w http.ResponseWriter, r *http.Request) {
 					Harness:     harness,
 					HarnessCmd:  hcmd,
 					LocalMux:    a.store.LocalMux(),
+					TmuxMouse:   a.store.TmuxMouse(),
 				}
 				err = PopulateTargetProxy(a.store, &target, req.Proxy)
 			}
@@ -1203,7 +1280,13 @@ func (a *WebApp) handleLaunch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	displayCmd, proxyLabel, usedTerminal, err := LaunchInTerminal(a.hrunBin, termPref, target)
+	var displayCmd, proxyLabel, usedTerminal string
+	if req.Background {
+		displayCmd, proxyLabel, err = LaunchInBackgroundTmux(r.Context(), target)
+		usedTerminal = "tmux-headless"
+	} else {
+		displayCmd, proxyLabel, usedTerminal, err = LaunchInTerminal(a.hrunBin, termPref, target)
+	}
 	if err != nil {
 		writeError(w, err)
 		return
@@ -1564,6 +1647,37 @@ func (a *WebApp) handleLocalMux(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (a *WebApp) handleTmuxMouse(w http.ResponseWriter, r *http.Request) {
+	if !a.requireToken(w, r) {
+		return
+	}
+	if r.Method != http.MethodPut {
+		writeError(w, NewAPIError(http.StatusMethodNotAllowed, "请求方法不支持"))
+		return
+	}
+	var req struct {
+		TmuxMouse string `json:"tmuxMouse"`
+	}
+	if err := decodeJSON(w, r, &req); err != nil {
+		writeError(w, err)
+		return
+	}
+	a.mu.Lock()
+	err := a.store.SetTmuxMouse(req.TmuxMouse)
+	mode := a.store.TmuxMouse()
+	hosts, _ := a.store.ListHosts()
+	a.mu.Unlock()
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	ReloadLocalTmuxConfig(mode)
+	ReloadRemoteTmuxConfigAsync(hosts, mode)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"tmuxMouse": mode,
+	})
+}
+
 func (a *WebApp) handleAnalytics(w http.ResponseWriter, r *http.Request) {
 	if !a.requireToken(w, r) {
 		return
@@ -1630,27 +1744,103 @@ func (a *WebApp) handleScanImport(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, summary)
 }
 
+func (a *WebApp) handleSyncJobs(w http.ResponseWriter, r *http.Request) {
+	if !a.requireToken(w, r) {
+		return
+	}
+	if r.Method != http.MethodGet {
+		writeError(w, NewAPIError(http.StatusMethodNotAllowed, "请求方法不支持"))
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"jobs": a.syncJobs.List(),
+	})
+}
+
+func (a *WebApp) handleSyncJob(w http.ResponseWriter, r *http.Request) {
+	if !a.requireToken(w, r) {
+		return
+	}
+	id := strings.TrimSpace(strings.TrimPrefix(r.URL.Path, "/api/sync-jobs/"))
+	if id == "" {
+		writeError(w, NewAPIError(http.StatusBadRequest, "无效的任务 ID"))
+		return
+	}
+	switch r.Method {
+	case http.MethodGet:
+		job, ok := a.syncJobs.Get(id)
+		if !ok {
+			writeError(w, NewAPIError(http.StatusNotFound, "同步任务不存在"))
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"job": job})
+	case http.MethodDelete:
+		job, err := a.syncJobs.Cancel(id)
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "job": job})
+	default:
+		writeError(w, NewAPIError(http.StatusMethodNotAllowed, "请求方法不支持"))
+	}
+}
+
 func (a *WebApp) handleLocation(w http.ResponseWriter, r *http.Request) {
 	if !a.requireToken(w, r) {
+		return
+	}
+	rest := strings.TrimPrefix(r.URL.Path, "/api/locations/")
+	if rest == "batch-delete" {
+		if r.Method != http.MethodPost {
+			writeError(w, NewAPIError(http.StatusMethodNotAllowed, "请求方法不支持"))
+			return
+		}
+		var req struct {
+			LocationIDs         []int64 `json:"locationIds"`
+			DeleteEmptyProjects bool    `json:"deleteEmptyProjects"`
+		}
+		if err := decodeJSON(w, r, &req); err != nil {
+			writeError(w, err)
+			return
+		}
+		a.mu.Lock()
+		res, err := a.store.DeleteProjectLocationsBatch(req.LocationIDs, req.DeleteEmptyProjects)
+		a.mu.Unlock()
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok":               true,
+			"removedLocations": res.RemovedLocations,
+			"deletedProjects":  res.DeletedProjects,
+		})
 		return
 	}
 	if r.Method != http.MethodDelete {
 		writeError(w, NewAPIError(http.StatusMethodNotAllowed, "请求方法不支持"))
 		return
 	}
-	id, err := strconv.ParseInt(strings.TrimPrefix(r.URL.Path, "/api/locations/"), 10, 64)
+	id, err := strconv.ParseInt(rest, 10, 64)
 	if err != nil || id <= 0 {
 		writeError(w, NewAPIError(http.StatusBadRequest, "无效的路径 ID"))
 		return
 	}
+	deleteEmpty := r.URL.Query().Get("deleteEmptyProject") == "1" || r.URL.Query().Get("deleteEmptyProject") == "true"
 	a.mu.Lock()
-	err = a.store.DeleteProjectLocationByID(id)
+	outcome, err := a.store.DeleteProjectLocationByIDWithOptions(id, deleteEmpty)
 	a.mu.Unlock()
 	if err != nil {
 		writeError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":                 true,
+		"projectId":          outcome.ProjectID,
+		"remainingLocations": outcome.RemainingLocations,
+		"projectDeleted":     outcome.ProjectDeleted,
+	})
 }
 
 func (a *WebApp) handleShutdown(w http.ResponseWriter, r *http.Request) {
@@ -1694,6 +1884,7 @@ func (a *WebApp) Routes() http.Handler {
 	mux.HandleFunc("/api/terminals", a.handleTerminals)
 	mux.HandleFunc("/api/terminals/default", a.handleDefaultTerminal)
 	mux.HandleFunc("/api/settings/local-mux", a.handleLocalMux)
+	mux.HandleFunc("/api/settings/tmux-mouse", a.handleTmuxMouse)
 	mux.HandleFunc("/api/sessions", a.handleSessions)
 	mux.HandleFunc("/api/sessions/input", a.handleSessionsInput)
 	mux.HandleFunc("/api/sessions/kill", a.handleSessionsKill)
@@ -1701,6 +1892,8 @@ func (a *WebApp) Routes() http.Handler {
 	mux.HandleFunc("/api/launch", a.handleLaunch)
 	mux.HandleFunc("/api/scan", a.handleScan)
 	mux.HandleFunc("/api/scan/import", a.handleScanImport)
+	mux.HandleFunc("/api/sync-jobs", a.handleSyncJobs)
+	mux.HandleFunc("/api/sync-jobs/", a.handleSyncJob)
 	mux.HandleFunc("/api/locations/", a.handleLocation)
 	mux.HandleFunc("/api/shutdown", a.handleShutdown)
 	return mux
