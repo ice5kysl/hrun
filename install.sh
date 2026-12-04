@@ -74,3 +74,5 @@ case ":$PATH:" in
 esac
 
 info "Done! Run 'hrun web' to launch the local Web workspace, or 'hrun --help' for CLI usage."
+info "Optional Feishu mobile companion (hrun-bot): brew install ice5kysl/tap/hrun-bot"
+info "  Guide: https://ice5kysl.github.io/hrun/bot-guide.html"

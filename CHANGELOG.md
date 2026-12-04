@@ -3,6 +3,17 @@
 All notable changes to **HRun** are documented in this file.
 We follow [Semantic Versioning](https://semver.org/) and keep release pacing calm and deliberate.
 
+## [v2.4.4] - 2026-12-05
+
+### Added
+- **Headless `tmux` Background Launch & Async Sync Manager**: Support headless background `tmux` launches (ideal for `launchd` MacStudio servers and remote triggers such as `hrun-bot`), background asynchronous cross-host sync jobs with live progress tracking, and automatic child project location propagation.
+- **`hrun-bot` Feishu Companion Integration**: Added companion documentation, interactive setup guide (`docs/bot-guide.html`), install hints (`install.sh` & Homebrew `caveats`), and Web UI companion cards across `/guide`, `/about`, and `/settings`.
+
+### Fixed
+- **tmux 3.8 & Session Status Stability**: Improved `tmux` 3.8 compatibility, live session status detection accuracy, and non-Git file upload/browsing stability across Local Mac and remote SSH endpoints.
+
+---
+
 ## [v2.4.3] - 2026-12-03
 
 ### Fixed

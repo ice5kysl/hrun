@@ -373,6 +373,49 @@
       margin-bottom: 10px;
     }
 
+    /* Companion section */
+    .bot-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--accent-bd);
+      background: var(--accent-tint);
+      color: var(--accent-2);
+      font-size: 12px;
+      font-weight: 540;
+      margin-bottom: 12px;
+    }
+    .bot-install-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 10px 9px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elev);
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      margin-bottom: 14px;
+    }
+    .bot-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 14px;
+    }
+    .bot-feat-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .bot-feat-grid .card { padding: 18px; }
+    .bot-feat-grid .card h3 { font-size: 14.5px; }
+    .bot-feat-grid .card p { font-size: 13px; }
+
     /* Footer */
     footer {
       padding: 40px 0 56px;
@@ -391,7 +434,7 @@
     .footer-links a:hover { color: var(--text); }
 
     @media (max-width: 900px) {
-      .grid-3, .grid-2 { grid-template-columns: 1fr; }
+      .grid-3, .grid-2, .bot-feat-grid { grid-template-columns: 1fr; }
       .nav-links { display: none; }
       .hero { padding-top: 56px; }
     }
@@ -422,6 +465,7 @@
         <a href="#preview" data-t="nav.preview">Screenshots</a>
         <a href="#features" data-t="nav.features">Features</a>
         <a href="#cli" data-t="nav.cli">CLI &amp; Quick Start</a>
+        <a href="#bot" data-t="nav.bot">hrun-bot</a>
         <a href="https://github.com/ice5kysl/hrun/releases" target="_blank" rel="noopener" data-t="nav.releases">Releases</a>
       </div>
       <div class="nav-right">
@@ -449,7 +493,7 @@
     <div class="container">
       <div class="hero-badge">
         <span class="hero-dot"></span>
-        <span data-t="hero.badge">v2.4.3 · Single Go Binary · Zero-CGO SQLite · MIT Open Source</span>
+        <span data-t="hero.badge">v2.4.4 · Single Go Binary · Zero-CGO SQLite · MIT Open Source</span>
       </div>
       <h1 data-t="hero.title">Launch AI coding sessions across every machine, effortlessly.</h1>
       <p class="hero-sub" data-t="hero.sub">
@@ -609,6 +653,83 @@
     </div>
   </section>
 
+  <section class="section" id="bot">
+    <div class="container">
+      <div class="section-head">
+        <div class="bot-badge">
+          <span class="hero-dot"></span>
+          <span data-t="bot.badge">Optional Companion · Feishu / Lark WebSocket</span>
+        </div>
+        <h2 data-t="bot.heading">Control your AI agents from mobile Feishu with hrun-bot</h2>
+        <p data-t="bot.sub">HRun itself stays 100% local with zero background daemons. When you want mobile approvals, progress notifications, or team group collaboration on the go, pair it with the standalone hrun-bot companion.</p>
+      </div>
+      <div class="grid-2">
+        <div style="display:flex;flex-direction:column;">
+          <div class="bot-install-bar">
+            <div class="install-cmd"><span class="prompt">$</span><span id="bot-install-text">brew install ice5kysl/tap/hrun-bot</span></div>
+            <button class="pill-btn" id="copy-bot-install" type="button" data-t="hero.copy">Copy</button>
+          </div>
+          <div class="terminal" style="flex:1;">
+            <div class="window-bar">
+              <div class="dots"><span></span><span></span><span></span></div>
+              <span>Terminal — hrun-bot companion</span>
+              <span>macOS / Linux</span>
+            </div>
+            <div class="terminal-body">
+              <div><span class="c"># Install prebuilt binary (Homebrew or curl)</span></div>
+              <div><span class="p">$</span> brew install ice5kysl/tap/hrun-bot</div>
+              <div><span class="p">$</span> curl -fsSL https://raw.githubusercontent.com/ice5kysl/homebrew-tap/main/install-hrun-bot.sh | bash</div>
+              <br>
+              <div><span class="c"># 1. Keep HRun Web running locally (tmux mode on Mac)</span></div>
+              <div><span class="p">$</span> hrun web --no-browser</div>
+              <br>
+              <div><span class="c"># 2. Configure Feishu app_id / app_secret in ~/.hrun/bot.yaml</span></div>
+              <div><span class="p">$</span> hrun-bot -config ~/.hrun/bot.yaml</div>
+              <br>
+              <div><span class="c"># 3. Send files from terminal directly to a bound Feishu group</span></div>
+              <div><span class="p">$</span> hrun-bot send myapp ./report.pdf "Build ready"</div>
+            </div>
+          </div>
+          <div class="bot-actions">
+            <a class="pill-btn primary" href="./bot-guide.html" target="_blank" rel="noopener" data-t="bot.ctaGuide">Interactive Setup Guide →</a>
+            <a class="pill-btn" href="./assets/hrun-bot-guide.png" target="_blank" rel="noopener" data-t="bot.ctaImage">Long-Image Cheat Sheet</a>
+            <a class="pill-btn" href="https://github.com/ice5kysl/homebrew-tap/releases" target="_blank" rel="noopener" data-t="bot.ctaReleases">Binary Releases</a>
+          </div>
+        </div>
+        <div class="bot-feat-grid">
+          <div class="card">
+            <div class="card-ico">
+              <svg width="17" height="17" viewBox="0 0 16 16" fill="none"><path d="M2.5 8a5.5 5.5 0 0 1 11 0M4.8 8a3.2 3.2 0 0 1 6.4 0" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/><circle cx="8" cy="10.8" r="1.4" fill="currentColor"/></svg>
+            </div>
+            <h3 data-t="bot.f1t">Zero Public Port (WebSocket)</h3>
+            <p data-t="bot.f1d">Connects outbound via Feishu's official WebSocket long-connection SDK and auto-reloads HRun's local API token from <code>~/.hrun/hrun.db.web.json</code> — no domain or inbound firewall rules needed.</p>
+          </div>
+          <div class="card">
+            <div class="card-ico">
+              <svg width="17" height="17" viewBox="0 0 16 16" fill="none"><path d="M8 2.2a3.8 3.8 0 0 1 3.8 3.8v2.7l1.2 1.8H3l1.2-1.8V6A3.8 3.8 0 0 1 8 2.2Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M6.4 12.2a1.8 1.8 0 0 0 3.2 0" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+            </div>
+            <h3 data-t="bot.f2t">One-Tap Approvals &amp; Quiet Alerts</h3>
+            <p data-t="bot.f2d">Pushes interactive Feishu cards when an agent pauses at <code>[y/n]</code> or completes a long run, with 1-tap Allow, Skip, Ctrl+C, Peek, and per-project mute controls.</p>
+          </div>
+          <div class="card">
+            <div class="card-ico">
+              <svg width="17" height="17" viewBox="0 0 16 16" fill="none"><path d="M3 5.5h8.5m0 0L9 3m2.5 2.5L9 8M13 10.5H4.5m0 0L7 8m-2.5 2.5L7 13" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+            <h3 data-t="bot.f3t">Bidirectional File Transfer</h3>
+            <p data-t="bot.f3d">Drop PDFs, docs, or screenshots in Feishu to upload straight to <code>_local-docs/feishu/</code> on Mac or SSH hosts, or pull project artifacts back into chat via <code>/files</code>, <code>/get</code>, and CLI.</p>
+          </div>
+          <div class="card">
+            <div class="card-ico">
+              <svg width="17" height="17" viewBox="0 0 16 16" fill="none"><circle cx="6" cy="5.5" r="2.2" stroke="currentColor" stroke-width="1.3"/><path d="M2.2 12.8c.5-2 2-3.1 3.8-3.1s3.3 1.1 3.8 3.1" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="11.3" cy="6.2" r="1.7" stroke="currentColor" stroke-width="1.25"/><path d="M10.8 9.8c1.4.2 2.5 1.1 3 2.7" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"/></svg>
+            </div>
+            <h3 data-t="bot.f4t">Project Groups &amp; Safe RBAC</h3>
+            <p data-t="bot.f4d">Spin up dedicated project groups with <code>/newgroup</code>, require <code>@mention</code> or reply-to-card to avoid noise, and grant scoped collaborator access with <code>/member add</code>.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <footer>
     <div class="container footer-inner">
       <div>
@@ -616,6 +737,7 @@
       </div>
       <div class="footer-links">
         <a href="https://github.com/ice5kysl/hrun" target="_blank" rel="noopener">GitHub</a>
+        <a href="./bot-guide.html" target="_blank" rel="noopener" data-t="foot.botGuide">hrun-bot Guide</a>
         <a href="https://github.com/ice5kysl/hrun/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Changelog</a>
         <a href="https://github.com/ice5kysl/hrun/releases" target="_blank" rel="noopener">Releases</a>
         <a href="https://github.com/ice5kysl/hrun/blob/main/README.zh-CN.md" target="_blank" rel="noopener">中文文档</a>
@@ -627,8 +749,8 @@
   <script>
     const DICT = {
       en: {
-        "nav.preview": "Screenshots", "nav.features": "Features", "nav.cli": "CLI & Quick Start", "nav.releases": "Releases",
-        "hero.badge": "v2.4.3 · Single Go Binary · Zero-CGO SQLite · MIT Open Source",
+        "nav.preview": "Screenshots", "nav.features": "Features", "nav.cli": "CLI & Quick Start", "nav.bot": "hrun-bot", "nav.releases": "Releases",
+        "hero.badge": "v2.4.4 · Single Go Binary · Zero-CGO SQLite · MIT Open Source",
         "hero.title": "Launch AI coding sessions across every machine, effortlessly.",
         "hero.sub": "HRun unifies your Local Mac and remote SSH dev servers into one fast CLI and Linear-style Web workspace — with multi-terminal support, 7+ AI harnesses, Live Sessions Cockpit with quick reply, SSH ControlMaster multiplexing, and auto VPN proxy detection.",
         "hero.copy": "Copy", "hero.copied": "Copied!", "hero.ctaGithub": "View on GitHub →", "hero.ctaStart": "30s Quick Start",
@@ -651,11 +773,26 @@
         "s1.t": "Run hrun web", "s1.d": "Starts a localhost-only server (127.0.0.1) protected by a random 256-bit token and creates ~/.hrun/hrun.db with 0600 permissions.",
         "s2.t": "Connect Local Mac & SSH Hosts", "s2.d": "Set your scan root folders and add any SSH machines — enter a one-time password on first add to push your Ed25519 key automatically.",
         "s3.t": "Scan, Organize & Launch", "s3.d": "Import repos in one click, auto-tag tech stacks, and press Enter (or run hrun <slug>) to open your preferred terminal & AI harness.",
+        "bot.badge": "Optional Companion · Feishu / Lark WebSocket",
+        "bot.heading": "Control your AI agents from mobile Feishu with hrun-bot",
+        "bot.sub": "HRun itself stays 100% local with zero background daemons. When you want mobile approvals, progress notifications, or team group collaboration on the go, pair it with the standalone hrun-bot companion.",
+        "bot.ctaGuide": "Interactive Setup Guide →",
+        "bot.ctaImage": "Long-Image Cheat Sheet",
+        "bot.ctaReleases": "Binary Releases",
+        "bot.f1t": "Zero Public Port (WebSocket)",
+        "bot.f1d": "Connects outbound via Feishu's official WebSocket long-connection SDK and auto-reloads HRun's local API token from ~/.hrun/hrun.db.web.json — no domain or inbound firewall rules needed.",
+        "bot.f2t": "One-Tap Approvals & Quiet Alerts",
+        "bot.f2d": "Pushes interactive Feishu cards when an agent pauses at [y/n] or completes a long run, with 1-tap Allow, Skip, Ctrl+C, Peek, and per-project mute controls.",
+        "bot.f3t": "Bidirectional File Transfer",
+        "bot.f3d": "Drop PDFs, docs, or screenshots in Feishu to upload straight to _local-docs/feishu/ on Mac or SSH hosts, or pull project artifacts back into chat via /files, /get, and CLI.",
+        "bot.f4t": "Project Groups & Safe RBAC",
+        "bot.f4d": "Spin up dedicated project groups with /newgroup, require @mention or reply-to-card to avoid noise, and grant scoped collaborator access with /member add.",
+        "foot.botGuide": "hrun-bot Guide",
         "foot.by": "Created by"
       },
       zh: {
-        "nav.preview": "界面预览", "nav.features": "核心特性", "nav.cli": "快速上手", "nav.releases": "下载发布",
-        "hero.badge": "v2.4.3 · 单二进制 Go · 零 CGO SQLite · MIT 开源",
+        "nav.preview": "界面预览", "nav.features": "核心特性", "nav.cli": "快速上手", "nav.bot": "飞书伴生 Bot", "nav.releases": "下载发布",
+        "hero.badge": "v2.4.4 · 单二进制 Go · 零 CGO SQLite · MIT 开源",
         "hero.title": "一套工作台，打通本机与多台 SSH 服务器的 AI 编程工作流。",
         "hero.sub": "HRun 将你的本机 Mac 与多台远端开发/GPU 机器统一进一个极速 CLI 与 Linear 风格本机 Web 工作台——支持多终端与 7+ AI Harness、Live Sessions 集中监控与快捷回复、SSH ControlMaster 长连接复用与多 VPN 代理自动探测。",
         "hero.copy": "复制命令", "hero.copied": "已复制！", "hero.ctaGithub": "前往 GitHub 仓库 →", "hero.ctaStart": "30 秒快速开始",
@@ -678,6 +815,21 @@
         "s1.t": "启动 hrun web", "s1.d": "仅监听 127.0.0.1 本机地址，随机 256-bit 令牌双重鉴权，自动创建 0600 权限的 ~/.hrun/hrun.db。",
         "s2.t": "配置本机与 SSH 主机", "s2.d": "设置代码根目录并添加远端开发机，新机器可直接填一次密码一键完成 Ed25519 免密配置。",
         "s3.t": "扫描、整理并一键启动", "s3.d": "勾选导入跨机项目、自动打标提取简介，按回车或运行 hrun <别名> 立即在常用终端启动 AI Harness。",
+        "bot.badge": "可选伴生生态 · 飞书 WebSocket 移动端遥控",
+        "bot.heading": "搭配 hrun-bot，出门在外用手机飞书遥控 AI Agent",
+        "bot.sub": "HRun 本体始终坚持纯本地 127.0.0.1、零常驻后台；当你需要出门在外接收审批提醒、查看多机进展或拉群协作时，按需安装独立伴生进程 hrun-bot 即可无感联动。",
+        "bot.ctaGuide": "查看 3 分钟配置与使用指南 →",
+        "bot.ctaImage": "高清长图速查手册",
+        "bot.ctaReleases": "预编译二进制下载",
+        "bot.f1t": "零公网端口 · 飞书长连接",
+        "bot.f1d": "基于飞书官方 WebSocket 长连接纯出站运行，无需域名或内网穿透；自动读取并热重载 ~/.hrun/hrun.db.web.json 令牌，重启 HRun 无感恢复。",
+        "bot.f2t": "待确认一键审批 & 降噪推送",
+        "bot.f2d": "仅在状态跳变时推送交互卡片：Agent 卡在 [y/n] 或完成长任务时秒推手机，支持一键允许 / 跳过 / Ctrl+C / 看尾屏，以及按项目静音控制。",
+        "bot.f3t": "飞书 ↔ 项目双向文件直传",
+        "bot.f3d": "聊天里发 PDF / 文档 / 图片自动传至本机或 SSH 项目的 _local-docs/feishu/（不污染 Git）；支持 /files、/get、口语要文件及 CLI 一键回传产物。",
+        "bot.f4t": "专属项目群 & 协作成员分权",
+        "bot.f4d": "支持 /newgroup 一键建项目群并绑定，群聊防误触（需 @ 或引用卡片），管理员可用 /member add 授权同事仅在当前群内安全协作。",
+        "foot.botGuide": "hrun-bot 使用指南",
         "foot.by": "作者"
       }
     };
@@ -752,13 +904,18 @@
       btn.addEventListener("click", () => selectShot(btn.dataset.shot));
     });
 
-    document.querySelector("#copy-install").addEventListener("click", async () => {
-      const text = document.querySelector("#install-text").textContent;
-      const btn = document.querySelector("#copy-install");
-      try { await navigator.clipboard.writeText(text); } catch (_) {}
-      btn.textContent = DICT[lang]["hero.copied"];
-      setTimeout(() => { btn.textContent = DICT[lang]["hero.copy"]; }, 1800);
-    });
+    function bindCopyBtn(btnSel, textSel) {
+      const btn = document.querySelector(btnSel);
+      const textEl = document.querySelector(textSel);
+      if (!btn || !textEl) return;
+      btn.addEventListener("click", async () => {
+        try { await navigator.clipboard.writeText(textEl.textContent); } catch (_) {}
+        btn.textContent = DICT[lang]["hero.copied"];
+        setTimeout(() => { btn.textContent = DICT[lang]["hero.copy"]; }, 1800);
+      });
+    }
+    bindCopyBtn("#copy-install", "#install-text");
+    bindCopyBtn("#copy-bot-install", "#bot-install-text");
 
     applyTheme(themePref, false);
     selectShot(currentShot);

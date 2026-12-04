@@ -4044,6 +4044,14 @@
         "settings.envHint": "高级环境变量：HRUN_TERMINAL（覆盖终端）、HRUN_REMOTE_MUX（auto / tmux / screen / direct）、HRUN_TMUX_MOUSE（1 开启 tmux 鼠标滚屏模式）",
         "settings.raycastLabel": "Raycast",
         "settings.raycastHint": "仓库内置 scripts/raycast/hrun-launch.sh，加入 Raycast Script Directories 即可 Cmd+Space 一秒直连项目。",
+        "settings.botLabel": "hrun-bot",
+        "settings.botHint": "独立飞书 WebSocket 伴生进程：手机接收 [y/n] 待确认审批与进度推送、双向传文件、拉项目群协作（零公网端口）。",
+        "bot.badge": "可选伴生 · 飞书手机遥控",
+        "bot.title": "hrun-bot — 手机飞书远程操控与团队协作",
+        "bot.desc": "HRun 本体坚持纯本地零常驻；需要出门在外用手机审批 [y/n]、收发项目文件或拉项目群协作时，按需安装 hrun-bot，通过飞书 WebSocket 长连接无感对接本机 hrun web。",
+        "bot.openGuide": "查看 3 分钟使用指南 ↗",
+        "bot.copyBrew": "复制 Brew 安装命令",
+        "bot.copyCurl": "复制一键脚本",
         "live.radarBtn": "活跃会话",
         "live.radarCount": "运行中 ({count})",
         "live.probing": "探测中…",
@@ -4845,6 +4853,14 @@
         "settings.envHint": "Env overrides: HRUN_TERMINAL (terminal runtime), HRUN_REMOTE_MUX (auto / tmux / screen / direct), HRUN_TMUX_MOUSE (1 to enable tmux mouse scroll mode)",
         "settings.raycastLabel": "Raycast",
         "settings.raycastHint": "Add scripts/raycast/hrun-launch.sh to Raycast Script Directories to launch any host project from Cmd+Space.",
+        "settings.botLabel": "hrun-bot",
+        "settings.botHint": "Standalone Feishu WebSocket companion: mobile [y/n] approvals, quiet progress alerts, bidirectional file transfer & project group RBAC (zero public port).",
+        "bot.badge": "Optional Companion · Feishu Mobile",
+        "bot.title": "hrun-bot — Mobile Feishu Remote Control & Collaboration",
+        "bot.desc": "HRun stays 100% local with zero daemons. Pair it with standalone hrun-bot when you want mobile [y/n] approvals, progress alerts, bidirectional file transfer, or Feishu project groups over WebSocket.",
+        "bot.openGuide": "3-Min Setup Guide ↗",
+        "bot.copyBrew": "Copy Brew Install",
+        "bot.copyCurl": "Copy Curl Script",
         "live.radarBtn": "Live",
         "live.radarCount": "Live ({count})",
         "live.probing": "Probing…",
@@ -9914,6 +9930,20 @@
 
     const CHANGELOG_ENTRIES = [
       {
+        version: "v2.4.4",
+        date: "2026-12-05",
+        title: { zh: "无头后台 tmux 启动、异步跨机同步、tmux 3.8 稳定性修复与 hrun-bot 生态接入", en: "Headless Background tmux Launch, Async Sync Manager, tmux 3.8 Fixes & hrun-bot Companion" },
+        summary: {
+          zh: "增强后台无头启动与异步同步体验，修复 tmux 3.8 与状态识别稳定性，并在官网、安装流程与 Web UI 全面接入飞书移动端伴生机器人 hrun-bot。",
+          en: "Added headless background tmux launch and async sync management, improved tmux 3.8 & status stability, and introduced the hrun-bot Feishu companion across website, installers, and Web UI."
+        },
+        changes: [
+          { kind: "added", zh: "新增无头后台 tmux 启动与异步跨机同步任务管理（支持实时进度跟踪与子项目多端路径自动继承），更好适配 MacStudio 常驻服务与远程触发场景。", en: "Added headless background tmux launch and async cross-host sync manager with live progress tracking and child location propagation." },
+          { kind: "added", zh: "在官网、README、安装引导以及 Web UI（/guide、/about、/settings）接入 hrun-bot 飞书伴生机器人介绍、一键安装命令与 3 分钟在线使用指南。", en: "Added hrun-bot Feishu mobile companion introduction, 1-click install snippets, and interactive setup guide across the website, READMEs, installers, and Web UI (/guide, /about, /settings)." },
+          { kind: "fixed", zh: "修复 tmux 3.8 兼容与活跃会话状态识别稳定性问题，并完善多机文件浏览与直传边界处理。", en: "Improved tmux 3.8 compatibility, live session status detection accuracy, and multi-host file browser/upload stability." }
+        ]
+      },
+      {
         version: "v2.4.3",
         date: "2026-12-03",
         title: { zh: "修复上滑变成输入历史的问题，恢复平滑 5 万行滚屏 + OSC 52 自动复制", en: "Fix Trackpad Scroll Cycling Input History + Smooth 50k Scrollback & OSC 52 Copy" },
@@ -10175,6 +10205,7 @@
                   <span>ice5kysl/hrun</span>
                 </a>
                 <a class="tag-pill" href="https://ice5kysl.github.io/hrun/" target="_blank" rel="noopener" style="text-decoration:none;">${escapeHTML(t("about.docs"))} ↗</a>
+                <a class="tag-pill" href="https://ice5kysl.github.io/hrun/#bot" target="_blank" rel="noopener" style="text-decoration:none;">hrun-bot ↗</a>
               </div>
               <div class="about-hero-desc">${escapeHTML(t("about.tagline"))}</div>
               <div class="about-badges">
@@ -10279,17 +10310,39 @@
               </div>
             </div>
 
-            <div class="an-card">
-              <div class="an-card-head"><span>${escapeHTML(t("about.cliTitle"))}</span></div>
-              <div class="an-card-body top-align">
-                ${cliSnips.map(sn => `
+            <div style="display:flex;flex-direction:column;gap:14px;">
+              <div class="an-card">
+                <div class="an-card-head"><span>${escapeHTML(t("about.cliTitle"))}</span></div>
+                <div class="an-card-body top-align">
+                  ${cliSnips.map(sn => `
+                    <div class="cli-snip">
+                      <div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                        <span style="color:var(--text-quaternary);margin-right:6px;">$</span><span>${escapeHTML(sn.cmd)}</span>
+                      </div>
+                      <button class="btn btn-ghost btn-xs" type="button" data-copy-cli-snip="${escapeHTML(sn.cmd)}">${escapeHTML(t("common.copy"))}</button>
+                    </div>
+                  `).join("")}
+                </div>
+              </div>
+
+              <div class="an-card">
+                <div class="an-card-head">
+                  <span>${escapeHTML(t("bot.title"))}</span>
+                  <span class="tag-pill tag-create">${escapeHTML(t("bot.badge"))}</span>
+                </div>
+                <div class="an-card-body top-align" style="gap:10px;">
+                  <div style="font-size:12px;color:var(--text-tertiary);line-height:1.6;">${escapeHTML(t("bot.desc"))}</div>
                   <div class="cli-snip">
                     <div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
-                      <span style="color:var(--text-quaternary);margin-right:6px;">$</span><span>${escapeHTML(sn.cmd)}</span>
+                      <span style="color:var(--text-quaternary);margin-right:6px;">$</span><span>brew install ice5kysl/tap/hrun-bot</span>
                     </div>
-                    <button class="btn btn-ghost btn-xs" type="button" data-copy-cli-snip="${escapeHTML(sn.cmd)}">${escapeHTML(t("common.copy"))}</button>
+                    <button class="btn btn-ghost btn-xs" type="button" data-copy-cli-snip="brew install ice5kysl/tap/hrun-bot">${escapeHTML(t("common.copy"))}</button>
                   </div>
-                `).join("")}
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <a class="btn btn-primary btn-xs" href="https://ice5kysl.github.io/hrun/bot-guide.html" target="_blank" rel="noopener" style="text-decoration:none;">${escapeHTML(t("bot.openGuide"))}</a>
+                    <button class="btn btn-ghost btn-xs" type="button" data-copy-cli-snip="curl -fsSL https://raw.githubusercontent.com/ice5kysl/homebrew-tap/main/install-hrun-bot.sh | bash">${escapeHTML(t("bot.copyCurl"))}</button>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -11147,6 +11200,16 @@
                 <div class="detail-meta-key">${escapeHTML(t("settings.raycastLabel"))}</div>
                 <div class="detail-meta-val" style="font-size:11.5px;color:var(--text-tertiary);">${escapeHTML(t("settings.raycastHint"))}</div>
               </div>
+              <div class="detail-meta-row">
+                <div class="detail-meta-key">${escapeHTML(t("settings.botLabel"))}</div>
+                <div class="detail-meta-val" style="flex-direction:column;align-items:flex-start;gap:6px;">
+                  <div style="font-size:11.5px;color:var(--text-tertiary);">${escapeHTML(t("settings.botHint"))}</div>
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    <button class="btn btn-xs mono" type="button" data-copy-cli-snip="brew install ice5kysl/tap/hrun-bot">brew install ice5kysl/tap/hrun-bot</button>
+                    <a class="btn btn-ghost btn-xs" href="https://ice5kysl.github.io/hrun/bot-guide.html" target="_blank" rel="noopener" style="text-decoration:none;">${escapeHTML(t("bot.openGuide"))}</a>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -11399,6 +11462,38 @@
                     <span>${escapeHTML(s.l)}</span>
                   </span>
                 `).join("")}
+              </div>
+            </div>
+          </div>
+
+          <div class="guide-diagram-card">
+            <div class="group-head">
+              <div class="group-title">
+                <span>${escapeHTML(t("bot.title"))}</span>
+                <span class="tag-pill tag-create">${escapeHTML(t("bot.badge"))}</span>
+              </div>
+              <a class="btn btn-primary btn-xs" href="https://ice5kysl.github.io/hrun/bot-guide.html" target="_blank" rel="noopener" style="text-decoration:none;">${escapeHTML(t("bot.openGuide"))}</a>
+            </div>
+            <div style="padding:14px 16px;display:flex;flex-direction:column;gap:12px;">
+              <div style="font-size:12.5px;color:var(--text-secondary);line-height:1.6;">${escapeHTML(t("bot.desc"))}</div>
+              <div class="guide-flow-pills">
+                <span class="tag-pill">${zh ? "零公网 WebSocket 长连接" : "Zero-Port WebSocket"}</span>
+                <span class="guide-arrow">·</span>
+                <span class="tag-pill">${zh ? "[y/n] 一键审批与静音降噪" : "1-Tap [y/n] Approvals"}</span>
+                <span class="guide-arrow">·</span>
+                <span class="tag-pill">${zh ? "飞书 ↔ 项目双向传文件" : "Bidirectional Files"}</span>
+                <span class="guide-arrow">·</span>
+                <span class="tag-pill">${zh ? "/newgroup 项目群分权协作" : "Project Group RBAC"}</span>
+              </div>
+              <div class="guide-cli-grid">
+                <button class="guide-cli-pill" type="button" data-copy-cli-snip="brew install ice5kysl/tap/hrun-bot" title="${escapeHTML(t("bot.copyBrew"))}">
+                  <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">brew install ice5kysl/tap/hrun-bot</span>
+                  <span style="font-family:var(--font-sans);font-size:10.5px;color:var(--text-quaternary);flex-shrink:0;">Homebrew</span>
+                </button>
+                <button class="guide-cli-pill" type="button" data-copy-cli-snip="curl -fsSL https://raw.githubusercontent.com/ice5kysl/homebrew-tap/main/install-hrun-bot.sh | bash" title="${escapeHTML(t("bot.copyCurl"))}">
+                  <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">curl -fsSL https://raw.githubusercontent.com/ice5kysl/homebrew-tap/main/install-hrun-bot.sh | bash</span>
+                  <span style="font-family:var(--font-sans);font-size:10.5px;color:var(--text-quaternary);flex-shrink:0;">curl</span>
+                </button>
               </div>
             </div>
           </div>

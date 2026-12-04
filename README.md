@@ -2,7 +2,7 @@
 
 > **Harness Run** — A single-binary Go CLI & local Linear-style Web workspace for multi-machine AI coding (`agy`, `claude`, `codex`, `gemini`, `opencode`, `kimi`, `aider` + custom harnesses) across your Local Mac and remote SSH hosts.
 
-[English](./README.md) · [简体中文](./README.zh-CN.md) · [Website & Screenshots](https://ice5kysl.github.io/hrun/)
+[English](./README.md) · [简体中文](./README.zh-CN.md) · [Website & Screenshots](https://ice5kysl.github.io/hrun/) · [hrun-bot Feishu Companion](https://ice5kysl.github.io/hrun/#bot)
 
 [![CI](https://github.com/ice5kysl/hrun/actions/workflows/ci.yml/badge.svg)](https://github.com/ice5kysl/hrun/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/ice5kysl/hrun)](https://github.com/ice5kysl/hrun/releases)
@@ -100,6 +100,29 @@ hrun web
 2. Go to **Endpoints (`/hosts`)** to configure your local scan root (e.g. `~/Codes`) and optionally add a remote SSH host (enter a one-time password to set up keyless Ed25519 login automatically).
 3. Click **Scan Dirs** (slide-over drawer) to discover your projects, auto-merge cross-machine Git repos, and import them with auto-extracted descriptions.
 4. Click any endpoint pill or press `Enter` to launch Ghostty + your AI harness immediately — or launch from any terminal with `hrun <slug>`.
+
+---
+
+## Companion: `hrun-bot` (Feishu Mobile Remote Control)
+
+HRun stays **100% local (`127.0.0.1`) with zero background daemons**. If you want to monitor running agents, approve `[y/n]` prompts, transfer files, or collaborate in project groups from mobile **Feishu / Lark** while away from your desk, you can optionally pair it with the standalone companion binary **`hrun-bot`**:
+
+- **Zero Public Port**: Connects outbound via Feishu's official WebSocket long-connection SDK and auto-reloads HRun's local API token from `~/.hrun/hrun.db.web.json`.
+- **Quiet State-Change Alerts & 1-Tap Approvals**: Sends interactive cards when an agent waits for confirmation or finishes a long run (`Allow (y)`, `Skip (n)`, `Ctrl+C`, `Peek`, per-project mute).
+- **Bidirectional File Transfer**: Drop PDFs/docs/images in Feishu to save directly into `_local-docs/feishu/` on Local Mac or remote SSH hosts, or send project artifacts back with `/files`, `/get`, and `hrun-bot send`.
+- **Dedicated Project Groups & Safe RBAC**: Create bound project groups via `/newgroup`, keep casual chat quiet (`@mention` / card-reply required), and grant scoped collaborator access via `/member add`.
+
+### Install `hrun-bot` (macOS / Linux prebuilt binaries)
+
+```bash
+# Homebrew (Recommended)
+brew install ice5kysl/tap/hrun-bot
+
+# Or one-line installer
+curl -fsSL https://raw.githubusercontent.com/ice5kysl/homebrew-tap/main/install-hrun-bot.sh | bash
+```
+
+> 📖 Full 3-minute setup & command guide: **[Online Interactive Guide](https://ice5kysl.github.io/hrun/bot-guide.html)** · **[Long-Image Cheat Sheet](https://ice5kysl.github.io/hrun/assets/hrun-bot-guide.png)** · **[Binary Releases](https://github.com/ice5kysl/homebrew-tap/releases)**
 
 ---
 

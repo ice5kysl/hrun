@@ -2,7 +2,7 @@
 
 > **Harness Run** — 面向多机 AI 编程工作流的单二进制 Go CLI 与 Linear 风格本机 Web 工作台，在本机 Mac 与远端 SSH 机器间无缝管理项目并启动主流 AI Harness（`agy`、`claude`、`codex`、`gemini`、`opencode`、`kimi`、`aider` 及自定义工具）。
 
-[English](./README.md) · [简体中文](./README.zh-CN.md) · [官网与界面预览](https://ice5kysl.github.io/hrun/)
+[English](./README.md) · [简体中文](./README.zh-CN.md) · [官网与界面预览](https://ice5kysl.github.io/hrun/) · [飞书伴生机器人 hrun-bot](https://ice5kysl.github.io/hrun/#bot)
 
 [![CI](https://github.com/ice5kysl/hrun/actions/workflows/ci.yml/badge.svg)](https://github.com/ice5kysl/hrun/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/ice5kysl/hrun)](https://github.com/ice5kysl/hrun/releases)
@@ -105,6 +105,29 @@ hrun web
 2. 进入 **端与机器（`/hosts`）**，为本机设置代码根目录（如 `~/Codes`），按需点击「+ 新建 SSH 端」并填入一次性密码自动完成免密初始化。
 3. 点击「扫描目录」拉出右侧抽屉，勾选扫描到的项目一键导入（跨机器相同 Git 仓库会自动合并为多端项目，并自动提取简介）。
 4. 点击项目行内端按钮或按 `Enter` 直接在 Ghostty 中启动，或在任意终端执行 `hrun <别名>`。
+
+---
+
+## 伴生生态：`hrun-bot`（手机飞书远程操控）
+
+HRun 本体始终坚持 **纯本地 `127.0.0.1`、零常驻后台、零第三方密钥**。如果你希望出门在外也能通过**手机飞书**接收多机 Agent 待确认提醒、一键审批、收发项目文件或拉项目群协作，可以按需搭配独立伴生守护进程 **`hrun-bot`**：
+
+- **零公网端口 / 零域名**：基于飞书官方 WebSocket 长连接纯出站运行，自动读取并热重载 `~/.hrun/hrun.db.web.json` 本地令牌，重启 `hrun web` 无感恢复。
+- **状态跳变推送与一键审批**：仅在 Agent 等待确认（`[y/n]`）或长任务完成时推送交互卡片，支持一键 `允许 (y)` / `跳过 (n)` / `Ctrl+C` / `看尾屏` 以及按项目静音降噪。
+- **飞书 ↔ 项目双向文件直传**：在飞书发 PDF/文档/图片自动上传至本机或 SSH 项目的 `_local-docs/feishu/`（不污染 Git）；支持 `/files`、`/get`、口语要文件及 `hrun-bot send` 回传产物。
+- **专属项目群与协作成员分权**：支持 `/newgroup` 一键建群绑定，群内默认防误触（需 `@机器人` 或引用卡片），管理员可用 `/member add` 授权同事仅在当前项目群内安全协作。
+
+### 安装 `hrun-bot`（macOS / Linux 预编译单二进制）
+
+```bash
+# 方式一：Homebrew（推荐）
+brew install ice5kysl/tap/hrun-bot
+
+# 方式二：一行免编译安装脚本
+curl -fsSL https://raw.githubusercontent.com/ice5kysl/homebrew-tap/main/install-hrun-bot.sh | bash
+```
+
+> 📖 3 分钟接入与指令速查：**[在线交互式使用指南](https://ice5kysl.github.io/hrun/bot-guide.html)** · **[高清长图速查手册](https://ice5kysl.github.io/hrun/assets/hrun-bot-guide.png)** · **[预编译二进制发布页](https://github.com/ice5kysl/homebrew-tap/releases)**
 
 ---
 

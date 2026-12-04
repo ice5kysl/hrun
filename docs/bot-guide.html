@@ -1,0 +1,1493 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HRun Bot · 关于与使用指南 (v0.2.8)</title>
+  <style>
+    :root {
+      --bg: #f8f7f4;
+      --surface: #ffffff;
+      --surface-soft: #f2f0ea;
+      --border: #e5e2d9;
+      --border-strong: #d4cfc2;
+      --ink: #18181b;
+      --ink-2: #52525b;
+      --ink-3: #71717a;
+      --accent: #0f766e;
+      --accent-soft: #f0fdfa;
+      --accent-border: #99f6e4;
+      --amber: #b45309;
+      --amber-soft: #fffbeb;
+      --amber-border: #fde68a;
+      --blue: #1d4ed8;
+      --blue-soft: #eff6ff;
+      --blue-border: #bfdbfe;
+      --radius: 14px;
+      --radius-sm: 9px;
+      --shadow: 0 1px 2px rgba(24, 24, 27, 0.04), 0 6px 20px rgba(24, 24, 27, 0.03);
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+      --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Sticky Top Nav */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(248, 247, 244, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1020px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: -0.01em;
+      color: var(--ink);
+      text-decoration: none;
+    }
+    .brand-dot {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: var(--ink);
+      color: #fff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .ver-pill {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid var(--accent-border);
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .nav-links::-webkit-scrollbar { display: none; }
+    .nav-links a {
+      text-decoration: none;
+      color: var(--ink-2);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 5px 10px;
+      border-radius: 8px;
+      white-space: nowrap;
+      transition: background 0.15s, color 0.15s;
+    }
+    .nav-links a:hover {
+      background: var(--surface-soft);
+      color: var(--ink);
+    }
+
+    /* Main container */
+    .wrap {
+      max-width: 1020px;
+      margin: 0 auto;
+      padding: 36px 20px 80px;
+    }
+
+    /* Hero */
+    .hero {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 38px 36px;
+      box-shadow: var(--shadow);
+      margin-bottom: 32px;
+    }
+    .hero-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 16px;
+    }
+    .hero h1 {
+      margin: 0 0 12px;
+      font-size: clamp(26px, 4vw, 36px);
+      line-height: 1.22;
+      letter-spacing: -0.025em;
+      font-weight: 800;
+    }
+    .hero p.lead {
+      margin: 0 0 24px;
+      font-size: 16px;
+      color: var(--ink-2);
+      max-width: 720px;
+    }
+    .hero-metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+    }
+    .metric {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .metric-label {
+      font-size: 12px;
+      color: var(--ink-3);
+      margin-bottom: 4px;
+    }
+    .metric-val {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    /* Sections */
+    section {
+      margin-bottom: 40px;
+      scroll-margin-top: 76px;
+    }
+    .sec-head {
+      margin-bottom: 16px;
+    }
+    .sec-kicker {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .sec-title {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 750;
+      letter-spacing: -0.02em;
+    }
+    .sec-desc {
+      margin: 6px 0 0;
+      font-size: 14px;
+      color: var(--ink-2);
+    }
+
+    /* Cards & Grids */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 14px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 22px;
+      box-shadow: var(--shadow);
+    }
+    .card h3 {
+      margin: 0 0 8px;
+      font-size: 16px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .ico {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      display: inline-block;
+    }
+    .ico-sm {
+      width: 13.5px;
+      height: 13.5px;
+    }
+    .ico-badge {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      color: var(--accent);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .num-badge {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      background: var(--ink);
+      color: #fff;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .card p {
+      margin: 0;
+      font-size: 14px;
+      color: var(--ink-2);
+    }
+
+    /* Architecture Diagram */
+    .arch-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+      box-shadow: var(--shadow);
+      overflow-x: auto;
+    }
+    .arch-box svg {
+      width: 100%;
+      min-width: 680px;
+      height: auto;
+      display: block;
+    }
+    .callout {
+      margin-top: 14px;
+      padding: 14px 16px;
+      border-radius: 10px;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      font-size: 13.5px;
+      color: #134e4a;
+    }
+    .callout-amber {
+      background: var(--amber-soft);
+      border-color: var(--amber-border);
+      color: #78350f;
+    }
+
+    /* Chat Walkthrough Simulation */
+    .chat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+    }
+    .chat-head {
+      padding: 14px 18px;
+      background: var(--surface-soft);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .chat-head strong { font-size: 14.5px; }
+    .chat-tag {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #fff;
+      border: 1px solid var(--border-strong);
+      color: var(--ink-2);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .chat-body {
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex: 1;
+    }
+    .bubble-me {
+      align-self: flex-end;
+      background: #18181b;
+      color: #fff;
+      padding: 8px 13px;
+      border-radius: 12px 12px 3px 12px;
+      font-size: 13.5px;
+      max-width: 88%;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .bubble-bot {
+      align-self: flex-start;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--ink);
+      padding: 10px 13px;
+      border-radius: 12px 12px 12px 3px;
+      font-size: 13px;
+      max-width: 94%;
+    }
+    .bubble-bot .b-title {
+      font-weight: 700;
+      font-size: 13px;
+      margin-bottom: 4px;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .mini-btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .mini-btn {
+      font-size: 11.5px;
+      padding: 4px 9px;
+      border-radius: 6px;
+      background: #fff;
+      border: 1px solid var(--border-strong);
+      color: var(--ink);
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .mini-btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    /* Command Reference */
+    .cmd-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .search-input {
+      flex: 1;
+      min-width: 220px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      font-size: 14px;
+      color: var(--ink);
+      outline: none;
+    }
+    .search-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
+    }
+    .filter-pills {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .fpill {
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink-2);
+      padding: 7px 12px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .fpill.active {
+      background: var(--ink);
+      color: #fff;
+      border-color: var(--ink);
+    }
+
+    .cmd-table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+    table.cmd-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+    }
+    table.cmd-table th {
+      text-align: left;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink-3);
+      background: var(--surface-soft);
+      padding: 11px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    table.cmd-table td {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    table.cmd-table tr:last-child td { border-bottom: none; }
+    table.cmd-table tr.hidden { display: none; }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      background: var(--surface-soft);
+      padding: 2px 6px;
+      border-radius: 5px;
+      color: var(--ink);
+      border: 1px solid var(--border);
+    }
+    .copy-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border-strong);
+      color: var(--ink);
+      padding: 3px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      margin: 2px 4px 2px 0;
+      transition: all 0.15s;
+    }
+    .copy-chip:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .copy-chip.copied {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+    .badge-all { background: var(--blue-soft); color: var(--blue); border: 1px solid var(--blue-border); }
+    .badge-admin { background: var(--amber-soft); color: var(--amber); border: 1px solid var(--amber-border); }
+
+    /* FAQ */
+    details.faq {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 15px 18px;
+      margin-bottom: 10px;
+      box-shadow: var(--shadow);
+    }
+    details.faq summary {
+      font-weight: 700;
+      font-size: 14.5px;
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    details.faq summary::-webkit-details-marker { display: none; }
+    details.faq summary::after {
+      content: "+";
+      font-family: var(--font-mono);
+      font-size: 18px;
+      color: var(--ink-3);
+      line-height: 1;
+    }
+    details.faq[open] summary::after { content: "−"; color: var(--accent); }
+    details.faq .faq-body {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      font-size: 14px;
+      color: var(--ink-2);
+    }
+
+    /* Timeline / Changelog */
+    .rel-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .rel-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      box-shadow: var(--shadow);
+    }
+    .rel-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+    .rel-ver {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      padding: 2px 9px;
+      border-radius: 7px;
+    }
+    .rel-date { font-family: var(--font-mono); font-size: 12px; color: var(--ink-3); }
+    .rel-sum { font-weight: 700; font-size: 14.5px; }
+    .rel-item ul {
+      margin: 6px 0 0;
+      padding-left: 18px;
+      color: var(--ink-2);
+      font-size: 13.5px;
+    }
+    .rel-item li { margin-bottom: 4px; }
+
+    /* Install Steps */
+    .step-list {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .step-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 22px;
+      box-shadow: var(--shadow);
+    }
+    .step-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .step-num {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #fff;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .step-head h3 {
+      margin: 0;
+      font-size: 15.5px;
+      font-weight: 700;
+    }
+    .step-card p, .step-card li {
+      font-size: 13.8px;
+      color: var(--ink-2);
+    }
+    .step-card ul {
+      margin: 6px 0 0;
+      padding-left: 18px;
+    }
+    .step-card li { margin-bottom: 4px; }
+    .code-block {
+      position: relative;
+      margin-top: 10px;
+      background: #18181b;
+      color: #f4f4f5;
+      border-radius: 10px;
+      padding: 13px 16px;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.55;
+      overflow-x: auto;
+      white-space: pre;
+    }
+    .code-copy {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #f4f4f5;
+      font-family: var(--font-sans);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .code-copy:hover { background: rgba(255, 255, 255, 0.22); }
+    .code-copy.copied { background: var(--accent); border-color: var(--accent); }
+
+    footer {
+      text-align: center;
+      color: var(--ink-3);
+      font-size: 12.5px;
+      padding-top: 24px;
+      border-top: 1px solid var(--border);
+    }
+
+    /* Clean static infographic mode when rendering to PNG (?export=png) */
+    html:has(body.export-png) { scroll-behavior: auto !important; }
+    body.export-png .topbar { position: static; backdrop-filter: none; }
+    body.export-png .nav-links,
+    body.export-png .cmd-toolbar,
+    body.export-png .code-copy { display: none !important; }
+    body.export-png .wrap { padding: 24px 20px 36px; }
+    body.export-png section { margin-bottom: 28px; }
+    body.export-png .hero { padding: 28px 30px; margin-bottom: 24px; }
+    body.export-png details.faq summary::after { display: none; }
+
+    @media (max-width: 680px) {
+      .hero { padding: 26px 20px; }
+      .grid-2 { grid-template-columns: 1fr; }
+      table.cmd-table thead { display: none; }
+      table.cmd-table, table.cmd-table tbody, table.cmd-table tr, table.cmd-table td {
+        display: block;
+        width: 100%;
+      }
+      table.cmd-table tr {
+        padding: 12px 14px;
+        border-bottom: 1px solid var(--border);
+      }
+      table.cmd-table td {
+        padding: 4px 0;
+        border: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Inline SVG Icon Sprite (zero external dependencies) -->
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+    <symbol id="i-bot" viewBox="0 0 24 24"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></symbol>
+    <symbol id="i-folders" viewBox="0 0 24 24"><path d="M20 17a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3.9a2 2 0 0 1-1.69-.9l-.81-1.2a2 2 0 0 0-1.67-.9H8a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2Z"/><path d="M2 8v11a2 2 0 0 0 2 2h14"/></symbol>
+    <symbol id="i-paperclip" viewBox="0 0 24 24"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+    <symbol id="i-bell-off" viewBox="0 0 24 24"><path d="M8.7 3A6 6 0 0 1 18 8a21.3 21.3 0 0 0 .6 5"/><path d="M17 17H3s3-2 3-9a4.67 4.67 0 0 1 .3-1.7"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><path d="m2 2 20 20"/></symbol>
+    <symbol id="i-rocket" viewBox="0 0 24 24"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="i-radio" viewBox="0 0 24 24"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></symbol>
+  </svg>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#top">
+        <span class="brand-dot">HR</span>
+        <span>HRun Bot 使用指南</span>
+        <span class="ver-pill">v0.2.8</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#overview">简介</a>
+        <a href="#arch">工作原理</a>
+        <a href="#scenarios">高频场景</a>
+        <a href="#commands">指令速查</a>
+        <a href="#collab">群协作指南</a>
+        <a href="#install">独立部署</a>
+        <a href="#faq">常见问题</a>
+        <a href="#changelog">版本记录</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap" id="top">
+
+    <!-- Hero -->
+    <div class="hero">
+      <div class="hero-eyebrow"><svg class="ico ico-sm"><use href="#i-bot"/></svg>HRun 飞书伴生机器人 · 手机随时掌控多机 AI Agent</div>
+      <h1>在飞书里，直接指挥每台电脑上的 AI 研发助手</h1>
+      <p class="lead">
+        <strong>HRun Bot</strong> 是项目启动与会话管理工具 <strong>HRun</strong> 的飞书远程协作桥接端。
+        无需公网 IP、无需打开终端，在手机或电脑飞书里即可查看多个 AI Agent（Antigravity / Claude Code / Codex）的实时进展、一键审批确认、发送任务指令、双向收发项目文件，还能建专属项目群邀请同事一起协作。
+      </p>
+      <div class="hero-metrics">
+        <div class="metric">
+          <div class="metric-label">连接方式</div>
+          <div class="metric-val">纯出站 WebSocket · 零公网端口</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">消息交互</div>
+          <div class="metric-val">中文口语 / 极短命令 / 卡片按钮</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">文件传输</div>
+          <div class="metric-val">双向收发 · 单文件支持 ≤ 30MB</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">安全隔离</div>
+          <div class="metric-val">白名单 + 项目群成员分权</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Overview -->
+    <section id="overview">
+      <div class="sec-head">
+        <div class="sec-kicker">01 · Overview</div>
+        <h2 class="sec-title">为什么用 HRun Bot？</h2>
+        <p class="sec-desc">把原本藏在常驻开发机 / 多台服务器 tmux 里的 AI 终端，变成飞书里清晰可控的协作窗口。</p>
+      </div>
+      <div class="grid-3">
+        <div class="card">
+          <h3><span class="ico-badge"><svg class="ico"><use href="#i-phone"/></svg></span>离开工位也不中断</h3>
+          <p>Agent 跑长任务卡在 <code>[y/n]</code> 审批时，飞书秒推待确认卡片，手机点一下「允许」即可继续跑，不用守在电脑前。</p>
+        </div>
+        <div class="card">
+          <h3><span class="ico-badge"><svg class="ico"><use href="#i-folders"/></svg></span>一项目一群，互不串线</h3>
+          <p>支持 10+ 项目同时并行：用 <code>/ng 项目名</code> 一键建专属项目群并绑定；群内消息严格路由到该项目，平时闲聊不打扰 Agent。</p>
+        </div>
+        <div class="card">
+          <h3><span class="ico-badge"><svg class="ico"><use href="#i-paperclip"/></svg></span>飞书双向收发资料</h3>
+          <p>把 PDF/截图直接拖进群里，自动存到项目 <code>_local-docs/feishu/</code>（不污染 Git）；说一句「给我发下文件 路径」秒取项目文档。</p>
+        </div>
+        <div class="card">
+          <h3><span class="ico-badge"><svg class="ico"><use href="#i-bell-off"/></svg></span>安静不刷屏</h3>
+          <p>默认 <code>waiting</code> 安静模式（只推待确认与专属群长任务完成），支持 120 秒冷却、单项目静音、以及「通知」卡片 4 档一键切换。</p>
+        </div>
+        <div class="card">
+          <h3><span class="ico-badge"><svg class="ico"><use href="#i-rocket"/></svg></span>远程搜项目、一键拉起</h3>
+          <p>即使某个项目还没打开终端，发 <code>/l 关键词</code> 搜出来，点按钮即可在远端宿主机后台静默拉起 tmux 会话。</p>
+        </div>
+        <div class="card">
+          <h3><span class="ico-badge"><svg class="ico"><use href="#i-shield"/></svg></span>最小权限团队协作</h3>
+          <p>管理员可通过 <code>/m add @同事</code> 授权同事参与某个项目群；同事只能在该群内与绑定的项目交互，无权越界操作其他项目或终止会话。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Architecture -->
+    <section id="arch">
+      <div class="sec-head">
+        <div class="sec-kicker">02 · Architecture</div>
+        <h2 class="sec-title">工作原理与安全模型</h2>
+        <p class="sec-desc">HRun Bot 运行在你常开的 Mac 或 Linux 宿主机上，通过官方飞书 SDK 主动向外建立长连接，本地通过 HRun API 调度各主机终端。</p>
+      </div>
+      <div class="arch-box">
+        <svg viewBox="0 0 880 210" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="HRun Bot 架构图">
+          <!-- Boxes -->
+          <rect x="12" y="42" width="166" height="122" rx="14" fill="#F8F7F4" stroke="#D4CFC2" stroke-width="1.5"/>
+          <g transform="translate(27,62)" stroke="#0F766E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+            <rect x="3" y="1" width="10" height="14" rx="2"/><line x1="8" y1="12" x2="8.01" y2="12"/>
+          </g>
+          <text x="103" y="75" text-anchor="middle" fill="#18181B" font-size="14" font-weight="700">飞书手机 / 电脑</text>
+          <text x="95" y="100" text-anchor="middle" fill="#52525B" font-size="12">私聊指挥 · 项目协作群</text>
+          <text x="95" y="120" text-anchor="middle" fill="#52525B" font-size="12">点卡片按钮 · 发/收文件</text>
+          <rect x="44" y="134" width="102" height="20" rx="6" fill="#EFF6FF" stroke="#BFDBFE"/>
+          <text x="95" y="148" text-anchor="middle" fill="#1D4ED8" font-size="11" font-weight="600">管理员 / 授权同事</text>
+
+          <!-- Arrow 1 -->
+          <line x1="178" y1="103" x2="246" y2="103" stroke="#0F766E" stroke-width="2" stroke-dasharray="4 3"/>
+          <polygon points="246,103 238,98 238,108" fill="#0F766E"/>
+          <polygon points="178,103 186,98 186,108" fill="#0F766E"/>
+          <text x="212" y="92" text-anchor="middle" fill="#0F766E" font-size="11" font-weight="600">WSS 长连接</text>
+
+          <!-- Host Group -->
+          <rect x="248" y="16" width="388" height="174" rx="16" fill="#F0FDFA" stroke="#99F6E4" stroke-width="1.5"/>
+          <text x="268" y="38" fill="#0F766E" font-size="12" font-weight="700">常驻宿主机 · Mac / Linux（零公网端口暴露）</text>
+
+          <rect x="266" y="54" width="160" height="114" rx="12" fill="#FFFFFF" stroke="#99F6E4" stroke-width="1.5"/>
+          <g transform="translate(298,68)" stroke="#0F766E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+            <rect x="2" y="5" width="12" height="9" rx="2"/><path d="M8 5V2H5"/><circle cx="6" cy="9.5" r="0.8" fill="#0F766E"/><circle cx="10" cy="9.5" r="0.8" fill="#0F766E"/>
+          </g>
+          <text x="355" y="81" text-anchor="middle" fill="#18181B" font-size="14" font-weight="700">hrun-bot</text>
+          <text x="346" y="104" text-anchor="middle" fill="#52525B" font-size="11.5">权限白名单 &amp; 群分权</text>
+          <text x="346" y="122" text-anchor="middle" fill="#52525B" font-size="11.5">中文口语 / 命令路由</text>
+          <text x="346" y="140" text-anchor="middle" fill="#52525B" font-size="11.5">状态轮询 &amp; 降噪推送</text>
+
+          <!-- Arrow 2 -->
+          <line x1="426" y1="111" x2="466" y2="111" stroke="#52525B" stroke-width="1.8"/>
+          <polygon points="466,111 459,107 459,115" fill="#52525B"/>
+          <polygon points="426,111 433,107 433,115" fill="#52525B"/>
+          <text x="446" y="100" text-anchor="middle" fill="#52525B" font-size="10.5">127.0.0.1</text>
+
+          <rect x="468" y="54" width="150" height="114" rx="12" fill="#FFFFFF" stroke="#D4CFC2" stroke-width="1.5"/>
+          <g transform="translate(495,68)" stroke="#52525B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+            <rect x="2" y="2" width="12" height="5" rx="1.5"/><rect x="2" y="9" width="12" height="5" rx="1.5"/><circle cx="5" cy="4.5" r="0.6" fill="#52525B"/><circle cx="5" cy="11.5" r="0.6" fill="#52525B"/>
+          </g>
+          <text x="553" y="81" text-anchor="middle" fill="#18181B" font-size="14" font-weight="700">hrun 服务</text>
+          <text x="543" y="104" text-anchor="middle" fill="#52525B" font-size="11.5">项目库 &amp; 多主机配置</text>
+          <text x="543" y="122" text-anchor="middle" fill="#52525B" font-size="11.5">tmux 抓屏与输入注入</text>
+          <text x="543" y="140" text-anchor="middle" fill="#52525B" font-size="11.5">安全读写项目文件</text>
+
+          <!-- Arrow 3 -->
+          <line x1="636" y1="103" x2="692" y2="103" stroke="#B45309" stroke-width="2"/>
+          <polygon points="692,103 684,98 684,108" fill="#B45309"/>
+          <text x="664" y="92" text-anchor="middle" fill="#B45309" font-size="11" font-weight="600">本地 / SSH</text>
+
+          <!-- Targets -->
+          <rect x="694" y="34" width="174" height="138" rx="14" fill="#FFFBEB" stroke="#FDE68A" stroke-width="1.5"/>
+          <g transform="translate(711,51)" stroke="#B45309" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+            <polyline points="3 11 7 7 3 3"/><line x1="9" y1="12" x2="14" y2="12"/>
+          </g>
+          <text x="789" y="64" text-anchor="middle" fill="#18181B" font-size="14" font-weight="700">各主机 AI Agent</text>
+          <text x="781" y="88" text-anchor="middle" fill="#78350F" font-size="12">本机 Mac · Mac Studio · Linux 服务器</text>
+          <rect x="714" y="102" width="134" height="22" rx="6" fill="#FFFFFF" stroke="#FDE68A"/>
+          <text x="781" y="117" text-anchor="middle" fill="#18181B" font-size="11.5" font-family="monospace">tmux · agy / claude</text>
+          <rect x="714" y="132" width="134" height="22" rx="6" fill="#FFFFFF" stroke="#FDE68A"/>
+          <text x="781" y="147" text-anchor="middle" fill="#18181B" font-size="11.5" font-family="monospace">_local-docs/feishu/</text>
+        </svg>
+        <div class="callout">
+          <strong>安全保障：</strong>
+          ① <strong>零端口暴露</strong>：只由内网主动连飞书官方服务器，无需公网域名或 Webhook；
+          ② <strong>默认拒绝</strong>：只有配置在管理员白名单的账号或由管理员在项目群内 <code>/m add @同事</code> 授权的成员才可触发操作；
+          ③ <strong>不污染 Git</strong>：飞书上传的资料文件自动存入 <code>_local-docs/feishu/</code> 并自动写入 <code>.git/info/exclude</code>。
+        </div>
+      </div>
+    </section>
+
+    <!-- Scenarios -->
+    <section id="scenarios">
+      <div class="sec-head">
+        <div class="sec-kicker">03 · Quick Start</div>
+        <h2 class="sec-title">30 秒上手：4 个最常用场景</h2>
+        <p class="sec-desc">不用死记英文命令——常用操作支持直接发中文口语，或点卡片按钮即可完成。</p>
+      </div>
+
+      <div class="grid-2">
+        <!-- Scenario 1 -->
+        <div class="chat-card">
+          <div class="chat-head">
+            <strong>场景 1：给项目 Agent 发指令 &amp; 看屏</strong>
+            <span class="chat-tag">私聊 / 群聊</span>
+          </div>
+          <div class="chat-body">
+            <div class="bubble-me">列表</div>
+            <div class="bubble-bot">
+              <div class="b-title">当前运行中的会话（2 个）</div>
+              • <strong>web-app</strong>（DevMac · agy · 空闲）<br/>
+              • <strong>api-service</strong>（DevMac · claude · 等待确认）
+              <div class="mini-btns">
+                <span class="mini-btn primary"><svg class="ico ico-sm"><use href="#i-target"/></svg>切到 web-app</span>
+                <span class="mini-btn"><svg class="ico ico-sm"><use href="#i-eye"/></svg>看屏</span>
+              </div>
+            </div>
+            <div class="bubble-me">#web-app 帮我把首页的数据口径再核对一遍</div>
+            <div class="bubble-bot">
+              <div class="b-title">已送达 → web-app</div>
+              目标：web-app · DevMac · <code>agy</code>
+              <div class="mini-btns"><span class="mini-btn"><svg class="ico ico-sm"><use href="#i-eye"/></svg>看最新输出</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Scenario 2 -->
+        <div class="chat-card">
+          <div class="chat-head">
+            <strong>场景 2：飞书双向传文件（不用等 Agent）</strong>
+            <span class="chat-tag">秒发文件</span>
+          </div>
+          <div class="chat-body">
+            <div class="bubble-me">给我发下文件 docs/product/汇报指南.md</div>
+            <div class="bubble-bot">
+              <div class="b-title"><svg class="ico ico-sm"><use href="#i-upload"/></svg>已发送文件 · 汇报指南.md</div>
+              已直接把文件作为飞书附件发到当前聊天（图片自动内联大图预览）。
+            </div>
+            <div class="bubble-me"><svg class="ico ico-sm"><use href="#i-paperclip"/></svg>[发送了 需求原型.pdf]</div>
+            <div class="bubble-bot">
+              <div class="b-title"><svg class="ico ico-sm"><use href="#i-download"/></svg>已存入项目资料目录</div>
+              保存至 <code>_local-docs/feishu/需求原型.pdf</code>
+              <div class="mini-btns"><span class="mini-btn primary"><svg class="ico ico-sm"><use href="#i-bot"/></svg>让 Agent 阅读此资料</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Scenario 3 -->
+        <div class="chat-card">
+          <div class="chat-head">
+            <strong>场景 3：搜未启动项目并一键后台拉起</strong>
+            <span class="chat-tag">管理员</span>
+          </div>
+          <div class="chat-body">
+            <div class="bubble-me">/l api</div>
+            <div class="bubble-bot">
+              <div class="b-title">匹配项目（1 个）</div>
+              • <strong>api-service</strong>（未运行 · DevMac）
+              <div class="mini-btns"><span class="mini-btn primary"><svg class="ico ico-sm"><use href="#i-rocket"/></svg>后台拉起 api-service</span></div>
+            </div>
+            <div class="bubble-me">/ng web-app</div>
+            <div class="bubble-bot">
+              <div class="b-title"><svg class="ico ico-sm"><use href="#i-check"/></svg>已创建专属项目群 · HRun · web-app</div>
+              已自动绑定 <code>web-app</code>，随时可拉同事进群并用 <code>/m add @同事</code> 授权。
+            </div>
+          </div>
+        </div>
+
+        <!-- Scenario 4 -->
+        <div class="chat-card">
+          <div class="chat-head">
+            <strong>场景 4：防刷屏，一键切通知模式或静音</strong>
+            <span class="chat-tag">降噪控制</span>
+          </div>
+          <div class="chat-body">
+            <div class="bubble-me">通知</div>
+            <div class="bubble-bot">
+              <div class="b-title"><svg class="ico ico-sm"><use href="#i-bell"/></svg>通知模式控制（当前：waiting）</div>
+              点击下方按钮即可实时切换：
+              <div class="mini-btns">
+                <span class="mini-btn primary"><svg class="ico ico-sm"><use href="#i-clock"/></svg>仅待确认</span>
+                <span class="mini-btn"><svg class="ico ico-sm"><use href="#i-users"/></svg>仅项目群</span>
+                <span class="mini-btn"><svg class="ico ico-sm"><use href="#i-radio"/></svg>全部推送</span>
+                <span class="mini-btn"><svg class="ico ico-sm"><use href="#i-bell-off"/></svg>全部静音</span>
+              </div>
+            </div>
+            <div class="bubble-me">静音</div>
+            <div class="bubble-bot">
+              <div class="b-title"><svg class="ico ico-sm"><use href="#i-bell-off"/></svg>推送模式已切换为 off</div>
+              不再主动打扰，你随时仍可主动查屏和发指令。
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Command Reference -->
+    <section id="commands">
+      <div class="sec-head">
+        <div class="sec-kicker">04 · Command Reference</div>
+        <h2 class="sec-title">完整指令速查表（点击命令即可复制）</h2>
+        <p class="sec-desc">所有高频动作均提供「免斜杠中文口语」「极短英文」「完整命令」三种写法，按自己顺手的用即可。</p>
+      </div>
+
+      <div class="cmd-toolbar">
+        <input id="cmdSearch" class="search-input" type="search" placeholder="搜索命令或功能，例如：文件、静音、建群、拉起、看屏..." />
+        <div class="filter-pills">
+          <button class="fpill active" data-filter="all">全部</button>
+          <button class="fpill" data-filter="daily">高频常用</button>
+          <button class="fpill" data-filter="file">文件传输</button>
+          <button class="fpill" data-filter="notify">通知静音</button>
+          <button class="fpill" data-filter="admin">管理员 / 建群</button>
+        </div>
+      </div>
+
+      <div class="cmd-table-wrap">
+        <table class="cmd-table" id="cmdTable">
+          <thead>
+            <tr>
+              <th style="width: 34%;">最推荐写法（点击复制）</th>
+              <th style="width: 24%;">其他别名</th>
+              <th style="width: 30%;">说明</th>
+              <th style="width: 12%;">权限</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr data-cat="daily">
+              <td><button class="copy-chip" data-copy="列表">列表</button><button class="copy-chip" data-copy="/l">/l</button></td>
+              <td><code>/ls</code> <code>活跃</code> <code>项目</code></td>
+              <td>查看当前运行中的所有 AI 会话状态，带一键切换与看屏按钮</td>
+              <td><span class="badge badge-all">全员</span></td>
+            </tr>
+            <tr data-cat="daily admin">
+              <td><button class="copy-chip" data-copy="全部项目">全部项目</button><button class="copy-chip" data-copy="/l -a">/l -a</button></td>
+              <td><code>/ls -a</code> <code>所有项目</code> <code>/全部</code></td>
+              <td>列出 HRun 里的全部项目（含未启动），可一键后台拉起</td>
+              <td><span class="badge badge-admin">管理员</span></td>
+            </tr>
+            <tr data-cat="daily admin">
+              <td><button class="copy-chip" data-copy="/l 关键词">/l 关键词</button></td>
+              <td><code>/ls 关键词</code></td>
+              <td>按名称/路径/备注模糊搜索项目，结果直接带「拉起」按钮</td>
+              <td><span class="badge badge-admin">管理员</span></td>
+            </tr>
+            <tr data-cat="daily">
+              <td><button class="copy-chip" data-copy="看屏">看屏</button><button class="copy-chip" data-copy="/p">/p</button></td>
+              <td><code>/peek [项目]</code> <code>屏幕</code></td>
+              <td>抓取目标终端最新 40 行输出，随时看 Agent 干到哪一步</td>
+              <td><span class="badge badge-all">全员</span></td>
+            </tr>
+            <tr data-cat="file">
+              <td><button class="copy-chip" data-copy="文件">文件</button><button class="copy-chip" data-copy="看目录 docs">看目录 docs</button></td>
+              <td><code>/f [目录]</code> <code>/files</code> <code>目录</code></td>
+              <td>浏览项目目录，文件列表自带一键「发送」按钮</td>
+              <td><span class="badge badge-all">全员</span></td>
+            </tr>
+            <tr data-cat="file">
+              <td><button class="copy-chip" data-copy="给我发下文件 README.md">给我发下文件 路径</button><button class="copy-chip" data-copy="/g README.md">/g 路径</button></td>
+              <td><code>发文件 路径</code> <code>把 路径 发给我</code> <code>/get</code></td>
+              <td>绕过 Agent 排队，直接把项目文件或图片秒发到飞书</td>
+              <td><span class="badge badge-all">全员</span></td>
+            </tr>
+            <tr data-cat="file">
+              <td><code>直接发送文件 / 图片</code></td>
+              <td>拖进私聊或项目群即可</td>
+              <td>自动上传到项目 <code>_local-docs/feishu/</code>，附带「让 Agent 阅读」按钮</td>
+              <td><span class="badge badge-all">全员</span></td>
+            </tr>
+            <tr data-cat="daily">
+              <td><button class="copy-chip" data-copy="/y">/y</button><button class="copy-chip" data-copy="/n">/n</button><button class="copy-chip" data-copy="/c">/c</button></td>
+              <td><code>/ok</code> <code>/允许</code> <code>/跳过</code> <code>/中断</code></td>
+              <td>快捷发送终端确认（Yes / No / Ctrl+C 中断）</td>
+              <td><span class="badge badge-all">全员*</span></td>
+            </tr>
+            <tr data-cat="notify admin">
+              <td><button class="copy-chip" data-copy="通知">通知</button><button class="copy-chip" data-copy="/nt">/nt</button></td>
+              <td><code>/notify</code> <code>推送</code></td>
+              <td>打开通知模式面板，4 个按钮一键切换（待确认 / 仅群 / 全部 / 关闭）</td>
+              <td><span class="badge badge-admin">管理员</span></td>
+            </tr>
+            <tr data-cat="notify admin">
+              <td><button class="copy-chip" data-copy="静音">静音</button><button class="copy-chip" data-copy="仅待确认">仅待确认</button></td>
+              <td><code>/nt 0</code> <code>/nt w</code> <code>/nt b</code> <code>/nt a</code></td>
+              <td>立刻全部静音或切换至指定推送级别</td>
+              <td><span class="badge badge-admin">管理员</span></td>
+            </tr>
+            <tr data-cat="notify admin">
+              <td><button class="copy-chip" data-copy="/静音 项目名">/静音 项目名</button><button class="copy-chip" data-copy="/恢复 项目名">/恢复 项目名</button></td>
+              <td><code>/mute</code> <code>/unmute</code></td>
+              <td>单独静音或恢复某一个项目的主动提醒</td>
+              <td><span class="badge badge-admin">管理员</span></td>
+            </tr>
+            <tr data-cat="admin">
+              <td><button class="copy-chip" data-copy="/u 项目名">/u 项目名</button></td>
+              <td><code>/use</code> <code>/切换</code> <code>#项目 指令</code></td>
+              <td>切换私聊默认目标项目，或用 <code>#项目名 指令</code> 单次跨项目点名</td>
+              <td><span class="badge badge-admin">管理员</span></td>
+            </tr>
+            <tr data-cat="admin">
+              <td><button class="copy-chip" data-copy="/s 项目名">/s 项目名</button><button class="copy-chip" data-copy="/k 项目名">/k 项目名</button></td>
+              <td><code>/start</code> <code>/启动</code> · <code>/kill</code> <code>/结束</code></td>
+              <td>远程后台启动一个项目会话，或关闭正在运行的会话</td>
+              <td><span class="badge badge-admin">管理员</span></td>
+            </tr>
+            <tr data-cat="admin">
+              <td><button class="copy-chip" data-copy="/ng 项目名">/ng 项目名</button></td>
+              <td><code>/newgroup</code> <code>/建群</code></td>
+              <td>一键创建「HRun · 项目名」专属项目群（支持 1 人+Bot）并自动绑定</td>
+              <td><span class="badge badge-admin">管理员</span></td>
+            </tr>
+            <tr data-cat="admin">
+              <td><button class="copy-chip" data-copy="/b 项目名">/b 项目名</button></td>
+              <td><code>/bind</code> <code>/绑定</code> <code>/unbind</code></td>
+              <td>把当前已有的飞书群绑定（或解绑）到某个项目</td>
+              <td><span class="badge badge-admin">管理员</span></td>
+            </tr>
+            <tr data-cat="admin">
+              <td><button class="copy-chip" data-copy="/m add @同事">/m add @同事</button></td>
+              <td><code>/member list</code> <code>/m remove @同事</code></td>
+              <td>授权/查看/撤销本群协作成员权限</td>
+              <td><span class="badge badge-admin">管理员</span></td>
+            </tr>
+            <tr data-cat="admin">
+              <td><button class="copy-chip" data-copy="扫描">扫描</button></td>
+              <td><code>/scan</code> <code>/扫描</code></td>
+              <td>触发远端 HRun 重新扫描代码目录并导入新项目</td>
+              <td><span class="badge badge-admin">管理员</span></td>
+            </tr>
+            <tr data-cat="daily">
+              <td><button class="copy-chip" data-copy="怎么用">怎么用</button><button class="copy-chip" data-copy="使用指南">使用指南</button></td>
+              <td><code>帮助</code> <code>/h</code> <code>/guide</code> <code>关于</code> <code>/a</code> <code>更新日志</code></td>
+              <td>查看快捷帮助卡片、发送本份完整 HTML 使用指南、查看版本与更新日志</td>
+              <td><span class="badge badge-all">全员</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="font-size: 12.5px; color: var(--ink-3); margin-top: 8px;">* 注：<code>/c</code>（Ctrl+C 中断）仅管理员可用；协作成员仅限操作已被授权的专属项目群所绑定的单个项目。</p>
+    </section>
+
+    <!-- Collaborator Guide -->
+    <section id="collab">
+      <div class="sec-head">
+        <div class="sec-kicker">05 · Team Collaboration</div>
+        <h2 class="sec-title">项目群协作成员须知（发给群里同事看）</h2>
+        <p class="sec-desc">如果你被拉进了一个「HRun · XXX」项目群，只需记住下面 4 条即可轻松和项目 AI 助手协作：</p>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <h3><span class="num-badge">1</span>群里正常聊天，不会误触发</h3>
+          <p>同事之间在群里讨论需求、闲聊时，机器人完全保持安静。只有当你<strong>主动 <code>@HRun Bot</code></strong>、<strong>引用回复机器人卡片</strong>，或发送以 <code>/</code> 开头的命令时，才会转交给项目 AI 助手。</p>
+        </div>
+        <div class="card">
+          <h3><span class="num-badge">2</span>@机器人 直接提需求或问进度</h3>
+          <p>例如发送：<code>@HRun Bot 帮我把首页的数据口径检查一遍</code>。你的指令会自动带上你的名字标识送入项目终端，随后可发 <code>@HRun Bot 看屏</code> 查看最新输出。</p>
+        </div>
+        <div class="card">
+          <h3><span class="num-badge">3</span>扔参考资料 &amp; 取产出文件</h3>
+          <p>把需求文档、表格或截图直接发到群里，Bot 会安全存到项目的资料目录，点击卡片上的「让 Agent 阅读此资料」即可；想拿项目里的文档，直接发 <code>@HRun Bot 给我发下文件 路径</code> 或 <code>@HRun Bot 文件</code> 浏览下载。</p>
+        </div>
+        <div class="card">
+          <h3><span class="num-badge">4</span>权限受控，放心协作</h3>
+          <p>管理员需在群里执行一次 <code>/m add @你的名字</code> 授权。如果提示无权限，发送 <code>/whoami</code> 把你的信息发给群主/管理员授权即可。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Self-Host Install Guide -->
+    <section id="install">
+      <div class="sec-head">
+        <div class="sec-kicker">06 · Self-Host Setup</div>
+        <h2 class="sec-title">3 分钟独立部署指南（给自己装一套）</h2>
+        <p class="sec-desc">如果只是加入已有项目群协作，<strong>无需任何安装</strong>；如果你想在自己的 Mac / Linux 常驻机上独立运行一套 HRun Bot，按下面 4 步即可完成。</p>
+      </div>
+
+      <div class="step-list">
+        <div class="step-card">
+          <div class="step-head">
+            <span class="step-num">1</span>
+            <h3>准备宿主机：安装 tmux 与 HRun 并保持后台运行</h3>
+          </div>
+          <p>推荐部署在一台不关机的 Mac（如 Mac Studio / Mac mini）或 Linux 服务器上。先安装 <code>tmux</code> 与 <code>hrun</code> 主程序并启动 <code>hrun web</code>（<code>hrun-bot</code> 会自动读取同机 <code>~/.hrun/hrun.db.web.json</code> 的端口与令牌，无需手工复制 Token）：</p>
+          <div class="code-block"><button class="code-copy" data-copy="brew install tmux
+brew install ice5kysl/tap/hrun
+hrun web --no-browser">复制</button># 方式 A：Homebrew（macOS / Linux 推荐）
+brew install tmux
+brew install ice5kysl/tap/hrun
+hrun web --no-browser
+
+# 方式 B：无 Homebrew 时用 curl 一行安装 hrun
+curl -fsSL https://raw.githubusercontent.com/ice5kysl/hrun/main/install.sh | bash</div>
+        </div>
+
+        <div class="step-card">
+          <div class="step-head">
+            <span class="step-num">2</span>
+            <h3>飞书开放平台创建自建应用（零公网端口）</h3>
+          </div>
+          <ul>
+            <li>打开 <strong>飞书开放平台</strong> → 创建「企业自建应用」→ 在「添加应用能力」中开启 <strong>机器人</strong>。</li>
+            <li>在「权限管理」开通：<code>im:message</code>、<code>im:message:send_as_bot</code>、<code>im:resource</code>（收发文件/图片）、<code>im:chat</code>（<code>/ng</code> 一键建项目群需要）。</li>
+            <li>在「事件与回调」→ 订阅方式选择 <strong>使用长连接接收事件</strong>（无需公网 IP / 域名），添加事件 <code>im.message.receive_v1</code>，并开启 <strong>卡片回传交互</strong>。</li>
+            <li>在「版本管理与发布」创建一个版本并发布，记下 <code>App ID</code> 与 <code>App Secret</code>。</li>
+          </ul>
+        </div>
+
+        <div class="step-card">
+          <div class="step-head">
+            <span class="step-num">3</span>
+            <h3>安装 hrun-bot 并填写配置文件</h3>
+          </div>
+          <p><strong>方式 A（推荐，macOS / Linux Homebrew 一行安装，无需 Go 环境、后续 <code>brew upgrade hrun-bot</code> 随时升级）：</strong></p>
+          <div class="code-block"><button class="code-copy" data-copy="brew install ice5kysl/tap/hrun-bot
+mkdir -p ~/.hrun && chmod 700 ~/.hrun">复制</button>brew install ice5kysl/tap/hrun-bot
+mkdir -p ~/.hrun && chmod 700 ~/.hrun</div>
+          <p style="margin-top: 10px;"><strong>方式 B（curl 一行安装，自动识别 Mac Apple Silicon / Intel / Linux，安装到 <code>~/.local/bin/hrun-bot</code>）：</strong></p>
+          <div class="code-block"><button class="code-copy" data-copy="curl -fsSL https://raw.githubusercontent.com/ice5kysl/homebrew-tap/main/install-hrun-bot.sh | bash
+mkdir -p ~/.hrun && chmod 700 ~/.hrun">复制</button>curl -fsSL https://raw.githubusercontent.com/ice5kysl/homebrew-tap/main/install-hrun-bot.sh | bash
+mkdir -p ~/.hrun && chmod 700 ~/.hrun</div>
+          <p style="margin-top: 10px;">创建 <code>~/.hrun/bot.yaml</code> 并设为仅本人可读（<code>chmod 600 ~/.hrun/bot.yaml</code>）：</p>
+          <div class="code-block"><button class="code-copy" data-copy="feishu:
+  app_id: &quot;cli_你的AppID&quot;
+  app_secret: &quot;你的AppSecret&quot;
+  allowed_open_ids:
+    - &quot;ou_你的open_id&quot;
+
+hrun:
+  runtime_file: &quot;~/.hrun/hrun.db.web.json&quot;
+
+watcher:
+  enabled: true
+  notify_mode: &quot;waiting&quot;
+  poll_seconds: 5
+  capture_lines: 40
+  progress_cooldown_seconds: 120
+  min_running_seconds: 20">复制</button>feishu:
+  app_id: "cli_你的AppID"
+  app_secret: "你的AppSecret"
+  allowed_open_ids:
+    - "ou_你的open_id"   # 首次可先留空，启动后私聊发 /whoami 获取再填入
+
+hrun:
+  runtime_file: "~/.hrun/hrun.db.web.json"
+
+watcher:
+  enabled: true
+  notify_mode: "waiting"
+  poll_seconds: 5
+  capture_lines: 40
+  progress_cooldown_seconds: 120
+  min_running_seconds: 20</div>
+        </div>
+
+        <div class="step-card">
+          <div class="step-head">
+            <span class="step-num">4</span>
+            <h3>启动验证 &amp; 挂后台常驻</h3>
+          </div>
+          <p>先在前台试跑一次，看到 <code>connected to wss://msg-frontier.feishu.cn</code> 即连接成功；在飞书搜你的机器人私聊发送 <code>/whoami</code> 获取 <code>open_id</code> 填入配置后重启，发送 <code>列表</code> 或 <code>关于</code> 即可验收。</p>
+          <div class="code-block"><button class="code-copy" data-copy="chmod 600 ~/.hrun/bot.yaml
+hrun-bot -config ~/.hrun/bot.yaml">复制</button>chmod 600 ~/.hrun/bot.yaml
+hrun-bot -config ~/.hrun/bot.yaml</div>
+          <div class="callout callout-amber">
+            <strong>部署避坑提醒：</strong>
+            ① <strong>单实例原则</strong>：同一个飞书 App ID 只在一台常驻机器上跑一个 <code>hrun-bot</code>（多机同时连会导致事件被分流）；
+            ② <strong>直连飞书</strong>：配置 <code>launchd</code> / <code>systemd</code> 后台常驻时，不要给 <code>hrun-bot</code> 注入代理环境变量，避免飞书 WSS 长连接超时。
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section id="faq">
+      <div class="sec-head">
+        <div class="sec-kicker">07 · FAQ</div>
+        <h2 class="sec-title">常见问题解答</h2>
+      </div>
+
+      <details class="faq" open>
+        <summary>问「说下你怎么用」或「给我发下文件 xxx」会发给 AI Agent 吗？</summary>
+        <div class="faq-body">
+          不会。从 <code>v0.2.3 / v0.2.4</code> 开始，Bot 已内置语义识别：询问 Bot 自身用法/版本（如「说下你怎么用」「怎么用」「你是谁」），以及带路径的取文件/看目录口语（如「给我发下文件 docs/a.md」「把 README.md 发给我」「看目录 docs」），都会由 Bot <strong>直接秒回</strong>，不会再送进 Agent 终端排队。而正常的研发指令（如「把 docs/a.md 修改后再发给我」「说下这个接口怎么用」）依然会精准交给 Agent。
+        </div>
+      </details>
+
+      <details class="faq">
+        <summary>HRun Bot 依赖 HRun 吗？我本地电脑关机了还能用吗？</summary>
+        <div class="faq-body">
+          <strong>依赖同机的 HRun 服务</strong>（<code>hrun-bot</code> 负责飞书通信与路由，<code>hrun</code> 负责项目管理、SSH 调度与 tmux 抓屏/发指令）。推荐将 <code>hrun web --no-browser</code> 与 <code>hrun-bot</code> 一起以 <code>launchd</code> / <code>systemd</code> 常驻运行在不关机的主机（如 Mac Studio / Mac mini / Linux 服务器）上，笔记本合盖外出用手机飞书也能 24 小时在线遥控。
+        </div>
+      </details>
+
+      <details class="faq">
+        <summary>如果我有十几个项目，消息一直叮叮当当怎么办？</summary>
+        <div class="faq-body">
+          发一个字 <code>通知</code>（或 <code>/nt</code>）即可点按钮切换推送策略：<br/>
+          • <code>waiting</code>（推荐默认）：只在 Agent 卡在 <code>[y/n]</code> 待确认，或专属项目群有长任务完成时推送；<br/>
+          • <code>bound</code>：只给建了专属群的项目推，私聊完全安静；<br/>
+          • <code>off</code>（或直接发 <code>静音</code>）：关闭所有主动推送，只响应你主动问它；<br/>
+          • 也可以针对单个高频项目发 <code>/静音 项目名</code> 单独闭麦。
+        </div>
+      </details>
+
+      <details class="faq">
+        <summary>为什么在群里直接打「文件」「列表」机器人没反应？</summary>
+        <div class="faq-body">
+          为了防止多人协作群里误触发，群聊中免斜杠的中文短词必须 <strong><code>@HRun Bot</code></strong>（例如 <code>@HRun Bot 文件</code>），或者显式加斜杠（<code>/文件</code>、<code>/f</code>、<code>/l</code>）。在和 Bot 的<strong>私聊</strong>中可以直接免斜杠发送。
+        </div>
+      </details>
+
+      <details class="faq">
+        <summary>飞书收发文件有大小限制吗？</summary>
+        <div class="faq-body">
+          受飞书开放平台接口限制，单个文件附件支持最大 <strong>30MB</strong>，图片支持内联大图发送。超过 30MB 的大文件建议压缩或拆分后再传输。
+        </div>
+      </details>
+    </section>
+
+    <!-- Changelog -->
+    <section id="changelog">
+      <div class="sec-head">
+        <div class="sec-kicker">08 · Changelog</div>
+        <h2 class="sec-title">版本演进记录</h2>
+      </div>
+      <div class="rel-list">
+        <div class="rel-item">
+          <div class="rel-head">
+            <span class="rel-ver">v0.2.8</span>
+            <span class="rel-date">2026-12-04</span>
+            <span class="rel-sum">使用指南支持高清 PNG 长图直发飞书聊天</span>
+          </div>
+          <ul>
+            <li>将使用指南渲染为全 SVG 矢量图标的高清 PNG 长图，在飞书里发 <code>使用指南</code> 或 <code>/guide</code> 直接内联展示图片，手机端无需下载即可滑动放大阅读；同时保留按钮按需发送可复制命令的 HTML 版。</li>
+          </ul>
+        </div>
+        <div class="rel-item">
+          <div class="rel-head">
+            <span class="rel-ver">v0.2.7</span>
+            <span class="rel-date">2026-12-04</span>
+            <span class="rel-sum">支持 Homebrew 与 curl 一行安装，跨平台二进制公开发布</span>
+          </div>
+          <ul>
+            <li>通过 <code>ice5kysl/homebrew-tap</code> 公开发布 macOS / Linux（arm64 &amp; amd64）四平台预编译二进制，源码继续私有，同事可直接 <code>brew install ice5kysl/tap/hrun-bot</code> 或 <code>curl</code> 一行安装与升级。</li>
+          </ul>
+        </div>
+        <div class="rel-item">
+          <div class="rel-head">
+            <span class="rel-ver">v0.2.6</span>
+            <span class="rel-date">2026-12-04</span>
+            <span class="rel-sum">HTML 使用指南补齐「3 分钟独立部署步骤」</span>
+          </div>
+          <ul>
+            <li>在内置 HTML 手册新增「独立部署指南」章节（含前置环境、飞书自建应用配置、<code>bot.yaml</code> 模板一键复制与单实例/直连避坑提醒），一份文件同时覆盖协作成员与自部署同事。</li>
+          </ul>
+        </div>
+        <div class="rel-item">
+          <div class="rel-head">
+            <span class="rel-ver">v0.2.5</span>
+            <span class="rel-date">2026-12-04</span>
+            <span class="rel-sum">内置单文件 HTML 完整使用指南，支持飞书一键发送</span>
+          </div>
+          <ul>
+            <li>新增 <code>/guide</code>（口语 <code>使用指南</code> / <code>完整指南</code> / <code>发手册</code>）及帮助/关于卡片「发送完整 HTML 使用指南」按钮，一键发送可离线阅读、可搜索复制命令的精美 HTML 手册。</li>
+            <li>统一 <code>ProbeSessions</code> 抓屏窗口，配合 HRun 服务端修复不同 <code>lines</code> 参数导致误判「正在执行上一条任务」的问题。</li>
+          </ul>
+        </div>
+        <div class="rel-item">
+          <div class="rel-head">
+            <span class="rel-ver">v0.2.4</span>
+            <span class="rel-date">2026-12-04</span>
+            <span class="rel-sum">Bot 自身用法/身份类自然提问直接回复</span>
+          </div>
+          <ul>
+            <li>识别「说下你怎么用」「怎么用」「有哪些命令」「你能干嘛」「你是谁」等口语并直接展示帮助/关于卡片，不再透传给 Agent。</li>
+          </ul>
+        </div>
+        <div class="rel-item">
+          <div class="rel-head">
+            <span class="rel-ver">v0.2.3</span>
+            <span class="rel-date">2026-12-04</span>
+            <span class="rel-sum">带路径中文口语直接发文件与看目录</span>
+          </div>
+          <ul>
+            <li>支持「发文件 路径」「给我发下文件 路径」「把 路径 发给我」「看目录 路径」绕过 Agent 排队直接发文件/看目录。</li>
+          </ul>
+        </div>
+        <div class="rel-item">
+          <div class="rel-head">
+            <span class="rel-ver">v0.2.2</span>
+            <span class="rel-date">2026-12-04</span>
+            <span class="rel-sum">极短英文别名、中文命令与通知四档按钮</span>
+          </div>
+          <ul>
+            <li>新增全套极短命令（<code>/l</code> <code>/p</code> <code>/f</code> <code>/g</code> <code>/s</code> <code>/u</code> <code>/b</code> <code>/ng</code> <code>/m</code> <code>/nt</code> <code>/k</code> <code>/a</code> <code>/cl</code>）、免斜杠中文短词与通知卡片 4 档一键切换按钮。</li>
+          </ul>
+        </div>
+        <div class="rel-item">
+          <div class="rel-head">
+            <span class="rel-ver">v0.2.0 – v0.2.1</span>
+            <span class="rel-date">2026-12-04</span>
+            <span class="rel-sum">双向传文件、降噪静音、一键建群、关于与版本管理</span>
+          </div>
+          <ul>
+            <li>支持飞书双向文件传输、<code>hrun-bot send</code> CLI、<code>waiting</code> 降噪模式、<code>/ls -a</code> 搜索与一键拉起、<code>/newgroup</code> 建群协作、<code>/about</code> 与 <code>/changelog</code>。</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      HRun Bot · Companion Feishu Daemon for HRun · 单文件离线可读，欢迎直接转发给项目群协作成员
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      if (window.location.search.indexOf('export=png') !== -1) {
+        document.body.classList.add('export-png');
+        document.querySelectorAll('details.faq').forEach(function (d) { d.setAttribute('open', ''); });
+      }
+      var search = document.getElementById('cmdSearch');
+      var rows = Array.prototype.slice.call(document.querySelectorAll('#cmdTable tbody tr'));
+      var pills = Array.prototype.slice.call(document.querySelectorAll('.fpill'));
+      var activeCat = 'all';
+
+      function applyFilter() {
+        var q = (search.value || '').trim().toLowerCase();
+        rows.forEach(function (tr) {
+          var cats = (tr.getAttribute('data-cat') || '').split(/\s+/);
+          var matchCat = activeCat === 'all' || cats.indexOf(activeCat) !== -1;
+          var matchText = !q || tr.textContent.toLowerCase().indexOf(q) !== -1;
+          tr.classList.toggle('hidden', !(matchCat && matchText));
+        });
+      }
+
+      search.addEventListener('input', applyFilter);
+      pills.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          pills.forEach(function (b) { b.classList.remove('active'); });
+          btn.classList.add('active');
+          activeCat = btn.getAttribute('data-filter') || 'all';
+          applyFilter();
+        });
+      });
+
+      document.querySelectorAll('.copy-chip, .code-copy').forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          var text = chip.getAttribute('data-copy') || chip.textContent;
+          var orig = chip.textContent;
+          function done() {
+            chip.classList.add('copied');
+            chip.textContent = '✓ 已复制';
+            setTimeout(function () {
+              chip.classList.remove('copied');
+              chip.textContent = orig;
+            }, 1100);
+          }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(done).catch(done);
+          } else {
+            var ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand('copy'); } catch (e) {}
+            document.body.removeChild(ta);
+            done();
+          }
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

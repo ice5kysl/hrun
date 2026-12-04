@@ -28,6 +28,18 @@ class Hrun < Formula
     bin.install "hrun"
   end
 
+  def caveats
+    <<~EOS
+      Quick start:
+        hrun web        # Open the local Web workspace (127.0.0.1)
+        hrun --help     # View CLI usage
+
+      Optional Feishu mobile companion (hrun-bot):
+        brew install ice5kysl/tap/hrun-bot
+        Guide: https://ice5kysl.github.io/hrun/bot-guide.html
+    EOS
+  end
+
   test do
     assert_match "hrun v#{version}", shell_output("#{bin}/hrun --version")
   end
