@@ -3,6 +3,13 @@
 All notable changes to **HRun** are documented in this file.
 We follow [Semantic Versioning](https://semver.org/) and keep release pacing calm and deliberate.
 
+## [v2.4.6] - 2026-12-05
+
+### Improved
+- **Preserve Nested Subpaths on Cross-Host Pull**: Smart target-path suggestion (`suggestSyncTargetPath`) now preserves relative subdirectories under the source host's `standardRoot` / `scanRoots` (e.g. `~/Code/msg9/msg9-feedback-relay` → `~/Ice/Codes/msg9/msg9-feedback-relay`, normalizing `~/` and `/Users/<user>/` seamlessly) and automatically aligns subprojects under the target host's existing parent project directory.
+
+---
+
 ## [v2.4.5] - 2026-12-05
 
 ### Fixed

@@ -7320,6 +7320,34 @@
       document.querySelector("#detail-delete-project").dataset.id = String(project.id);
     }
 
+    function normalizeHomeRelPath(p) {
+      const s = String(p || "").trim().replace(/\/+$/, "");
+      if (!s) return "";
+      if (s === "~" || s.startsWith("~/")) return s;
+      // Treat /Users/<user>/... and /home/<user>/... as equivalent to ~/... when matching ~/ roots across hosts.
+      const m = s.match(/^\/(?:Users|home)\/[^/]+(\/.*)?$/);
+      if (m) return "~" + (m[1] || "");
+      return s;
+    }
+
+    function extractRelativeSubpath(fullPath, basePath) {
+      const f = String(fullPath || "").trim().replace(/\/+$/, "");
+      const b = String(basePath || "").trim().replace(/\/+$/, "");
+      if (!f || !b) return "";
+      const tryMatch = (candFull, candBase) => {
+        if (candFull === candBase) return "";
+        if (candFull.startsWith(candBase + "/")) {
+          const rel = candFull.slice(candBase.length + 1).replace(/^\/+|\/+$/g, "");
+          if (!rel) return "";
+          const segs = rel.split("/").filter(Boolean);
+          if (segs.length === 0 || segs.length > 5 || segs.some(seg => seg === "." || seg === "..")) return "";
+          return segs.join("/");
+        }
+        return "";
+      };
+      return tryMatch(f, b) || tryMatch(normalizeHomeRelPath(f), normalizeHomeRelPath(b));
+    }
+
     function suggestSyncTargetPath(project, targetHost) {
       const defLoc = defaultLocationOf(project);
       let folder = "";
@@ -7328,11 +7356,63 @@
         folder = parts[parts.length - 1] || "";
       }
       if (!folder) folder = (project.slug || project.name || "project").split("/").pop();
+
+      // Priority 1: if this is a subproject whose parent already exists on targetHost, place it under target parent dir.
+      if (project.parentId) {
+        const parentProj = projectById(project.parentId);
+        if (parentProj) {
+          const targetParentLoc = (parentProj.locations || []).find(l => l.hostId === targetHost.id && l.path);
+          if (targetParentLoc) {
+            let relUnderParent = "";
+            if (defLoc && defLoc.path) {
+              const srcParentLoc = (parentProj.locations || []).find(l => l.hostId === defLoc.hostId && l.path);
+              if (srcParentLoc) {
+                relUnderParent = extractRelativeSubpath(defLoc.path, srcParentLoc.path);
+              }
+            }
+            const baseParent = targetParentLoc.path.trim().replace(/\/+$/, "");
+            return `${baseParent}/${relUnderParent || folder}`;
+          }
+        }
+      }
+
+      // Priority 2: preserve relative subpath under source host's standardRoot / scanRoots (e.g. msg9/msg9-feedback-relay).
+      let relPath = "";
+      if (defLoc && defLoc.path) {
+        const srcHost = hostById(defLoc.hostId);
+        if (srcHost) {
+          const srcRoots = [...new Set([srcHost.standardRoot, ...(srcHost.scanRoots || [])]
+            .map(r => String(r || "").trim().replace(/\/+$/, ""))
+            .filter(Boolean))];
+          // Longest (most specific) root first so nested roots take precedence.
+          srcRoots.sort((a, b) => normalizeHomeRelPath(b).length - normalizeHomeRelPath(a).length);
+          for (const sr of srcRoots) {
+            const rel = extractRelativeSubpath(defLoc.path, sr);
+            if (rel) {
+              relPath = rel;
+              break;
+            }
+          }
+        }
+        // Fallback for subprojects whose parent isn't on targetHost yet: keep <parentDir>/<childDir> if present.
+        if (!relPath && project.parentId) {
+          const parentProj = projectById(project.parentId);
+          const srcParentLoc = parentProj && (parentProj.locations || []).find(l => l.hostId === defLoc.hostId && l.path);
+          if (srcParentLoc) {
+            const subRel = extractRelativeSubpath(defLoc.path, srcParentLoc.path);
+            const pParts = srcParentLoc.path.replace(/\/+$/, "").split("/").filter(Boolean);
+            const pDir = pParts[pParts.length - 1] || "";
+            if (pDir && subRel) relPath = `${pDir}/${subRel}`;
+          }
+        }
+      }
+
+      const finalRel = relPath || folder;
       const root = (targetHost.standardRoot || "").trim().replace(/\/+$/, "")
         || ((targetHost.scanRoots || []).find(r => !/\/(Documents|Desktop|Downloads|Library\/Mobile Documents)\//i.test(r + "/")) || "").replace(/\/+$/, "")
         || ((targetHost.scanRoots && targetHost.scanRoots[0]) ? targetHost.scanRoots[0].replace(/\/+$/, "") : "");
-      if (root) return `${root}/${folder}`;
-      return targetHost.kind === "ssh" ? `~/${folder}` : `/${folder}`;
+      if (root) return `${root}/${finalRel}`;
+      return targetHost.kind === "ssh" ? `~/${finalRel}` : `/${finalRel}`;
     }
 
     function openProjectDetail(project, opts = {}) {
@@ -9929,6 +10009,18 @@
     }
 
     const CHANGELOG_ENTRIES = [
+      {
+        version: "v2.4.6",
+        date: "2026-12-05",
+        title: { zh: "跨机拉取智能保留相对子目录结构与父项目目录对齐", en: "Preserve Relative Subpaths & Align Subprojects on Cross-Host Pull" },
+        summary: {
+          zh: "优化「拉取到其他机器」的默认目标路径推导：保留源主机代码根目录下的多层子目录结构，并优先对齐目标端已有父项目目录。",
+          en: "Improved cross-host pull target path suggestion to preserve nested subpaths under source code roots and align subprojects under existing target parent directories."
+        },
+        changes: [
+          { kind: "improved", zh: "跨机拉取推导目标路径时，若目标机已存在父项目目录则自动挂入该父目录下（自动对齐目录大小写）；否则保留源端 standardRoot / scanRoots 下的相对子目录路径（兼容 ~/ 与 /Users/<user>/ 互认），多机目录树保持镜像一致。", en: "Cross-host pull now places subprojects under the target host's existing parent directory when present, otherwise preserves the relative subpath under the source host's standardRoot / scanRoots (matching ~/ and /Users/<user>/ seamlessly)." }
+        ]
+      },
       {
         version: "v2.4.5",
         date: "2026-12-05",
