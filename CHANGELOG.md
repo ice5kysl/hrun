@@ -3,6 +3,13 @@
 All notable changes to **HRun** are documented in this file.
 We follow [Semantic Versioning](https://semver.org/) and keep release pacing calm and deliberate.
 
+## [v2.4.5] - 2026-12-05
+
+### Fixed
+- **Release CI & Homebrew Tap Sync**: Fixed `TestSyncJobManagerAsyncGitCloneAndProgress` on Linux/Ubuntu CI runners where `git init --bare` defaults `HEAD` to `master` instead of `main`, unblocking automated GitHub Release builds and `ice5kysl/homebrew-tap` Formula sync (now including `hrun-bot` companion `caveats`).
+
+---
+
 ## [v2.4.4] - 2026-12-05
 
 ### Added

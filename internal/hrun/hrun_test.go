@@ -1936,6 +1936,7 @@ func TestSyncJobManagerAsyncGitCloneAndProgress(t *testing.T) {
 		t.Fatal(err)
 	}
 	runCmd(tmp, "git", "init", "--bare", originDir)
+	runCmd(originDir, "git", "symbolic-ref", "HEAD", "refs/heads/main")
 	runCmd(workDir, "git", "init")
 	runCmd(workDir, "git", "config", "user.email", "test@example.com")
 	runCmd(workDir, "git", "config", "user.name", "Tester")

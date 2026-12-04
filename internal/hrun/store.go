@@ -18,7 +18,7 @@ import (
 )
 
 // Version can be overridden at build time via -ldflags "-X github.com/ice5kysl/hrun/internal/hrun.Version=v2.1.0".
-var Version = "v2.4.4"
+var Version = "v2.4.5"
 
 const (
 	HostKindLocal = "local"

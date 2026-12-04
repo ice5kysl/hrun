@@ -9930,6 +9930,18 @@
 
     const CHANGELOG_ENTRIES = [
       {
+        version: "v2.4.5",
+        date: "2026-12-05",
+        title: { zh: "修复 Linux CI 裸仓库默认分支测试，恢复自动发版与 Homebrew Tap 同步", en: "Fix Linux CI Bare-Repo Test & Restore Automated Release + Homebrew Tap Sync" },
+        summary: {
+          zh: "修复 Ubuntu CI 上 git init --bare 默认 HEAD 指向 master 导致的异步克隆单测失败，并同步带 hrun-bot 引导的 Homebrew Formula。",
+          en: "Fixed TestSyncJobManagerAsyncGitCloneAndProgress on Linux CI runners where bare repos default to master, restoring automated Release & Homebrew tap Formula sync."
+        },
+        changes: [
+          { kind: "fixed", zh: "在异步 Git 同步单测中显式将裸仓库 HEAD 指向 refs/heads/main，兼容默认分支为 master 的 Linux CI 环境，确保多平台发版与 ice5kysl/homebrew-tap 自动同步顺利通过。", en: "Explicitly set bare repo HEAD to refs/heads/main in TestSyncJobManagerAsyncGitCloneAndProgress so Linux CI runners pass and publish 4-platform releases + Homebrew Formula (with hrun-bot caveats) cleanly." }
+        ]
+      },
+      {
         version: "v2.4.4",
         date: "2026-12-05",
         title: { zh: "无头后台 tmux 启动、异步跨机同步、tmux 3.8 稳定性修复与 hrun-bot 生态接入", en: "Headless Background tmux Launch, Async Sync Manager, tmux 3.8 Fixes & hrun-bot Companion" },
