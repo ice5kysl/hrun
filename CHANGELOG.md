@@ -3,6 +3,15 @@
 All notable changes to **HRun** are documented in this file.
 We follow [Semantic Versioning](https://semver.org/) and keep release pacing calm and deliberate.
 
+## [v2.5.1] - 2026-12-06
+
+### Fixed
+- **Reduce TUI Text Flicker in `tmux` (DEC Mode 2026 `:sync`)**: Added `:sync` (synchronized output) to `terminal-features` across `xterm*` (Ghostty / iTerm2 / Kitty), `wezterm*`, and `alacritty*` in both `mouse off` and `mouse on` tmux configs so tmux 3.4+/3.8 coalesces rapid TUI agent redraws into atomic frames.
+- **Prevent Unit Tests from Mutating Live `tmux -L hrun`**: Guarded `ReloadLocalTmuxConfig` and `ReloadRemoteTmuxConfigAsync` during `go test` so running tests never silently flips an active local `tmux -L hrun` server to `mouse on` (which broke native drag+`⌘C` copy and plain `⌘+Click` links).
+- **Deterministic macOS CI for Ghostty Launch Test**: Pinned `TerminalGhostty` explicitly in `TestLaunchInGhosttyLocalAndRemote` so GitHub Actions `macos-latest` runners without `Ghostty.app` installed still pass CI cleanly.
+
+---
+
 ## [v2.5.0] - 2026-12-06
 
 ### Added

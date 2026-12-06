@@ -391,9 +391,9 @@ const (
 set -qs terminal-overrides[0] "xterm*:Tc"
 set -qs terminal-overrides[1] "wezterm*:Tc"
 set -qs terminal-overrides[2] "alacritty*:Tc"
-set -qs terminal-features[0] "xterm*:clipboard:ccolour:cstyle:focus:title:hyperlinks:extkeys:RGB"
-set -qs terminal-features[1] "wezterm*:clipboard:ccolour:cstyle:focus:title:hyperlinks:extkeys:RGB"
-set -qs terminal-features[2] "alacritty*:clipboard:ccolour:cstyle:focus:title:hyperlinks:extkeys:RGB"
+set -qs terminal-features[0] "xterm*:clipboard:ccolour:cstyle:focus:title:hyperlinks:extkeys:sync:RGB"
+set -qs terminal-features[1] "wezterm*:clipboard:ccolour:cstyle:focus:title:hyperlinks:extkeys:sync:RGB"
+set -qs terminal-features[2] "alacritty*:clipboard:ccolour:cstyle:focus:title:hyperlinks:extkeys:sync:RGB"
 set -qg mouse on
 set -qg history-limit 50000
 set -qg status off
@@ -416,9 +416,9 @@ bind-key -T copy-mode-vi WheelDownPane select-pane \; send-keys -X -N 2 scroll-d
 set -qs terminal-overrides[0] "xterm*:Tc:smcup@:rmcup@"
 set -qs terminal-overrides[1] "wezterm*:Tc:smcup@:rmcup@"
 set -qs terminal-overrides[2] "alacritty*:Tc:smcup@:rmcup@"
-set -qs terminal-features[0] "xterm*:clipboard:ccolour:cstyle:focus:title:hyperlinks:extkeys:RGB"
-set -qs terminal-features[1] "wezterm*:clipboard:ccolour:cstyle:focus:title:hyperlinks:extkeys:RGB"
-set -qs terminal-features[2] "alacritty*:clipboard:ccolour:cstyle:focus:title:hyperlinks:extkeys:RGB"
+set -qs terminal-features[0] "xterm*:clipboard:ccolour:cstyle:focus:title:hyperlinks:extkeys:sync:RGB"
+set -qs terminal-features[1] "wezterm*:clipboard:ccolour:cstyle:focus:title:hyperlinks:extkeys:sync:RGB"
+set -qs terminal-features[2] "alacritty*:clipboard:ccolour:cstyle:focus:title:hyperlinks:extkeys:sync:RGB"
 set -qg mouse off
 set -qg history-limit 50000
 set -qg status off
@@ -474,8 +474,13 @@ func hrunLocalTmuxConf(pref string) string {
 	return conf
 }
 
+var skipLiveTmuxReload bool
+
 // ReloadLocalTmuxConfig writes the active local tmux config and reloads any running local tmux -L hrun server.
 func ReloadLocalTmuxConfig(pref string) {
+	if skipLiveTmuxReload {
+		return
+	}
 	tmuxBin := resolveLocalTmuxBin()
 	if tmuxBin == "" {
 		return
@@ -488,6 +493,9 @@ func ReloadLocalTmuxConfig(pref string) {
 // ReloadRemoteTmuxConfigAsync pushes the active tmux config to all configured SSH hosts in the background
 // so already-running remote tmux -L hrun sessions immediately pick up mouse/copy mode changes.
 func ReloadRemoteTmuxConfigAsync(hosts []Host, pref string) {
+	if skipLiveTmuxReload {
+		return
+	}
 	conf := hrunTmuxConf(pref)
 	script := fmt.Sprintf(
 		`PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"; `+

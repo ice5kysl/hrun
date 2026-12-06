@@ -16,6 +16,11 @@ import (
 	"time"
 )
 
+func init() {
+	// Never overwrite or reload the developer's live local/remote tmux -L hrun server during unit tests.
+	skipLiveTmuxReload = true
+}
+
 func newTestStore(t *testing.T, legacyContent string) *Store {
 	t.Helper()
 	dir := t.TempDir()
@@ -276,6 +281,10 @@ func TestLaunchInGhosttyLocalAndRemote(t *testing.T) {
 	t.Setenv("CAPTURE_DIR", captureDir)
 	t.Setenv("HOME", "/Users/test")
 
+	// Explicitly pin Ghostty so CI runners without Ghostty.app installed still test Ghostty's AppleScript path.
+	if err := store.SetDefaultTerminal(TerminalGhostty); err != nil {
+		t.Fatal(err)
+	}
 	// 1. Local launch: should delegate via clean hrun CLI command + Ghostty surface command (no giant inline echo)
 	resp := performAPI(t, app, http.MethodPost, "/api/launch", app.Token(),
 		fmt.Sprintf(`{"projectId":%d,"hostId":%d}`, proj.ID, localHost.ID))
@@ -427,6 +436,7 @@ func TestProxyProfilesAutoDetectAndRemoteCommand(t *testing.T) {
 		!strings.Contains(cmdNone, "alacritty*:Tc") ||
 		!strings.Contains(cmdNone, "clipboard") ||
 		!strings.Contains(cmdNone, "hyperlinks") ||
+		!strings.Contains(cmdNone, ":sync:") ||
 		!strings.Contains(cmdNone, "allow-passthrough on") ||
 		!strings.Contains(cmdNone, "source-file") ||
 		!strings.Contains(cmdNone, "ti@:te@") {
