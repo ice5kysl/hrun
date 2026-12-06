@@ -18,7 +18,7 @@ import (
 )
 
 // Version can be overridden at build time via -ldflags "-X github.com/ice5kysl/hrun/internal/hrun.Version=v2.1.0".
-var Version = "v2.4.6"
+var Version = "v2.5.0"
 
 const (
 	HostKindLocal = "local"
@@ -1783,20 +1783,87 @@ func (s *Store) FindProjectBySlug(slug string) (Project, error) {
 	return Project{}, NewAPIError(http.StatusNotFound, "项目不存在："+slug)
 }
 
+const MaxProjectDepth = 6
+
+func (s *Store) projectSubtreeHeight(projectID int64) int {
+	if projectID <= 0 {
+		return 0
+	}
+	var maxDepth int
+	err := s.db.QueryRow(`
+		WITH RECURSIVE tree(id, depth) AS (
+			SELECT id, 0 FROM projects WHERE id = ?
+			UNION ALL
+			SELECT p.id, t.depth + 1
+			FROM projects p
+			JOIN tree t ON p.parent_id = t.id
+			WHERE t.depth < ?
+		)
+		SELECT COALESCE(MAX(depth), 0) FROM tree
+	`, projectID, MaxProjectDepth+2).Scan(&maxDepth)
+	if err != nil {
+		return 0
+	}
+	return maxDepth
+}
+
+func (s *Store) syncDescendantsGroupTx(tx *sql.Tx, ancestorID int64, groupID *int64) error {
+	_, err := tx.Exec(`
+		WITH RECURSIVE desc_ids(id) AS (
+			SELECT id FROM projects WHERE parent_id = ?
+			UNION ALL
+			SELECT p.id FROM projects p JOIN desc_ids d ON p.parent_id = d.id
+		)
+		UPDATE projects SET group_id = ?, updated_at = CURRENT_TIMESTAMP
+		WHERE id IN (SELECT id FROM desc_ids)
+	`, ancestorID, nullableInt64(groupID))
+	return err
+}
+
 func (s *Store) validateProjectRelations(project *Project, selfID int64) error {
 	if project.ParentID != nil {
 		if *project.ParentID == selfID && selfID > 0 {
 			return NewAPIError(http.StatusBadRequest, "项目不能把自己设为父项目")
 		}
-		parent, err := s.GetProject(*project.ParentID)
-		if err != nil {
-			return NewAPIError(http.StatusBadRequest, "指定的父项目不存在")
+		// Walk up the ancestor chain to prevent cycles, enforce MaxProjectDepth, and inherit root group_id.
+		visited := map[int64]bool{}
+		if selfID > 0 {
+			visited[selfID] = true
 		}
-		if parent.ParentID != nil {
-			return NewAPIError(http.StatusBadRequest, "暂只支持两级父子项目结构")
+		curID := *project.ParentID
+		ancestorDepth := 0
+		var rootGroupID *int64
+		for {
+			if visited[curID] {
+				return NewAPIError(http.StatusBadRequest, "项目不能形成循环父子关系")
+			}
+			visited[curID] = true
+			parent, err := s.GetProject(curID)
+			if err != nil {
+				if ancestorDepth == 0 {
+					return NewAPIError(http.StatusBadRequest, "指定的父项目不存在")
+				}
+				break
+			}
+			ancestorDepth++
+			if ancestorDepth > MaxProjectDepth {
+				return NewAPIError(http.StatusBadRequest, fmt.Sprintf("项目层级最多支持 %d 级", MaxProjectDepth))
+			}
+			rootGroupID = parent.GroupID
+			if parent.ParentID == nil {
+				break
+			}
+			curID = *parent.ParentID
 		}
-		// Subprojects inherit parent group for clean hierarchy.
-		project.GroupID = parent.GroupID
+		subtreeH := 0
+		if selfID > 0 {
+			subtreeH = s.projectSubtreeHeight(selfID)
+		}
+		if ancestorDepth+1+subtreeH > MaxProjectDepth {
+			return NewAPIError(http.StatusBadRequest, fmt.Sprintf("项目层级最多支持 %d 级", MaxProjectDepth))
+		}
+		// Subprojects inherit root ancestor group for clean hierarchy.
+		project.GroupID = rootGroupID
 	}
 	if project.GroupID != nil {
 		var exists int
@@ -1910,13 +1977,6 @@ func (s *Store) UpdateProject(id int64, project Project) (Project, error) {
 	if err := s.validateProjectRelations(&project, id); err != nil {
 		return project, err
 	}
-	// Prevent a project that already has children from becoming a child itself.
-	if project.ParentID != nil {
-		var childCount int
-		if err := s.db.QueryRow("SELECT COUNT(*) FROM projects WHERE parent_id = ?", id).Scan(&childCount); err == nil && childCount > 0 {
-			return project, NewAPIError(http.StatusBadRequest, "该项目下已有子项目，不能再挂到其他项目下")
-		}
-	}
 	tx, err := s.db.Begin()
 	if err != nil {
 		return project, err
@@ -1936,9 +1996,9 @@ func (s *Store) UpdateProject(id int64, project Project) (Project, error) {
 	if err != nil {
 		return project, err
 	}
-	// If top-level project's group changed, sync its children's group_id.
-	if project.ParentID == nil && !equalInt64Ptr(existing.GroupID, project.GroupID) {
-		if _, err := tx.Exec("UPDATE projects SET group_id = ? WHERE parent_id = ?", nullableInt64(project.GroupID), id); err != nil {
+	// If this project's group changed (directly or via reparenting), sync all descendants' group_id recursively.
+	if !equalInt64Ptr(existing.GroupID, project.GroupID) {
+		if err := s.syncDescendantsGroupTx(tx, id, project.GroupID); err != nil {
 			return project, err
 		}
 	}
@@ -2130,11 +2190,59 @@ func (s *Store) UpdateProjectParent(projectID int64, parentID *int64) error {
 	if parentID != nil && *parentID == projectID {
 		return nil
 	}
-	_, err := s.db.Exec(
-		"UPDATE projects SET parent_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
-		parentID, projectID,
-	)
-	return err
+	var inheritedGroupID *int64
+	if parentID != nil {
+		// Prevent cycle & respect MaxProjectDepth.
+		visited := map[int64]bool{projectID: true}
+		curID := *parentID
+		ancestorDepth := 0
+		for {
+			if visited[curID] {
+				return NewAPIError(http.StatusBadRequest, "项目不能形成循环父子关系")
+			}
+			visited[curID] = true
+			parent, err := s.GetProject(curID)
+			if err != nil {
+				return NewAPIError(http.StatusBadRequest, "指定的父项目不存在")
+			}
+			ancestorDepth++
+			if ancestorDepth > MaxProjectDepth {
+				return NewAPIError(http.StatusBadRequest, fmt.Sprintf("项目层级最多支持 %d 级", MaxProjectDepth))
+			}
+			inheritedGroupID = parent.GroupID
+			if parent.ParentID == nil {
+				break
+			}
+			curID = *parent.ParentID
+		}
+		if ancestorDepth+1+s.projectSubtreeHeight(projectID) > MaxProjectDepth {
+			return NewAPIError(http.StatusBadRequest, fmt.Sprintf("项目层级最多支持 %d 级", MaxProjectDepth))
+		}
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if parentID != nil {
+		if _, err := tx.Exec(
+			"UPDATE projects SET parent_id = ?, group_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+			parentID, nullableInt64(inheritedGroupID), projectID,
+		); err != nil {
+			return err
+		}
+		if err := s.syncDescendantsGroupTx(tx, projectID, inheritedGroupID); err != nil {
+			return err
+		}
+	} else {
+		if _, err := tx.Exec(
+			"UPDATE projects SET parent_id = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+			projectID,
+		); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 type DeleteLocationOutcome struct {

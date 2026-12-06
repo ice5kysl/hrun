@@ -1321,13 +1321,34 @@ func validateProjectLocationForDiskDelete(project Project, host Host, loc Projec
 		}
 	}
 
+	// Build parent lookup so any descendant project (child, grandchild, etc.) is recognized as cascade-deleted with project.ID.
+	parentByID := make(map[int64]*int64, len(allProjects))
+	for _, p := range allProjects {
+		parentByID[p.ID] = p.ParentID
+	}
+	isDescendant := func(candidateID, ancestorID int64) bool {
+		seen := map[int64]bool{candidateID: true}
+		cur := parentByID[candidateID]
+		for cur != nil {
+			if *cur == ancestorID {
+				return true
+			}
+			if seen[*cur] {
+				break
+			}
+			seen[*cur] = true
+			cur = parentByID[*cur]
+		}
+		return false
+	}
+
 	// Never delete a directory that is shared with or contains another unrelated project on the same host.
 	for _, other := range allProjects {
 		if other.ID == project.ID {
 			continue
 		}
-		// Direct subprojects are cascade-deleted with their parent project.
-		if other.ParentID != nil && *other.ParentID == project.ID {
+		// Descendant subprojects are cascade-deleted with their ancestor project.
+		if isDescendant(other.ID, project.ID) {
 			continue
 		}
 		for _, oLoc := range other.Locations {

@@ -41,6 +41,7 @@ type ScanItem struct {
 	Key               string                 `json:"key"`
 	Slug              string                 `json:"slug"`
 	Name              string                 `json:"name"`
+	Depth             int                    `json:"depth"`
 	ParentKey         string                 `json:"parentKey"`
 	ParentSlug        string                 `json:"parentSlug"`
 	ParentName        string                 `json:"parentName"`
@@ -155,56 +156,74 @@ func readLocalGitOrigin(dir string) (bool, string) {
 	return true, ""
 }
 
-func scanLocalSubRepos(host Host, topDir, topName, curDir, relPrefix string, remainingDepth int, allowNonGitDirect bool, out *[]DiscoveredDir) {
+func scanLocalSubRepos(host Host, parentPath, parentName string, remainingDepth int, allowNonGitDirect bool, out *[]DiscoveredDir) bool {
 	if remainingDepth <= 0 {
-		return
+		return false
 	}
-	entries, err := os.ReadDir(curDir)
+	entries, err := os.ReadDir(parentPath)
 	if err != nil {
-		return
+		return false
 	}
+	foundAny := false
 	for _, entry := range entries {
 		if !entry.IsDir() || shouldSkipDirName(entry.Name()) {
 			continue
 		}
-		subPath := filepath.Join(curDir, entry.Name())
-		subRelName := entry.Name()
-		if relPrefix != "" {
-			subRelName = relPrefix + "/" + entry.Name()
-		}
+		subPath := filepath.Join(parentPath, entry.Name())
+		subName := entry.Name()
 		subGit, subURL := readLocalGitOrigin(subPath)
 		if subGit {
 			*out = append(*out, DiscoveredDir{
 				HostID:      host.ID,
 				HostName:    host.Name,
+				HostKind:    host.Kind,
 				Path:        subPath,
-				Name:        subRelName,
-				ParentPath:  topDir,
-				ParentName:  topName,
+				Name:        subName,
+				ParentPath:  parentPath,
+				ParentName:  parentName,
 				IsGit:       true,
 				GitURL:      subURL,
 				GitKey:      NormalizeGitURL(subURL),
-				Description: ExtractLocalDescription(subPath, entry.Name()),
+				Description: ExtractLocalDescription(subPath, subName),
 			})
+			foundAny = true
 			continue
 		}
-		if allowNonGitDirect && relPrefix == "" && hasLocalProjectMarker(subPath) {
+		if allowNonGitDirect && hasLocalProjectMarker(subPath) {
 			*out = append(*out, DiscoveredDir{
 				HostID:      host.ID,
 				HostName:    host.Name,
+				HostKind:    host.Kind,
 				Path:        subPath,
-				Name:        subRelName,
-				ParentPath:  topDir,
-				ParentName:  topName,
+				Name:        subName,
+				ParentPath:  parentPath,
+				ParentName:  parentName,
 				IsGit:       false,
-				Description: ExtractLocalDescription(subPath, entry.Name()),
+				Description: ExtractLocalDescription(subPath, subName),
 			})
+			foundAny = true
 			continue
 		}
 		if remainingDepth > 1 {
-			scanLocalSubRepos(host, topDir, topName, subPath, subRelName, remainingDepth-1, false, out)
+			nested := []DiscoveredDir{}
+			if scanLocalSubRepos(host, subPath, subName, remainingDepth-1, false, &nested) {
+				*out = append(*out, DiscoveredDir{
+					HostID:      host.ID,
+					HostName:    host.Name,
+					HostKind:    host.Kind,
+					Path:        subPath,
+					Name:        subName,
+					ParentPath:  parentPath,
+					ParentName:  parentName,
+					IsGit:       false,
+					Description: ExtractLocalDescription(subPath, subName),
+				})
+				*out = append(*out, nested...)
+				foundAny = true
+			}
 		}
 	}
+	return foundAny
 }
 
 func scanLocalRoot(host Host, root string) ([]DiscoveredDir, error) {
@@ -226,6 +245,7 @@ func scanLocalRoot(host Host, root string) ([]DiscoveredDir, error) {
 		results = append(results, DiscoveredDir{
 			HostID:      host.ID,
 			HostName:    host.Name,
+			HostKind:    host.Kind,
 			Path:        dirPath,
 			Name:        entry.Name(),
 			IsGit:       isGit,
@@ -233,9 +253,8 @@ func scanLocalRoot(host Host, root string) ([]DiscoveredDir, error) {
 			GitKey:      NormalizeGitURL(gitURL),
 			Description: ExtractLocalDescription(dirPath, entry.Name()),
 		})
-		// For workspace/container folders without .git (e.g. Yao.energy/{apps,pipelines,hub}/* or Looploop/LoopLoop.one),
-		// descend up to 3 levels to discover nested Git repos and also recognize direct non-Git sub-projects
-		// when the top-level folder itself is a pure container (no project manifest files).
+		// For workspace/container folders without .git (e.g. LLM/LLMPool/* or Yao.energy/{apps,pipelines,hub}/*),
+		// descend up to 3 levels to discover nested Git repos and emit intermediate container folders along the path.
 		// For normal Git repos, only inspect direct .git children.
 		maxSubDepth := 3
 		allowNonGitDirect := false
@@ -244,7 +263,7 @@ func scanLocalRoot(host Host, root string) ([]DiscoveredDir, error) {
 		} else {
 			allowNonGitDirect = !hasLocalProjectMarker(dirPath)
 		}
-		scanLocalSubRepos(host, dirPath, entry.Name(), dirPath, "", maxSubDepth, allowNonGitDirect, &results)
+		scanLocalSubRepos(host, dirPath, entry.Name(), maxSubDepth, allowNonGitDirect, &results)
 	}
 	return results, nil
 }
@@ -301,21 +320,35 @@ for d in "$root"/*; do
     elif [ "$allow_nongit_sub" -eq 1 ] && has_project_marker "$s"; then
       printf 'SUB\t%%s\t%%s\t%%s\t%%s\t\t0\n' "$s" "$sbase" "$d" "$base"
     elif [ "$isgit" -eq 0 ]; then
+      s_emitted=0
       for s2 in "$s"/*; do
         [ -d "$s2" ] || continue
         s2base=$(basename "$s2")
         is_skip_dir "$s2base" && continue
         if [ -e "$s2/.git" ]; then
+          if [ "$s_emitted" -eq 0 ]; then
+            printf 'SUB\t%%s\t%%s\t%%s\t%%s\t\t0\n' "$s" "$sbase" "$d" "$base"
+            s_emitted=1
+          fi
           s2url=$(get_git_url "$s2")
-          printf 'SUB\t%%s\t%%s\t%%s\t%%s\t%%s\t1\n' "$s2" "$sbase/$s2base" "$d" "$base" "$s2url"
+          printf 'SUB\t%%s\t%%s\t%%s\t%%s\t%%s\t1\n' "$s2" "$s2base" "$s" "$sbase" "$s2url"
         else
+          s2_emitted=0
           for s3 in "$s2"/*; do
             [ -d "$s3" ] || continue
             s3base=$(basename "$s3")
             is_skip_dir "$s3base" && continue
             if [ -e "$s3/.git" ]; then
+              if [ "$s_emitted" -eq 0 ]; then
+                printf 'SUB\t%%s\t%%s\t%%s\t%%s\t\t0\n' "$s" "$sbase" "$d" "$base"
+                s_emitted=1
+              fi
+              if [ "$s2_emitted" -eq 0 ]; then
+                printf 'SUB\t%%s\t%%s\t%%s\t%%s\t\t0\n' "$s2" "$s2base" "$s" "$sbase"
+                s2_emitted=1
+              fi
               s3url=$(get_git_url "$s3")
-              printf 'SUB\t%%s\t%%s\t%%s\t%%s\t%%s\t1\n' "$s3" "$sbase/$s2base/$s3base" "$d" "$base" "$s3url"
+              printf 'SUB\t%%s\t%%s\t%%s\t%%s\t%%s\t1\n' "$s3" "$s3base" "$s2" "$s2base" "$s3url"
             fi
           done
         fi
@@ -654,6 +687,7 @@ func BuildScanPlanWithLiveness(existingProjects []Project, discovered []Discover
 		key         string
 		name        string
 		slug        string
+		depth       int
 		parentKey   string
 		parentSlug  string
 		parentName  string
@@ -693,10 +727,13 @@ func BuildScanPlanWithLiveness(existingProjects []Project, discovered []Discover
 	// 1. Cluster TOP directories across machines (by gitKey first, then lowercase name).
 	topClusters := []*cluster{}
 	topByKey := map[string]*cluster{}
-	topByPath := map[string]*cluster{} // hostID|path -> cluster
+	clusterByPath := map[string]*cluster{} // hostID|path -> cluster (all depths)
+	parentKeyByClusterKey := map[string]string{}
 
+	pendingSubs := make([]DiscoveredDir, 0, len(discovered))
 	for _, d := range discovered {
 		if d.ParentPath != "" {
+			pendingSubs = append(pendingSubs, d)
 			continue
 		}
 		key := "top:name:" + strings.ToLower(d.Name)
@@ -714,9 +751,10 @@ func BuildScanPlanWithLiveness(existingProjects []Project, discovered []Discover
 		}
 		if !ok {
 			c = &cluster{
-				key:  key,
-				name: d.Name,
-				slug: SanitizeSlugSegment(d.Name),
+				key:   key,
+				name:  d.Name,
+				slug:  SanitizeSlugSegment(d.Name),
+				depth: 0,
 			}
 			topClusters = append(topClusters, c)
 			topByKey[key] = c
@@ -730,79 +768,89 @@ func BuildScanPlanWithLiveness(existingProjects []Project, discovered []Discover
 			c.description = d.Description
 		}
 		c.locs = append(c.locs, d)
-		topByPath[fmt.Sprintf("%d|%s", d.HostID, d.Path)] = c
+		clusterByPath[fmt.Sprintf("%d|%s", d.HostID, d.Path)] = c
 	}
 
-	// 2. Cluster SUB directories under their parent cluster (by parent+gitKey first, then parent+lowercase name).
+	// 2. Cluster SUB directories at arbitrary depth level-by-level under their immediate parent cluster.
 	subClusters := []*cluster{}
 	subByKey := map[string]*cluster{}
 	hasChildrenByParentKey := map[string]bool{}
 
-	for _, d := range discovered {
-		if d.ParentPath == "" {
-			continue
-		}
-		parentCluster := topByPath[fmt.Sprintf("%d|%s", d.HostID, d.ParentPath)]
-		if parentCluster == nil {
-			continue
-		}
-		hasChildrenByParentKey[parentCluster.key] = true
-		subKey := parentCluster.key + "|name:" + strings.ToLower(d.Name)
-		if d.GitKey != "" {
-			subKey = parentCluster.key + "|git:" + d.GitKey
-		}
-		c, ok := subByKey[subKey]
-		if !ok {
-			nameKey := parentCluster.key + "|name:" + strings.ToLower(d.Name)
-			if existingC, found := subByKey[nameKey]; found {
-				c = existingC
-				ok = true
+	for len(pendingSubs) > 0 {
+		nextPending := make([]DiscoveredDir, 0)
+		progressed := false
+		for _, d := range pendingSubs {
+			parentCluster := clusterByPath[fmt.Sprintf("%d|%s", d.HostID, d.ParentPath)]
+			if parentCluster == nil {
+				nextPending = append(nextPending, d)
+				continue
 			}
-		}
-		if !ok {
-			displayName := d.Name
+			progressed = true
+			hasChildrenByParentKey[parentCluster.key] = true
+			subKey := parentCluster.key + "|name:" + strings.ToLower(d.Name)
 			if d.GitKey != "" {
-				// Prefer the repo name from Git URL when cross-machine folder names differ (e.g., acme vs acme_api),
-				// while preserving intermediate category prefixes (e.g. apps/portal vs hub/portal) to avoid collisions.
-				parts := strings.Split(d.GitKey, "/")
-				if repoName := parts[len(parts)-1]; repoName != "" {
-					if slash := strings.LastIndex(d.Name, "/"); slash >= 0 {
-						prefixDir := d.Name[:slash]
-						lowRepo := strings.ToLower(repoName)
-						lowPref := strings.ToLower(strings.ReplaceAll(prefixDir, "/", "-"))
-						if strings.HasPrefix(lowRepo, lowPref+"-") || strings.HasPrefix(lowRepo, lowPref+"_") {
-							displayName = repoName
-						} else {
-							displayName = prefixDir + "/" + repoName
-						}
-					} else {
-						displayName = repoName
-					}
+				subKey = parentCluster.key + "|git:" + d.GitKey
+			}
+			c, ok := subByKey[subKey]
+			if !ok {
+				nameKey := parentCluster.key + "|name:" + strings.ToLower(d.Name)
+				if existingC, found := subByKey[nameKey]; found {
+					c = existingC
+					ok = true
 				}
 			}
-			c = &cluster{
-				key:        subKey,
-				name:       displayName,
-				slug:       parentCluster.slug + "/" + SanitizeSlugSegment(displayName),
-				parentKey:  parentCluster.key,
-				parentSlug: parentCluster.slug,
-				parentName: parentCluster.name,
+			if !ok {
+				displayName := d.Name
+				if d.GitKey != "" {
+					// Prefer the repo name from Git URL when cross-machine folder names differ (e.g., llmpool vs llmpool_io),
+					// while keeping intermediate prefixes if any were passed directly in d.Name.
+					parts := strings.Split(d.GitKey, "/")
+					if repoName := parts[len(parts)-1]; repoName != "" {
+						if slash := strings.LastIndex(d.Name, "/"); slash >= 0 {
+							prefixDir := d.Name[:slash]
+							lowRepo := strings.ToLower(repoName)
+							lowPref := strings.ToLower(strings.ReplaceAll(prefixDir, "/", "-"))
+							if strings.HasPrefix(lowRepo, lowPref+"-") || strings.HasPrefix(lowRepo, lowPref+"_") {
+								displayName = repoName
+							} else {
+								displayName = prefixDir + "/" + repoName
+							}
+						} else {
+							displayName = repoName
+						}
+					}
+				}
+				c = &cluster{
+					key:        subKey,
+					name:       displayName,
+					slug:       parentCluster.slug + "/" + SanitizeSlugSegment(displayName),
+					depth:      parentCluster.depth + 1,
+					parentKey:  parentCluster.key,
+					parentSlug: parentCluster.slug,
+					parentName: parentCluster.name,
+				}
+				subClusters = append(subClusters, c)
+				subByKey[subKey] = c
+				subByKey[parentCluster.key+"|name:"+strings.ToLower(d.Name)] = c
+				parentKeyByClusterKey[c.key] = parentCluster.key
 			}
-			subClusters = append(subClusters, c)
-			subByKey[subKey] = c
-			subByKey[parentCluster.key+"|name:"+strings.ToLower(d.Name)] = c
+			if c.gitURL == "" && d.GitURL != "" {
+				c.gitURL = d.GitURL
+				c.gitKey = d.GitKey
+			}
+			if c.description == "" && d.Description != "" {
+				c.description = d.Description
+			}
+			c.locs = append(c.locs, d)
+			clusterByPath[fmt.Sprintf("%d|%s", d.HostID, d.Path)] = c
 		}
-		if c.gitURL == "" && d.GitURL != "" {
-			c.gitURL = d.GitURL
-			c.gitKey = d.GitKey
+		if !progressed {
+			break
 		}
-		if c.description == "" && d.Description != "" {
-			c.description = d.Description
-		}
-		c.locs = append(c.locs, d)
+		pendingSubs = nextPending
 	}
 
-	// Match parent clusters to existing projects first so child clusters know existing parent IDs.
+	// Match parent clusters to existing projects first (in DFS pre-order) so child clusters know existing parent IDs.
 	matchedParentID := map[string]int64{}
 	matchedParentSlug := map[string]string{}
 	reconciledMissing := map[string]bool{}
@@ -820,6 +868,17 @@ func BuildScanPlanWithLiveness(existingProjects []Project, discovered []Discover
 			if hostSet[el.HostID] && missingLocs[fmt.Sprintf("%d|%s", el.HostID, el.Path)] {
 				return true
 			}
+		}
+		return false
+	}
+
+	isAncestorMatchedID := func(startClusterKey string, candidatePID int64) bool {
+		cur := startClusterKey
+		for cur != "" {
+			if matchedParentID[cur] == candidatePID {
+				return true
+			}
+			cur = parentKeyByClusterKey[cur]
 		}
 		return false
 	}
@@ -843,13 +902,18 @@ func BuildScanPlanWithLiveness(existingProjects []Project, discovered []Discover
 		}
 		if matched == nil && c.gitKey != "" {
 			if p, ok := existingByGit[c.gitKey]; ok {
-				// Prefer same-hierarchy match; allow cross-hierarchy relocation when the old path on the same host is confirmed missing.
+				// Prefer same-hierarchy match; allow cross-hierarchy relocation when the old path on the same host is confirmed missing
+				// or when an intermediate container folder was just inserted between p and its previous ancestor.
 				if c.parentKey == "" && p.ParentID == nil {
 					cp := p
 					matched = &cp
 				} else if c.parentKey != "" && p.ParentID != nil && matchedParentID[c.parentKey] == *p.ParentID {
 					cp := p
 					matched = &cp
+				} else if c.parentKey != "" && p.ParentID != nil && matchedParentID[c.parentKey] == 0 && isAncestorMatchedID(c.parentKey, *p.ParentID) {
+					cp := p
+					matched = &cp
+					relocateParent = true
 				} else if hasMissingOnSameHost(p, c.locs) {
 					cp := p
 					matched = &cp
@@ -879,11 +943,23 @@ func BuildScanPlanWithLiveness(existingProjects []Project, discovered []Discover
 			matched = nil
 			relocateParent = false
 		}
+		// If a matched sub-project's current parent_id does not match its immediate discovered parent folder
+		// (e.g. upgrading from 2-level to 3-level where an intermediate container like LLM/LLMPool was inserted),
+		// mark it to relocate under the immediate parent!
+		if matched != nil && c.parentKey != "" {
+			expectedPID := matchedParentID[c.parentKey]
+			if expectedPID == 0 {
+				relocateParent = true
+			} else if matched.ParentID == nil || *matched.ParentID != expectedPID {
+				relocateParent = true
+			}
+		}
 
 		item := ScanItem{
 			Key:            c.key,
 			Slug:           c.slug,
 			Name:           c.name,
+			Depth:          c.depth,
 			ParentKey:      c.parentKey,
 			ParentSlug:     c.parentSlug,
 			ParentName:     c.parentName,
@@ -908,10 +984,8 @@ func BuildScanPlanWithLiveness(existingProjects []Project, discovered []Discover
 			item.ExistingProjectID = matched.ID
 			item.Slug = matched.Slug
 			item.Name = matched.Name
-			if c.parentKey == "" {
-				matchedParentID[c.key] = matched.ID
-				matchedParentSlug[c.key] = matched.Slug
-			}
+			matchedParentID[c.key] = matched.ID
+			matchedParentSlug[c.key] = matched.Slug
 			for _, loc := range matched.Locations {
 				lk := fmt.Sprintf("%d|%s", loc.HostID, loc.Path)
 				existingLocSet[lk] = true
@@ -920,6 +994,9 @@ func BuildScanPlanWithLiveness(existingProjects []Project, discovered []Discover
 					missingByHost[loc.HostID] = append(missingByHost[loc.HostID], loc.Path)
 				}
 			}
+		} else {
+			// Record generated slug so newly created intermediate parents propagate their slug to children.
+			matchedParentSlug[c.key] = item.Slug
 		}
 
 		seenLoc := map[string]bool{}
@@ -974,7 +1051,7 @@ func BuildScanPlanWithLiveness(existingProjects []Project, discovered []Discover
 		return item
 	}
 
-	// Sort top clusters alphabetically, then emit each parent followed immediately by its children!
+	// Sort clusters alphabetically at every level and emit in pre-order DFS so every parent precedes its descendants.
 	sort.Slice(topClusters, func(i, j int) bool {
 		return strings.ToLower(topClusters[i].name) < strings.ToLower(topClusters[j].name)
 	})
@@ -989,11 +1066,15 @@ func BuildScanPlanWithLiveness(existingProjects []Project, discovered []Discover
 	}
 
 	items := make([]ScanItem, 0, len(topClusters)+len(subClusters))
-	for _, tc := range topClusters {
-		items = append(items, buildItem(tc))
-		for _, sc := range childrenByParent[tc.key] {
-			items = append(items, buildItem(sc))
+	var emitCluster func(c *cluster)
+	emitCluster = func(c *cluster) {
+		items = append(items, buildItem(c))
+		for _, child := range childrenByParent[c.key] {
+			emitCluster(child)
 		}
+	}
+	for _, tc := range topClusters {
+		emitCluster(tc)
 	}
 
 	// Collect remaining unreconciled missing paths as StaleLocations for explicit user review.
@@ -1063,22 +1144,63 @@ func ApplyScanImport(store *Store, req ImportRequest) (ImportSummary, error) {
 	var summary ImportSummary
 	parentIDByKey := map[string]int64{}
 
-	// Pass 1: top-level items first, then child items.
-	ordered := make([]ScanItem, 0, len(req.Items))
-	for _, item := range req.Items {
-		if item.ParentKey == "" {
-			ordered = append(ordered, item)
+	// Order items topologically (ancestors before descendants) regardless of caller ordering.
+	itemByKey := make(map[string]ScanItem, len(req.Items))
+	for _, it := range req.Items {
+		if it.Key != "" {
+			itemByKey[it.Key] = it
 		}
 	}
-	for _, item := range req.Items {
-		if item.ParentKey != "" {
-			ordered = append(ordered, item)
+	ordered := make([]ScanItem, 0, len(req.Items))
+	added := make([]bool, len(req.Items))
+	addedKey := make(map[string]bool, len(req.Items))
+	for len(ordered) < len(req.Items) {
+		progressed := false
+		for i, it := range req.Items {
+			if added[i] {
+				continue
+			}
+			if it.ParentKey == "" || addedKey[it.ParentKey] || itemByKey[it.ParentKey].Key == "" {
+				ordered = append(ordered, it)
+				added[i] = true
+				if it.Key != "" {
+					addedKey[it.Key] = true
+				}
+				progressed = true
+			}
 		}
+		if !progressed {
+			for i, it := range req.Items {
+				if !added[i] {
+					ordered = append(ordered, it)
+					added[i] = true
+				}
+			}
+			break
+		}
+	}
+
+	resolveParentID := func(item ScanItem) *int64 {
+		if item.ParentKey == "" {
+			return nil
+		}
+		if pid, ok := parentIDByKey[item.ParentKey]; ok && pid > 0 {
+			v := pid
+			return &v
+		}
+		if item.ParentSlug != "" {
+			if p, err := store.FindProjectBySlug(item.ParentSlug); err == nil {
+				v := p.ID
+				parentIDByKey[item.ParentKey] = p.ID
+				return &v
+			}
+		}
+		return nil
 	}
 
 	for _, item := range ordered {
 		if item.Action == "exists" {
-			if item.ParentKey == "" && item.ExistingProjectID > 0 {
+			if item.ExistingProjectID > 0 && item.Key != "" {
 				parentIDByKey[item.Key] = item.ExistingProjectID
 			}
 			continue
@@ -1104,15 +1226,14 @@ func ApplyScanImport(store *Store, req ImportRequest) (ImportSummary, error) {
 					}
 				}
 				if item.RelocateParent {
-					var newParentID *int64
-					if item.ParentKey != "" {
-						if pid := parentIDByKey[item.ParentKey]; pid > 0 {
-							cp := pid
-							newParentID = &cp
+					if item.ParentKey == "" {
+						if err := store.UpdateProjectParent(existing.ID, nil); err == nil {
+							merged = true
 						}
-					}
-					if err := store.UpdateProjectParent(existing.ID, newParentID); err == nil {
-						merged = true
+					} else if newParentID := resolveParentID(item); newParentID != nil && *newParentID != existing.ID {
+						if err := store.UpdateProjectParent(existing.ID, newParentID); err == nil {
+							merged = true
+						}
 					}
 				}
 				if existing.GitURL == "" && item.GitURL != "" {
@@ -1129,27 +1250,15 @@ func ApplyScanImport(store *Store, req ImportRequest) (ImportSummary, error) {
 				if merged {
 					summary.MergedProjects++
 				}
-				if item.ParentKey == "" {
+				if item.Key != "" {
 					parentIDByKey[item.Key] = existing.ID
 				}
 				continue
 			}
 		}
 
-		// Create new project or subproject.
-		var parentID *int64
-		if item.ParentKey != "" {
-			if pid, ok := parentIDByKey[item.ParentKey]; ok && pid > 0 {
-				v := pid
-				parentID = &v
-			} else if item.ParentSlug != "" {
-				if p, err := store.FindProjectBySlug(item.ParentSlug); err == nil && p.ParentID == nil {
-					v := p.ID
-					parentID = &v
-					parentIDByKey[item.ParentKey] = p.ID
-				}
-			}
-		}
+		// Create new project or subproject (at any depth).
+		parentID := resolveParentID(item)
 
 		locs := make([]ProjectLocation, 0, len(item.Locations))
 		for _, loc := range item.Locations {
@@ -1185,7 +1294,7 @@ func ApplyScanImport(store *Store, req ImportRequest) (ImportSummary, error) {
 		}
 		summary.CreatedProjects++
 		summary.AddedLocations += len(created.Locations)
-		if item.ParentKey == "" {
+		if item.Key != "" {
 			parentIDByKey[item.Key] = created.ID
 		}
 	}

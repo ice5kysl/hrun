@@ -127,27 +127,34 @@ func printProjects(snap hrun.WorkspaceSnapshot, tagFilter ...string) {
 		fmt.Printf("%2d) %s%s%s%-26s %-7s %s%s\n", idx, indent, groupTag, metaBadge, p.Slug, p.DefaultHarness, strings.Join(locLabels, " | "), tagSuffix)
 		idx++
 	}
+	var subtreeMatchesTag func(p hrun.Project) bool
+	subtreeMatchesTag = func(p hrun.Project) bool {
+		if hasTag(p) {
+			return true
+		}
+		for _, k := range childrenByParent[p.ID] {
+			if subtreeMatchesTag(k) {
+				return true
+			}
+		}
+		return false
+	}
+	var printTree func(p hrun.Project, depth int)
+	printTree = func(p hrun.Project, depth int) {
+		if wantTag != "" && !subtreeMatchesTag(p) {
+			return
+		}
+		indent := ""
+		if depth > 0 {
+			indent = strings.Repeat("  ", depth) + "└ "
+		}
+		printRow(p, indent)
+		for _, child := range childrenByParent[p.ID] {
+			printTree(child, depth+1)
+		}
+	}
 	for _, p := range topProjects {
-		kids := childrenByParent[p.ID]
-		matchedKids := []hrun.Project{}
-		for _, k := range kids {
-			if hasTag(k) {
-				matchedKids = append(matchedKids, k)
-			}
-		}
-		if !hasTag(p) && len(matchedKids) == 0 {
-			continue
-		}
-		printRow(p, "")
-		if wantTag != "" {
-			for _, child := range matchedKids {
-				printRow(child, "  └ ")
-			}
-		} else {
-			for _, child := range kids {
-				printRow(child, "  └ ")
-			}
-		}
+		printTree(p, 0)
 	}
 }
 
@@ -190,8 +197,12 @@ func runScanCLI(args []string) int {
 	actionable := []hrun.ScanItem{}
 	for _, item := range result.Items {
 		indent := ""
-		if item.ParentKey != "" {
-			indent = "  └ "
+		depth := item.Depth
+		if depth == 0 && item.ParentKey != "" {
+			depth = 1
+		}
+		if depth > 0 {
+			indent = strings.Repeat("  ", depth) + "└ "
 		}
 		locs := make([]string, 0, len(item.Locations))
 		for _, loc := range item.Locations {

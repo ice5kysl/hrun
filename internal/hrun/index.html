@@ -1048,14 +1048,14 @@
     .project-row.is-child {
       background: var(--bg-child-row);
       min-height: 44px;
-      padding-left: 36px;
+      padding-left: calc(16px + var(--tree-depth, 1) * 20px);
     }
     .project-row.is-child:hover { background: var(--bg-hover); }
     .project-row.is-child.selected { background: var(--bg-row-selected); }
     .project-row.is-child::after {
       content: "";
       position: absolute;
-      left: 22px;
+      left: calc(2px + var(--tree-depth, 1) * 20px);
       top: 0;
       bottom: 0;
       width: 1px;
@@ -1953,7 +1953,7 @@
       border-bottom: 1px solid var(--border-subtle);
     }
     .scan-row:last-child { border-bottom: 0; }
-    .scan-row.is-child { padding-left: 38px; background: var(--bg-child-row); }
+    .scan-row.is-child { padding-left: calc(18px + var(--scan-depth, 1) * 20px); background: var(--bg-child-row); }
     .scan-row.is-exists { opacity: 0.55; }
     .scan-row input[type="checkbox"] { accent-color: var(--accent); width: 15px; height: 15px; cursor: pointer; }
     .scan-import-bar {
@@ -6060,7 +6060,7 @@
         const p = projectById(link.id);
         if (p) {
           state.selectedId = p.id;
-          if (p.parentId) state.expandedParents.add(p.parentId);
+          expandAncestors(p.id);
           render();
           openProjectDetail(p, { skipUrlSync: true });
         } else {
@@ -6216,12 +6216,89 @@
       return state.projects.find(p => p.id === id) || null;
     }
 
+    const MAX_PROJECT_DEPTH = 6;
+
     function childrenOf(parentId) {
       return state.projects.filter(p => p.parentId === parentId);
     }
 
     function topLevelProjects() {
       return state.projects.filter(p => !p.parentId);
+    }
+
+    function projectDepth(project) {
+      let depth = 0;
+      const seen = new Set();
+      let cur = project;
+      while (cur && cur.parentId && !seen.has(cur.parentId)) {
+        seen.add(cur.parentId);
+        depth++;
+        cur = projectById(cur.parentId);
+      }
+      return depth;
+    }
+
+    function ancestorsOf(project) {
+      const chain = [];
+      const seen = new Set(project ? [project.id] : []);
+      let cur = project?.parentId ? projectById(project.parentId) : null;
+      while (cur && !seen.has(cur.id)) {
+        seen.add(cur.id);
+        chain.unshift(cur);
+        cur = cur.parentId ? projectById(cur.parentId) : null;
+      }
+      return chain;
+    }
+
+    function expandAncestors(projectId) {
+      const p = projectById(projectId);
+      if (!p) return;
+      for (const anc of ancestorsOf(p)) {
+        state.expandedParents.add(anc.id);
+      }
+    }
+
+    function descendantsOf(projectId) {
+      const out = [];
+      const seen = new Set([projectId]);
+      const visit = pid => {
+        for (const kid of childrenOf(pid)) {
+          if (seen.has(kid.id)) continue;
+          seen.add(kid.id);
+          out.push(kid);
+          visit(kid.id);
+        }
+      };
+      visit(projectId);
+      return out;
+    }
+
+    function subtreeHeight(projectId) {
+      let maxH = 0;
+      const seen = new Set([projectId]);
+      const visit = (pid, h) => {
+        if (h > maxH) maxH = h;
+        for (const kid of childrenOf(pid)) {
+          if (seen.has(kid.id)) continue;
+          seen.add(kid.id);
+          visit(kid.id, h + 1);
+        }
+      };
+      visit(projectId, 0);
+      return maxH;
+    }
+
+    function collectExpandableIds(nodes, out = []) {
+      for (const n of nodes) {
+        if (n.allKidsCount > 0) out.push(n.parent.id);
+        if (n.visibleKids && n.visibleKids.length > 0) collectExpandableIds(n.visibleKids, out);
+      }
+      return out;
+    }
+
+    function nodeHasHost(node, hostId) {
+      if ((node.parent.locations || []).some(l => l.hostId === hostId)) return true;
+      return (node.visibleKids || []).some(child => nodeHasHost(child, hostId));
     }
 
     function countHostProjects(hostId) {
@@ -6597,35 +6674,56 @@
 
     function getVisibleTree() {
       const q = state.query.trim().toLowerCase();
+      const hasSubFilter = Boolean(q || state.filterLiveOnly || state.filterHostIds.size > 0 || state.filterHarnesses.size > 0 || state.filterTags.size > 0 || state.filterPriorities.size > 0 || state.filterStatuses.size > 0);
       const tops = topLevelProjects().filter(p => {
         if (state.filterGroups.size === 0) return true;
         if (!p.groupId) return state.filterGroups.has("ungrouped");
         return state.filterGroups.has(String(p.groupId));
       });
+      const buildNode = (project, depth) => {
+        const allKids = childrenOf(project.id);
+        const builtKids = [];
+        let hasMatchingDesc = false;
+        for (const k of allKids) {
+          const childNode = buildNode(k, depth + 1);
+          if (childNode) {
+            builtKids.push(childNode);
+            if (childNode.selfMatch || childNode.hasMatchingDesc) hasMatchingDesc = true;
+          }
+        }
+        const selfMatch = projectMatchesFilter(project, q);
+        if (!selfMatch && builtKids.length === 0) return null;
+        const forceExpand = hasSubFilter && hasMatchingDesc;
+        const expanded = forceExpand || state.expandedParents.has(project.id);
+        return {
+          parent: project,
+          depth,
+          selfMatch,
+          hasMatchingDesc,
+          allKidsCount: allKids.length,
+          visibleKids: builtKids,
+          expanded
+        };
+      };
       const result = [];
       for (const parent of tops) {
-        const allKids = childrenOf(parent.id);
-        const matchingKids = allKids.filter(c => projectMatchesFilter(c, q));
-        const parentMatch = projectMatchesFilter(parent, q);
-        if (!parentMatch && matchingKids.length === 0) continue;
-        // When filtering/searching, show matching kids; otherwise show all kids if expanded.
-        const hasSubFilter = Boolean(q || state.filterLiveOnly || state.filterHostIds.size > 0 || state.filterHarnesses.size > 0 || state.filterTags.size > 0 || state.filterPriorities.size > 0 || state.filterStatuses.size > 0);
-        const forceExpand = hasSubFilter && matchingKids.length > 0;
-        const expanded = forceExpand || state.expandedParents.has(parent.id);
-        const visibleKids = hasSubFilter ? matchingKids : allKids;
-        result.push({ parent, allKidsCount: allKids.length, visibleKids, expanded });
+        const node = buildNode(parent, 0);
+        if (node) result.push(node);
       }
       return result;
     }
 
     function getFlatVisibleProjects(tree) {
       const list = [];
-      for (const node of tree) {
-        list.push(node.parent);
-        if (node.expanded) {
-          for (const kid of node.visibleKids) list.push(kid);
+      const walk = nodes => {
+        for (const node of nodes) {
+          list.push(node.parent);
+          if (node.expanded && node.visibleKids && node.visibleKids.length > 0) {
+            walk(node.visibleKids);
+          }
         }
-      }
+      };
+      walk(tree);
       return list;
     }
 
@@ -7113,45 +7211,57 @@
         </button>
       `).join("") : `<span style="color:var(--text-quaternary);">${escapeHTML(t("detail.noTags"))}</span>`;
 
-      const relSection = parentObj ? `
+      const depth = projectDepth(project);
+      const ancestors = ancestorsOf(project);
+      const parentSection = ancestors.length > 0 ? `
         <div class="detail-section">
           <div class="detail-section-head"><span>${escapeHTML(t("detail.parentProj"))}</span></div>
           <div class="detail-meta-list">
-            <button class="detail-sub-row" type="button" data-action="detail" data-id="${parentObj.id}">
-              <span style="display:flex;align-items:center;gap:8px;min-width:0;">
-                <span class="h-dot" data-h="${escapeHTML(parentObj.defaultHarness)}"></span>
-                <span style="font-weight:540;color:var(--text-primary);">${escapeHTML(parentObj.name)}</span>
-                <span class="mono" style="font-size:11px;color:var(--text-quaternary);">${escapeHTML(parentObj.slug)}</span>
-              </span>
-              <span style="font-size:12px;color:var(--text-quaternary);">→</span>
-            </button>
+            ${ancestors.map((anc, idx) => `
+              <button class="detail-sub-row" type="button" data-action="detail" data-id="${anc.id}" style="${idx > 0 ? `padding-left:${12 + idx * 14}px;` : ""}">
+                <span style="display:flex;align-items:center;gap:8px;min-width:0;">
+                  ${idx > 0 ? `<span style="color:var(--text-quaternary);font-size:11px;">└</span>` : ""}
+                  <span class="h-dot" data-h="${escapeHTML(anc.defaultHarness)}"></span>
+                  <span style="font-weight:540;color:var(--text-primary);">${escapeHTML(anc.name)}</span>
+                  <span class="mono" style="font-size:11px;color:var(--text-quaternary);">${escapeHTML(anc.slug)}</span>
+                </span>
+                <span style="font-size:12px;color:var(--text-quaternary);">→</span>
+              </button>
+            `).join("")}
           </div>
         </div>
-      ` : (!project.parentId ? `
+      ` : "";
+      const canHaveChildren = depth + 1 < MAX_PROJECT_DEPTH;
+      const childrenSection = (kids.length > 0 || canHaveChildren) ? `
         <div class="detail-section">
           <div class="detail-section-head">
             <span>${escapeHTML(t("detail.subprojects", { count: kids.length }))}</span>
-            <button class="btn btn-ghost btn-xs" type="button" data-action="add-child" data-id="${project.id}">${escapeHTML(t("projects.addChildBtn"))}</button>
+            ${canHaveChildren ? `<button class="btn btn-ghost btn-xs" type="button" data-action="add-child" data-id="${project.id}">${escapeHTML(t("projects.addChildBtn"))}</button>` : ""}
           </div>
           ${kids.length > 0 ? `
             <div class="detail-meta-list">
-              ${kids.map(k => `
-                <button class="detail-sub-row" type="button" data-action="detail" data-id="${k.id}">
-                  <div style="min-width:0;flex:1;">
-                    <div style="display:flex;align-items:center;gap:7px;">
-                      <span class="h-dot" data-h="${escapeHTML(k.defaultHarness)}"></span>
-                      <span style="font-weight:540;color:var(--text-primary);">${escapeHTML(k.name)}</span>
-                      <span class="h-pill" data-h="${escapeHTML(k.defaultHarness)}">${escapeHTML(k.defaultHarness)}</span>
+              ${kids.map(k => {
+                const grandKids = childrenOf(k.id).length;
+                return `
+                  <button class="detail-sub-row" type="button" data-action="detail" data-id="${k.id}">
+                    <div style="min-width:0;flex:1;">
+                      <div style="display:flex;align-items:center;gap:7px;">
+                        <span class="h-dot" data-h="${escapeHTML(k.defaultHarness)}"></span>
+                        <span style="font-weight:540;color:var(--text-primary);">${escapeHTML(k.name)}</span>
+                        <span class="h-pill" data-h="${escapeHTML(k.defaultHarness)}">${escapeHTML(k.defaultHarness)}</span>
+                        ${grandKids > 0 ? `<span class="tag-pill" style="height:18px;font-size:10px;">${escapeHTML(t("projects.subTag", { count: grandKids }))}</span>` : ""}
+                      </div>
+                      ${k.description ? `<div style="font-size:11.5px;color:var(--text-quaternary);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHTML(k.description)}</div>` : ""}
                     </div>
-                    ${k.description ? `<div style="font-size:11.5px;color:var(--text-quaternary);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHTML(k.description)}</div>` : ""}
-                  </div>
-                  <span style="font-size:12px;color:var(--text-quaternary);">→</span>
-                </button>
-              `).join("")}
+                    <span style="font-size:12px;color:var(--text-quaternary);">→</span>
+                  </button>
+                `;
+              }).join("")}
             </div>
           ` : ""}
         </div>
-      ` : "");
+      ` : "";
+      const relSection = parentSection + childrenSection;
 
       const prio = project.priority || 0;
       const st = project.status || "active";
@@ -8101,7 +8211,7 @@
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11.5px;color:var(--text-tertiary);">
           <span class="mono">hrun ${escapeHTML(project.slug)}</span>
           ${gitEl}
-          ${!project.parentId ? `<span class="tag-pill">${escapeHTML(t("projects.subTag", { count: kids.length }))}</span><button class="btn btn-xs btn-ghost" type="button" data-action="add-child" data-id="${project.id}">${escapeHTML(t("projects.addChildBtn"))}</button>` : ""}
+          ${(kids.length > 0 || projectDepth(project) + 1 < MAX_PROJECT_DEPTH) ? `<span class="tag-pill">${escapeHTML(t("projects.subTag", { count: kids.length }))}</span>${projectDepth(project) + 1 < MAX_PROJECT_DEPTH ? `<button class="btn btn-xs btn-ghost" type="button" data-action="add-child" data-id="${project.id}">${escapeHTML(t("projects.addChildBtn"))}</button>` : ""}` : ""}
         </div>
       `;
     }
@@ -8122,9 +8232,21 @@
         state.groups.map(g => `<option value="${g.id}">${escapeHTML(g.name)}</option>`).join("");
 
       const parentSel = document.querySelector("#p-parent");
-      const allowedParents = topLevelProjects().filter(p => p.id !== editId && childrenOf(editId).length === 0);
-      parentSel.innerHTML = `<option value="">${escapeHTML(t("projForm.noParent"))}</option>` +
-        allowedParents.map(p => `<option value="${p.id}">${escapeHTML(p.name)} (${escapeHTML(p.slug)})</option>`).join("");
+      const excludedIds = new Set(editId ? [editId, ...descendantsOf(editId).map(d => d.id)] : []);
+      const selfSubH = editId ? subtreeHeight(editId) : 0;
+      const parentOptions = [];
+      const addParentOptions = (list, depth) => {
+        for (const p of list) {
+          if (excludedIds.has(p.id)) continue;
+          if (depth + 1 + 1 + selfSubH <= MAX_PROJECT_DEPTH) {
+            const prefix = depth > 0 ? `${"\u00A0\u00A0".repeat(depth)}└ ` : "";
+            parentOptions.push(`<option value="${p.id}">${prefix}${escapeHTML(p.name)} (${escapeHTML(p.slug)})</option>`);
+            addParentOptions(childrenOf(p.id), depth + 1);
+          }
+        }
+      };
+      addParentOptions(topLevelProjects(), 0);
+      parentSel.innerHTML = `<option value="">${escapeHTML(t("projForm.noParent"))}</option>` + parentOptions.join("");
 
       const effectiveParentId = project?.parentId || presetParentId || 0;
       parentSel.value = effectiveParentId ? String(effectiveParentId) : "";
@@ -9144,7 +9266,7 @@
        RENDERING
        ============================================================ */
     function renderProjectRow(project, opts = {}) {
-      const { isChild = false, allKidsCount = 0, expanded = false } = opts;
+      const { depth = 0, isChild = depth > 0, allKidsCount = 0, expanded = false } = opts;
       const isSel = state.selectedId === project.id;
       const defLoc = defaultLocationOf(project);
       const gitShort = shortGitLabel(project);
@@ -9159,7 +9281,7 @@
                <span>${escapeHTML(gitShort)}</span>
              </button>`
       ) : "";
-      const childGitCount = (!isChild && allKidsCount > 0) ? childrenOf(project.id).filter(c => c.gitUrl).length : 0;
+      const childGitCount = allKidsCount > 0 ? descendantsOf(project.id).filter(c => c.gitUrl).length : 0;
       const projTags = project.tags || [];
       const rowTagsHTML = projTags.slice(0, 4).map(tg => `
         <button class="row-tag-chip" type="button" data-filter-tag="${escapeHTML(tg)}" title="#${escapeHTML(tg)}">
@@ -9186,13 +9308,11 @@
         `;
       }).join("");
 
-      const chevronHTML = isChild
-        ? ""
-        : (allKidsCount > 0
-          ? `<button class="chevron-btn${expanded ? " expanded" : ""}" type="button" data-toggle-parent="${project.id}" title="${escapeHTML(expanded ? t("projects.collapseSub") : t("projects.expandSub"))}">
-               <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M4.2 2.5 7.8 6 4.2 9.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-             </button>`
-          : `<span class="chevron-spacer"></span>`);
+      const chevronHTML = allKidsCount > 0
+        ? `<button class="chevron-btn${expanded ? " expanded" : ""}" type="button" data-toggle-parent="${project.id}" title="${escapeHTML(expanded ? t("projects.collapseSub") : t("projects.expandSub"))}">
+             <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M4.2 2.5 7.8 6 4.2 9.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+           </button>`
+        : `<span class="chevron-spacer"></span>`;
 
       const prio = project.priority || 0;
       const st = project.status || "active";
@@ -9214,8 +9334,9 @@
         </button>
       `).join("");
 
+      const canAddChild = depth + 1 < MAX_PROJECT_DEPTH;
       return `
-        <div class="project-row${isChild ? " is-child" : ""}${isSel ? " selected" : ""}${statusClass}" data-row-id="${project.id}">
+        <div class="project-row${isChild ? " is-child" : ""}${isSel ? " selected" : ""}${statusClass}" data-row-id="${project.id}"${isChild ? ` style="--tree-depth:${depth};"` : ""}>
           <div class="col-name">
             ${chevronHTML}
             <span class="h-dot" data-h="${escapeHTML(project.defaultHarness)}"></span>
@@ -9243,7 +9364,7 @@
 
           <div class="col-actions">
             <div class="row-secondary">
-              ${!isChild ? `
+              ${canAddChild ? `
                 <button class="btn btn-ghost btn-icon" type="button" data-action="add-child" data-id="${project.id}" title="${escapeHTML(t("projects.addChild"))}">
                   <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
                 </button>` : ""}
@@ -10519,7 +10640,8 @@
       document.querySelector("#apply-scan-import").textContent = t("scan.importCount", { count: state.scanCheckedKeys.size });
 
       const itemsHTML = items.map(item => {
-        const isChild = Boolean(item.parentKey);
+        const scanDepth = item.depth || (item.parentKey ? 1 : 0);
+        const isChild = scanDepth > 0;
         const isExists = item.action === "exists";
         const checked = state.scanCheckedKeys.has(item.key) ? "checked" : "";
         const badge = item.action === "create"
@@ -10544,7 +10666,7 @@
           </div>
         `).join("");
         return `
-          <div class="scan-row${isChild ? " is-child" : ""}${isExists ? " is-exists" : ""}">
+          <div class="scan-row${isChild ? " is-child" : ""}${isExists ? " is-exists" : ""}"${isChild ? ` style="--scan-depth:${scanDepth};"` : ""}>
             <input type="checkbox" data-scan-item-check="${escapeHTML(item.key)}" ${checked} ${isExists ? "disabled" : ""}>
             <div style="min-width:0;">
               <div style="font-weight:550;color:var(--text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
@@ -11787,10 +11909,10 @@
       }
       document.querySelector("#active-chips").innerHTML = chips.join("");
 
-      const parentsWithKids = tree.filter(n => n.allKidsCount > 0);
-      const allExpanded = parentsWithKids.length > 0 && parentsWithKids.every(n => state.expandedParents.has(n.parent.id));
+      const expandableIds = collectExpandableIds(tree);
+      const allExpanded = expandableIds.length > 0 && expandableIds.every(id => state.expandedParents.has(id));
       const expandBtn = document.querySelector("#toggle-expand-all");
-      expandBtn.hidden = parentsWithKids.length === 0;
+      expandBtn.hidden = expandableIds.length === 0;
       expandBtn.textContent = allExpanded ? t("projects.collapseAll") : t("projects.expandAll");
 
       const container = document.querySelector("#projects-container");
@@ -11817,8 +11939,8 @@
       }
 
       const renderNode = node =>
-        renderProjectRow(node.parent, { isChild: false, allKidsCount: node.allKidsCount, expanded: node.expanded }) +
-        (node.expanded ? node.visibleKids.map(k => renderProjectRow(k, { isChild: true })).join("") : "");
+        renderProjectRow(node.parent, { depth: node.depth, allKidsCount: node.allKidsCount, expanded: node.expanded }) +
+        (node.expanded && node.visibleKids && node.visibleKids.length > 0 ? node.visibleKids.map(renderNode).join("") : "");
 
       const renderBuckets = buckets => buckets.map(b => `
         <div class="group-panel">
@@ -11853,10 +11975,7 @@
       } else if (state.groupBy === "host") {
         const buckets = [];
         for (const h of state.hosts) {
-          const items = tree.filter(n =>
-            (n.parent.locations || []).some(l => l.hostId === h.id) ||
-            (n.visibleKids || []).some(k => (k.locations || []).some(l => l.hostId === h.id))
-          );
+          const items = tree.filter(n => nodeHasHost(n, h.id));
           if (items.length === 0) continue;
           const headHTML = `${hostIconSVG(h.kind)}<span>${escapeHTML(h.name)}</span><span class="tag-pill" style="height:18px;font-size:10.5px;">${escapeHTML(h.kind === "local" ? t("common.local") : t("common.ssh"))}</span>`;
           buckets.push({ headHTML, items });
@@ -13086,10 +13205,10 @@
     });
 
     document.querySelector("#toggle-expand-all").addEventListener("click", () => {
-      const tree = getVisibleTree().filter(n => n.allKidsCount > 0);
-      const allExpanded = tree.every(n => state.expandedParents.has(n.parent.id));
-      if (allExpanded) tree.forEach(n => state.expandedParents.delete(n.parent.id));
-      else tree.forEach(n => state.expandedParents.add(n.parent.id));
+      const ids = collectExpandableIds(getVisibleTree());
+      const allExpanded = ids.length > 0 && ids.every(id => state.expandedParents.has(id));
+      if (allExpanded) ids.forEach(id => state.expandedParents.delete(id));
+      else ids.forEach(id => state.expandedParents.add(id));
       render();
     });
 
@@ -13185,7 +13304,10 @@
           method: editId ? "PUT" : "POST",
           body: JSON.stringify(payload)
         });
-        if (parentVal) state.expandedParents.add(parentVal);
+        if (parentVal) {
+          state.expandedParents.add(parentVal);
+          expandAncestors(parentVal);
+        }
         state.selectedId = res.project?.id || editId;
         closeDrawer({ replaceUrl: true });
         await loadWorkspace(true);

@@ -270,15 +270,27 @@ func (s *Store) ComputeAnalytics() (AnalyticsReport, error) {
 	priorityCounts := map[int]int{}
 	gitProviderMap := map[string]int{}
 
-	// Track which parent projects have children with Git URLs so composite workspace folders aren't falsely flagged as missing Git.
+	// Track which ancestor projects have descendants with Git URLs so composite workspace folders aren't falsely flagged as missing Git.
 	parentHasChildGit := map[int64]bool{}
 	parentHasChildren := map[int64]bool{}
 	for _, p := range snap.Projects {
 		projectByID[p.ID] = p
+	}
+	for _, p := range snap.Projects {
 		if p.ParentID != nil {
 			parentHasChildren[*p.ParentID] = true
 			if p.GitURL != "" {
-				parentHasChildGit[*p.ParentID] = true
+				seenAnc := map[int64]bool{p.ID: true}
+				cur := p.ParentID
+				for cur != nil && !seenAnc[*cur] {
+					seenAnc[*cur] = true
+					parentHasChildGit[*cur] = true
+					if anc, ok := projectByID[*cur]; ok {
+						cur = anc.ParentID
+					} else {
+						break
+					}
+				}
 			}
 		}
 	}

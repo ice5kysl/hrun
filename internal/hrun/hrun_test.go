@@ -1101,10 +1101,15 @@ func TestScanNestedWorkspaceRepos(t *testing.T) {
 	wantSlugs := []string{
 		"yao.energy",
 		"yao.energy/docs",
-		"yao.energy/apps-portal",
-		"yao.energy/hub-portal",
-		"yao.energy/pipelines-era5-pipeline",
-		"yao.energy/org-team-deep-svc",
+		"yao.energy/apps",
+		"yao.energy/apps/portal",
+		"yao.energy/hub",
+		"yao.energy/hub/hub-portal",
+		"yao.energy/pipelines",
+		"yao.energy/pipelines/era5-pipeline",
+		"yao.energy/org",
+		"yao.energy/org/team",
+		"yao.energy/org/team/deep-svc",
 		"normalapp",
 	}
 	for _, want := range wantSlugs {
@@ -1112,7 +1117,16 @@ func TestScanNestedWorkspaceRepos(t *testing.T) {
 			t.Fatalf("缺少期望扫描到的项目 %q，实际得到：%+v", want, slugs)
 		}
 	}
-	for _, unexpected := range []string{"yao.energy/scratch", "yao.energy/.tmp-scratch-repo", "normalapp/src-nested-ignored-deep"} {
+	if slugs["yao.energy/apps"].Depth != 1 || slugs["yao.energy/apps"].ParentSlug != "yao.energy" {
+		t.Fatalf("期望 yao.energy/apps 为第 1 级且父级为 yao.energy，实际：%+v", slugs["yao.energy/apps"])
+	}
+	if slugs["yao.energy/apps/portal"].Depth != 2 || slugs["yao.energy/apps/portal"].ParentSlug != "yao.energy/apps" {
+		t.Fatalf("期望 yao.energy/apps/portal 为第 2 级且父级为 yao.energy/apps，实际：%+v", slugs["yao.energy/apps/portal"])
+	}
+	if slugs["yao.energy/org/team/deep-svc"].Depth != 3 || slugs["yao.energy/org/team/deep-svc"].ParentSlug != "yao.energy/org/team" {
+		t.Fatalf("期望 yao.energy/org/team/deep-svc 为第 3 级且父级为 yao.energy/org/team，实际：%+v", slugs["yao.energy/org/team/deep-svc"])
+	}
+	for _, unexpected := range []string{"yao.energy/scratch", "yao.energy/.tmp", "yao.energy/.tmp/scratch-repo", "normalapp/src", "normalapp/src/nested/ignored-deep"} {
 		if _, exists := slugs[unexpected]; exists {
 			t.Fatalf("不应扫描到隐藏或普通 Git 仓深层目录：%s", unexpected)
 		}
@@ -1123,6 +1137,166 @@ func TestScanNestedWorkspaceRepos(t *testing.T) {
 			got = append(got, k)
 		}
 		t.Fatalf("期望扫描出 %d 个项目，实际得到 %d: %v", len(wantSlugs), len(slugs), got)
+	}
+}
+
+func TestMultiLevelHierarchyStoreScanUpgradeAndCycles(t *testing.T) {
+	store := newTestStore(t, "")
+	localHost, err := store.FindHostByQuery("local")
+	if err != nil {
+		t.Fatal(err)
+	}
+	g1, err := store.CreateGroup("AI")
+	if err != nil {
+		t.Fatal(err)
+	}
+	g2, err := store.CreateGroup("Infra")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	root := t.TempDir()
+	mkGit := func(rel, remote string) string {
+		t.Helper()
+		dir := filepath.Join(root, rel)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if out, err := exec.Command("git", "init", dir).CombinedOutput(); err != nil {
+			t.Fatalf("git init %s: %v %s", dir, err, string(out))
+		}
+		if remote != "" {
+			if out, err := exec.Command("git", "-C", dir, "remote", "add", "origin", remote).CombinedOutput(); err != nil {
+				t.Fatalf("git remote add %s: %v %s", dir, err, string(out))
+			}
+		}
+		return dir
+	}
+
+	llmDir := filepath.Join(root, "LLM")
+	llmpoolDir := filepath.Join(llmDir, "LLMPool")
+	clientDir := mkGit("LLM/LLMPool/llmpool_client", "git@example.com:llmpool/llmpool_client.git")
+	ioDir := mkGit("LLM/LLMPool/llmpool_io", "git@example.com:llmpool/llmpool_io.git")
+
+	// Seed a legacy 2-level DB: LLM -> llmpool_client (direct child, skipping LLMPool)
+	llmProj, err := store.CreateProject(Project{
+		Slug:           "llm",
+		Name:           "LLM",
+		GroupID:        &g1.ID,
+		DefaultHarness: "agy",
+		Locations:      []ProjectLocation{{HostID: localHost.ID, Path: llmDir}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	clientLegacy, err := store.CreateProject(Project{
+		Slug:           "llmpool/llmpool_client",
+		Name:           "llmpool_client",
+		ParentID:       &llmProj.ID,
+		GitURL:         "git@example.com:llmpool/llmpool_client.git",
+		Priority:       5,
+		DefaultHarness: "agy",
+		Locations:      []ProjectLocation{{HostID: localHost.ID, Path: clientDir}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Update local host scan root and run full scan + import (only actionable items, matching CLI).
+	localHost.ScanRoots = []string{root}
+	if _, err := store.UpdateHost(localHost.ID, localHost); err != nil {
+		t.Fatal(err)
+	}
+	scanRes, err := ScanHosts(context.Background(), store, []int64{localHost.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	actionable := []ScanItem{}
+	for _, it := range scanRes.Items {
+		if it.Action != "exists" {
+			actionable = append(actionable, it)
+		}
+	}
+	if _, err := ApplyScanImport(store, ImportRequest{Items: actionable}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Verify intermediate LLMPool was created under LLM and inherits group g1.
+	llmpoolProj, err := store.FindProjectBySlug("llm/llmpool")
+	if err != nil {
+		t.Fatalf("期望自动创建中间层 llm/llmpool：%v", err)
+	}
+	if llmpoolProj.ParentID == nil || *llmpoolProj.ParentID != llmProj.ID {
+		t.Fatalf("期望 llm/llmpool 父级为 llm(%d)，实际 %v", llmProj.ID, llmpoolProj.ParentID)
+	}
+	if llmpoolProj.GroupID == nil || *llmpoolProj.GroupID != g1.ID {
+		t.Fatalf("期望 llm/llmpool 继承分组 %d，实际 %v", g1.ID, llmpoolProj.GroupID)
+	}
+	if len(llmpoolProj.Locations) != 1 || llmpoolProj.Locations[0].Path != llmpoolDir {
+		t.Fatalf("期望 llm/llmpool 路径为 %s，实际 %+v", llmpoolDir, llmpoolProj.Locations)
+	}
+
+	// Verify existing llmpool_client kept its ID & Priority and was reparented under llm/llmpool!
+	clientAfter, err := store.GetProject(clientLegacy.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if clientAfter.Priority != 5 || clientAfter.ParentID == nil || *clientAfter.ParentID != llmpoolProj.ID {
+		t.Fatalf("期望 llmpool_client 保留星级并挂到 llm/llmpool(%d) 下，实际 prio=%d parent=%v", llmpoolProj.ID, clientAfter.Priority, clientAfter.ParentID)
+	}
+
+	// Verify newly discovered llmpool_io is created at depth 2 under llm/llmpool.
+	ioProj, err := store.FindProjectBySlug("llm/llmpool/llmpool_io")
+	if err != nil {
+		t.Fatalf("期望自动创建 llm/llmpool/llmpool_io：%v", err)
+	}
+	if ioProj.ParentID == nil || *ioProj.ParentID != llmpoolProj.ID || len(ioProj.Locations) != 1 || ioProj.Locations[0].Path != ioDir {
+		t.Fatalf("llm/llmpool/llmpool_io 属性异常：%+v", ioProj)
+	}
+
+	// Second scan should be completely clean (0 actionable items).
+	scanRes2, err := ScanHosts(context.Background(), store, []int64{localHost.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, it := range scanRes2.Items {
+		if it.Action != "exists" {
+			t.Fatalf("第二次扫描期望全部为 exists，实际 %s action=%s relocateParent=%v", it.Slug, it.Action, it.RelocateParent)
+		}
+	}
+
+	// Changing top-level LLM's group to g2 should propagate recursively to LLMPool AND grandchildren.
+	llmProj.GroupID = &g2.ID
+	if _, err := store.UpdateProject(llmProj.ID, llmProj); err != nil {
+		t.Fatal(err)
+	}
+	for _, pid := range []int64{llmpoolProj.ID, clientAfter.ID, ioProj.ID} {
+		p, err := store.GetProject(pid)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if p.GroupID == nil || *p.GroupID != g2.ID {
+			t.Fatalf("期望后代 %s 递归同步到分组 %d，实际 %v", p.Slug, g2.ID, p.GroupID)
+		}
+	}
+
+	// Cycle detection: LLM cannot become a child of its grandchild llmpool_client!
+	llmCycle := llmProj
+	llmCycle.ParentID = &clientAfter.ID
+	if _, err := store.UpdateProject(llmProj.ID, llmCycle); err == nil {
+		t.Fatalf("期望拒绝循环父子关系，但更新成功了")
+	}
+
+	// Moving a subtree (LLMPool with children) to top-level and back under LLM must succeed.
+	llmpoolTop := llmpoolProj
+	llmpoolTop.ParentID = nil
+	if _, err := store.UpdateProject(llmpoolProj.ID, llmpoolTop); err != nil {
+		t.Fatalf("带子项目的节点升为顶级应成功：%v", err)
+	}
+	llmpoolBack := llmpoolTop
+	llmpoolBack.ParentID = &llmProj.ID
+	if _, err := store.UpdateProject(llmpoolProj.ID, llmpoolBack); err != nil {
+		t.Fatalf("带子项目的子树挂回父项目下应成功：%v", err)
 	}
 }
 

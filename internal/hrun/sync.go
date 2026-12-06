@@ -916,8 +916,28 @@ func propagateSyncedChildLocations(store *Store, parentID int64, srcHost Host, s
 	}
 	targetBaseTrim := strings.TrimRight(targetParentPath, "/")
 
+	parentByID := make(map[int64]*int64, len(allProjects))
 	for _, p := range allProjects {
-		if p.ParentID == nil || *p.ParentID != parentID {
+		parentByID[p.ID] = p.ParentID
+	}
+	isDescendant := func(candidateID, ancestorID int64) bool {
+		seen := map[int64]bool{candidateID: true}
+		cur := parentByID[candidateID]
+		for cur != nil {
+			if *cur == ancestorID {
+				return true
+			}
+			if seen[*cur] {
+				break
+			}
+			seen[*cur] = true
+			cur = parentByID[*cur]
+		}
+		return false
+	}
+
+	for _, p := range allProjects {
+		if !isDescendant(p.ID, parentID) {
 			continue
 		}
 		// Find the child's source location under srcParentPath on srcHost.

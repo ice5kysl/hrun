@@ -3,6 +3,16 @@
 All notable changes to **HRun** are documented in this file.
 We follow [Semantic Versioning](https://semver.org/) and keep release pacing calm and deliberate.
 
+## [v2.5.0] - 2026-12-06
+
+### Added
+- **Multi-Level Project Hierarchy (Up to 6 Levels)**: Removed the previous 2-level parent/child limit in favor of full multi-level trees with cycle detection, recursive group inheritance (`WITH RECURSIVE`), subtree reparenting, recursive descendant propagation for rsync pulls & disk-delete safety checks, and recursive ancestor-aware analytics.
+- **Intermediate Container Auto-Discovery in Scanner**: Local and remote SSH directory scanners now automatically emit intermediate non-Git workspace containers along the path to nested Git repositories (e.g. `LLM` → `LLMPool` → `llmpool_client` / `llmpool_io`, `Yao.energy` → `apps` → `portal`, `Lab` → `Rencai` → `Matou`) while ignoring empty plain directories, so you can launch SSH/Harness sessions directly at any intermediate level.
+- **Seamless Legacy 2-Level Upgrade**: Running `hrun scan --import` automatically inserts intermediate container nodes and reparents existing subprojects underneath them in topological order while preserving their IDs, priorities, tags, and default hosts.
+- **Recursive Tree UI & CLI**: Updated `hrun -l`, `hrun scan`, and the Web UI (`index.html`) with multi-level indentation, per-level expand/collapse, ancestor breadcrumbs alongside subprojects in the detail drawer, and indented multi-level parent selection in the project editor.
+
+---
+
 ## [v2.4.6] - 2026-12-05
 
 ### Improved

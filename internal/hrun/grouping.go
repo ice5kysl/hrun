@@ -224,6 +224,19 @@ func (s *Store) SuggestProjectGroups(strategy string, onlyUngrouped bool) (Group
 			topProjects = append(topProjects, p)
 		}
 	}
+	var collectDescendants func(pid int64) []Project
+	collectDescendants = func(pid int64) []Project {
+		direct := childrenByParent[pid]
+		if len(direct) == 0 {
+			return nil
+		}
+		out := make([]Project, 0, len(direct))
+		for _, c := range direct {
+			out = append(out, c)
+			out = append(out, collectDescendants(c.ID)...)
+		}
+		return out
+	}
 
 	bucketCounts := map[string]int{}
 	suggestions := []GroupSuggestion{}
@@ -232,14 +245,15 @@ func (s *Store) SuggestProjectGroups(strategy string, onlyUngrouped bool) (Group
 		if onlyUngrouped && p.GroupID != nil {
 			continue
 		}
+		descendants := collectDescendants(p.ID)
 		var groupName, reason string
 		switch strategy {
 		case GroupStrategyRoot:
 			groupName, reason = classifyProjectByRoot(p, hostByID)
 		case GroupStrategyGit:
-			groupName, reason = classifyProjectByGit(p, childrenByParent[p.ID])
+			groupName, reason = classifyProjectByGit(p, descendants)
 		default:
-			groupName, reason = classifyProjectSmart(p, childrenByParent[p.ID], hostByID)
+			groupName, reason = classifyProjectSmart(p, descendants, hostByID)
 		}
 		curName := ""
 		if p.GroupID != nil {
@@ -334,8 +348,16 @@ func (s *Store) ApplyProjectGroups(assignments []GroupAssignment) (GroupApplySum
 		}
 		if affected, _ := res.RowsAffected(); affected > 0 {
 			summary.UpdatedProjects++
-			// Keep children in sync with parent group.
-			if _, err := tx.Exec("UPDATE projects SET group_id = ?, updated_at = CURRENT_TIMESTAMP WHERE parent_id = ?", targetGroupID, a.ProjectID); err != nil {
+			// Keep all descendants in sync with parent group.
+			if _, err := tx.Exec(`
+				WITH RECURSIVE desc_ids(id) AS (
+					SELECT id FROM projects WHERE parent_id = ?
+					UNION ALL
+					SELECT p.id FROM projects p JOIN desc_ids d ON p.parent_id = d.id
+				)
+				UPDATE projects SET group_id = ?, updated_at = CURRENT_TIMESTAMP
+				WHERE id IN (SELECT id FROM desc_ids)
+			`, a.ProjectID, targetGroupID); err != nil {
 				return summary, err
 			}
 		}
