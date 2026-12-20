@@ -129,7 +129,7 @@ type AdvisorHostCommand struct {
 }
 
 type WorkspaceRecommendation struct {
-	Code         string               `json:"code"`     // "icloud_protected" | "single_host_no_git" | "fragmented_roots" | "duplicate_host_paths" | "unorganized_assets" | "deprecated_cleanup"
+	Code         string               `json:"code"`     // "icloud_protected" | "single_host_no_git" | "cross_host_path_drift" | "fragmented_roots" | "duplicate_host_paths" | "unorganized_assets" | "deprecated_cleanup"
 	Severity     string               `json:"severity"` // "high" | "medium" | "low"
 	Count        int                  `json:"count"`
 	Summary      string               `json:"summary,omitempty"`
@@ -858,6 +858,102 @@ func computeWorkspaceRecommendations(
 			HostCounts: hCounts,
 			Items:      sampleAcrossHosts(orphanItemsByHost, hCounts, 12),
 		})
+	}
+
+	// 2b. Medium: Cross-host directory structure drift (relative paths under each host's standardRoot diverge)
+	if len(snap.Hosts) >= 2 {
+		projectByID := make(map[int64]Project, len(snap.Projects))
+		allLocs := make([]ProjectLocation, 0, len(snap.Projects)*2)
+		for _, p := range snap.Projects {
+			projectByID[p.ID] = p
+			allLocs = append(allLocs, p.Locations...)
+		}
+		stdRootByHost := map[int64]string{}
+		for _, h := range snap.Hosts {
+			root, _ := resolveHostRootForAlign(h, "", allLocs)
+			stdRootByHost[h.ID] = root
+		}
+
+		driftTotal := 0
+		driftCountByHost := map[int64]int{}
+		driftItems := []ProjectAuditItem{}
+		for _, p := range snap.Projects {
+			if p.Status == ProjectStatusDeprecated {
+				continue
+			}
+			locsByHost := map[int64][]ProjectLocation{}
+			for _, loc := range p.Locations {
+				locsByHost[loc.HostID] = append(locsByHost[loc.HostID], loc)
+			}
+			if len(locsByHost) < 2 {
+				continue
+			}
+			firstRel := ""
+			hasFirst := false
+			drifted := false
+			hostNames := make([]string, 0, len(locsByHost))
+			hostIDs := make([]int64, 0, len(locsByHost))
+			for hid, locs := range locsByHost {
+				h := hostByID[hid]
+				hostNames = append(hostNames, h.Name)
+				hostIDs = append(hostIDs, hid)
+				rel, inStd := extractRelativeForHost(locs[0].Path, h, stdRootByHost[hid], p, projectByID)
+				if !inStd {
+					drifted = true
+				}
+				if !hasFirst {
+					firstRel = rel
+					hasFirst = true
+				} else if rel != firstRel {
+					drifted = true
+				}
+			}
+			if drifted {
+				driftTotal++
+				for _, hid := range hostIDs {
+					driftCountByHost[hid]++
+				}
+				sort.Strings(hostNames)
+				driftItems = append(driftItems, ProjectAuditItem{
+					ID:        p.ID,
+					Slug:      p.Slug,
+					Name:      p.Name,
+					IsSub:     p.ParentID != nil,
+					Priority:  p.Priority,
+					Status:    p.Status,
+					HostNames: hostNames,
+					GitURL:    p.GitURL,
+				})
+			}
+		}
+		if driftTotal > 0 {
+			sort.Slice(driftItems, func(i, j int) bool {
+				if driftItems[i].IsSub != driftItems[j].IsSub {
+					return !driftItems[i].IsSub
+				}
+				if driftItems[i].Priority != driftItems[j].Priority {
+					return driftItems[i].Priority > driftItems[j].Priority
+				}
+				return strings.ToLower(driftItems[i].Name) < strings.ToLower(driftItems[j].Name)
+			})
+			if len(driftItems) > 12 {
+				driftItems = driftItems[:12]
+			}
+			hCounts := buildHostCounts(driftCountByHost)
+			rootParts := make([]string, 0, len(hCounts))
+			for _, hc := range hCounts {
+				h := hostByID[hc.HostID]
+				rootParts = append(rootParts, fmt.Sprintf("%s: %s", h.Name, h.PreferredStandardRoot()))
+			}
+			recs = append(recs, WorkspaceRecommendation{
+				Code:       "cross_host_path_drift",
+				Severity:   "medium",
+				Count:      driftTotal,
+				Summary:    strings.Join(rootParts, "  ↔  "),
+				HostCounts: hCounts,
+				Items:      driftItems,
+			})
+		}
 	}
 
 	// 3. Medium: Fragmented top-level code roots on the same host (>= 3 distinct parent folders)

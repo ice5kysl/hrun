@@ -20,7 +20,9 @@ func usage() {
   hrun [-H 端] [-a Harness] <项目别名>             连接项目（可用 别名@端 指定机器）
   hrun [-H 端] [-a Harness] <绝对路径>             直接连接指定目录（-H local 本机直启）
   hrun web [--port 端口] [--no-browser]            打开本机 Web 管理工作台
+  hrun mcp [--read-only]                           启动 MCP Server（stdio，供 vme.bot / AI 客户端接入）
   hrun scan [--import] [--host 端名]               扫描本机与远端目录并可选导入
+  hrun align [--from 基准端] [--to 目标端] [--apply] 对比并安全对齐跨机目录结构
   hrun group [--strategy smart|root|git] [--apply] 智能建议并一键应用项目分组
   hrun tag [--auto] [--apply] | <slug> <t1,t2>     查看、管理或自动识别项目标签
   hrun enrich [--all]                              从本机/远端 README 自动提取项目简介
@@ -599,8 +601,12 @@ func main() {
 		switch args[0] {
 		case "web":
 			os.Exit(hrun.RunWeb(args[1:]))
+		case "mcp":
+			os.Exit(runMCPCLI(args[1:]))
 		case "scan":
 			os.Exit(runScanCLI(args[1:]))
+		case "align":
+			os.Exit(runAlignCLI(args[1:]))
 		case "group":
 			os.Exit(runGroupCLI(args[1:]))
 		case "tag":
@@ -894,4 +900,187 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+}
+
+func runAlignCLI(args []string) int {
+	fs := flag.NewFlagSet("align", flag.ContinueOnError)
+	fromQuery := fs.String("from", "", "基准主机名或 SSH 地址（默认：本机）")
+	toQuery := fs.String("to", "", "目标主机名或 SSH 地址（默认：首个远端 SSH 主机）")
+	refRoot := fs.String("ref-root", "", "临时覆盖基准主机标准代码根目录")
+	targetRoot := fs.String("target-root", "", "临时覆盖目标主机标准代码根目录")
+	apply := fs.Bool("apply", false, "实际执行可对齐项的目录移动并更新数据库")
+	noLive := fs.Bool("no-live", false, "跳过远端磁盘与活跃会话预检（仅静态比对）")
+	forceActive := fs.Bool("force-active", false, "允许移动含活跃会话的目录（需配合 --apply）")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+
+	store, err := openDefaultStore()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	defer store.Close()
+
+	hosts, err := store.ListHosts()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	if len(hosts) < 2 {
+		fmt.Fprintln(os.Stderr, "至少需要配置 2 台主机才能进行跨机目录对齐。")
+		return 1
+	}
+
+	var refHost, targetHost hrun.Host
+	if strings.TrimSpace(*fromQuery) != "" {
+		refHost, err = store.FindHostByQuery(*fromQuery)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "未找到基准主机 %q: %v\n", *fromQuery, err)
+			return 1
+		}
+	} else {
+		refHost = hosts[0]
+		for _, h := range hosts {
+			if h.Kind == hrun.HostKindLocal {
+				refHost = h
+				break
+			}
+		}
+	}
+
+	if strings.TrimSpace(*toQuery) != "" {
+		targetHost, err = store.FindHostByQuery(*toQuery)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "未找到目标主机 %q: %v\n", *toQuery, err)
+			return 1
+		}
+	} else {
+		for _, h := range hosts {
+			if h.ID != refHost.ID {
+				targetHost = h
+				break
+			}
+		}
+	}
+
+	plan, err := hrun.BuildAlignPlan(context.Background(), store, hrun.AlignPlanRequest{
+		RefHostID:          refHost.ID,
+		TargetHostID:       targetHost.ID,
+		RefRootOverride:    strings.TrimSpace(*refRoot),
+		TargetRootOverride: strings.TrimSpace(*targetRoot),
+		CheckLive:          !*noLive,
+	})
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+
+	fmt.Printf("跨机目录对齐计划\n")
+	fmt.Printf("  基准主机: %s (%s)\n", plan.RefHost.HostName, plan.RefHost.StandardRoot)
+	fmt.Printf("  目标主机: %s (%s)\n", plan.TargetHost.HostName, plan.TargetHost.StandardRoot)
+	if plan.DiskCheckError != "" {
+		fmt.Printf("  预检警告: %s\n", plan.DiskCheckError)
+	}
+	fmt.Printf("  统计: 可对齐 %d · 活跃会话警告 %d · 冲突/跳过 %d · 已一致 %d · 仅%s %d · 仅%s %d\n\n",
+		plan.ReadyCount, plan.WarningCount, plan.BlockedCount, plan.AlignedCount,
+		plan.RefHost.HostName, plan.RefOnlyCount, plan.TargetHost.HostName, plan.TargetOnlyCount)
+
+	if len(plan.Items) == 0 {
+		if plan.AlignedCount > 0 {
+			fmt.Printf("✓ 两台主机的 %d 个共同项目目录结构已完全一致。\n", plan.AlignedCount)
+		} else {
+			fmt.Println("两台主机之间暂无共同项目。")
+		}
+		return 0
+	}
+
+	var execItems []hrun.AlignExecuteItemRequest
+	for i, it := range plan.Items {
+		fmt.Printf("[%d] %-24s  状态: %s", i+1, it.ProjectName, it.Status)
+		if it.CaseOnlyRename {
+			fmt.Print(" (仅大小写重命名)")
+		}
+		fmt.Println()
+		fmt.Printf("    基准: %s  (相对: %s)\n", it.RefPath, it.RefRelPath)
+		fmt.Printf("    迁移: %s -> %s\n", it.FromPath, it.ToPath)
+		if len(it.CoveredChildren) > 0 {
+			names := make([]string, 0, len(it.CoveredChildren))
+			for _, ch := range it.CoveredChildren {
+				names = append(names, ch.ProjectName)
+			}
+			fmt.Printf("    同步子项目 (%d): %s\n", len(names), strings.Join(names, ", "))
+		}
+		if it.StatusReason != "" {
+			fmt.Printf("    说明: %s\n", it.StatusReason)
+		}
+		if it.Status == hrun.AlignStatusReady || (*forceActive && it.Status == hrun.AlignStatusActiveSession) {
+			execItems = append(execItems, hrun.AlignExecuteItemRequest{
+				ProjectID:      it.ProjectID,
+				LocationID:     it.LocationID,
+				FromPath:       it.FromPath,
+				ToPath:         it.ToPath,
+				CaseOnlyRename: it.CaseOnlyRename,
+			})
+		}
+	}
+
+	if !*apply {
+		fmt.Printf("\n当前为预览模式（未修改磁盘）。如需执行上述 %d 项可对齐移动，请追加 --apply。\n", len(execItems))
+		return 0
+	}
+	if len(execItems) == 0 {
+		fmt.Println("\n没有可自动执行的对齐项。")
+		return 0
+	}
+
+	res, err := hrun.ExecuteAlignPlan(context.Background(), store, hrun.AlignExecuteRequest{
+		RefHostID:    refHost.ID,
+		TargetHostID: targetHost.ID,
+		ForceActive:  *forceActive,
+		Items:        execItems,
+	})
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	fmt.Printf("\n执行完成：成功 %d · 失败 %d · 更新数据库路径 %d 条\n", res.Succeeded, res.Failed, res.UpdatedLocations)
+	for _, r := range res.Results {
+		if r.OK {
+			fmt.Printf("  ✓ %s -> %s (更新 %d 条路径)\n", r.ProjectName, r.ToPath, r.UpdatedLocations)
+		} else {
+			fmt.Printf("  ✕ %s: %s\n", r.ProjectName, r.Error)
+		}
+	}
+	if res.Failed > 0 {
+		return 1
+	}
+	return 0
+}
+
+func runMCPCLI(args []string) int {
+	fs := flag.NewFlagSet("mcp", flag.ContinueOnError)
+	readOnly := fs.Bool("read-only", false, "仅暴露只读查询类 MCP 工具，禁止修改文件、目录或会话")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	store, err := openDefaultStore()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	defer store.Close()
+
+	exe, _ := os.Executable()
+	srv := hrun.NewMCPServer(hrun.MCPServerOptions{
+		Store:    store,
+		HRunBin:  exe,
+		ReadOnly: *readOnly,
+	})
+	defer srv.Close()
+	if err := srv.ServeStdio(context.Background(), os.Stdin, os.Stdout); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	return 0
 }

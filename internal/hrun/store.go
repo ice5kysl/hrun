@@ -2186,6 +2186,115 @@ func (s *Store) RelocateProjectLocation(projectID, hostID int64, oldPath, newPat
 	return false, nil
 }
 
+// RelocateDirectoryTree updates every project_locations entry on hostID whose path equals oldRoot
+// or sits strictly underneath oldRoot/ to the corresponding path under newRoot, in a single transaction.
+// It handles both exact prefixes and ~/ vs /Users/<user>/ home-normalized equivalents, and deduplicates
+// if a project already has the destination path recorded on hostID.
+func (s *Store) RelocateDirectoryTree(hostID int64, oldRoot, newRoot string) (int, error) {
+	oldRoot = strings.TrimSpace(oldRoot)
+	newRoot = strings.TrimSpace(newRoot)
+	if oldRoot != "/" {
+		oldRoot = strings.TrimRight(oldRoot, "/")
+	}
+	if newRoot != "/" {
+		newRoot = strings.TrimRight(newRoot, "/")
+	}
+	if hostID <= 0 || oldRoot == "" || newRoot == "" || oldRoot == newRoot {
+		return 0, nil
+	}
+	if !strings.HasPrefix(newRoot, "/") && !strings.HasPrefix(newRoot, "~/") {
+		return 0, NewAPIError(http.StatusBadRequest, "目标路径必须以 / 或 ~/ 开头")
+	}
+
+	normOld := normalizeHomeComparablePath(oldRoot)
+
+	tx, err := s.db.Begin()
+	if err != nil {
+		return 0, err
+	}
+	defer func() {
+		if tx != nil {
+			_ = tx.Rollback()
+		}
+	}()
+
+	rows, err := tx.Query(
+		"SELECT id, project_id, path FROM project_locations WHERE host_id = ?",
+		hostID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	type locRow struct {
+		id        int64
+		projectID int64
+		path      string
+	}
+	var candidates []locRow
+	for rows.Next() {
+		var r locRow
+		if err := rows.Scan(&r.id, &r.projectID, &r.path); err != nil {
+			_ = rows.Close()
+			return 0, err
+		}
+		candidates = append(candidates, r)
+	}
+	_ = rows.Close()
+
+	updated := 0
+	touchedProjects := map[int64]bool{}
+	for _, r := range candidates {
+		cleanP := strings.TrimSpace(r.path)
+		if cleanP != "/" {
+			cleanP = strings.TrimRight(cleanP, "/")
+		}
+		normP := normalizeHomeComparablePath(cleanP)
+
+		var targetPath string
+		switch {
+		case cleanP == oldRoot || (normOld != "" && normP == normOld):
+			targetPath = newRoot
+		case strings.HasPrefix(cleanP, oldRoot+"/"):
+			targetPath = newRoot + cleanP[len(oldRoot):]
+		case normOld != "" && strings.HasPrefix(normP, normOld+"/"):
+			targetPath = newRoot + normP[len(normOld):]
+		default:
+			continue
+		}
+		if targetPath == cleanP {
+			continue
+		}
+
+		// Deduplicate if (project_id, host_id, targetPath) already exists.
+		var dupID int64
+		err := tx.QueryRow(
+			"SELECT id FROM project_locations WHERE project_id = ? AND host_id = ? AND path = ? AND id != ?",
+			r.projectID, hostID, targetPath, r.id,
+		).Scan(&dupID)
+		if err == nil && dupID > 0 {
+			if _, err := tx.Exec("DELETE FROM project_locations WHERE id = ?", r.id); err != nil {
+				return 0, err
+			}
+		} else {
+			if _, err := tx.Exec("UPDATE project_locations SET path = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?", targetPath, r.id); err != nil {
+				return 0, err
+			}
+		}
+		updated++
+		touchedProjects[r.projectID] = true
+	}
+
+	for pid := range touchedProjects {
+		_, _ = tx.Exec("UPDATE projects SET updated_at = CURRENT_TIMESTAMP WHERE id = ?", pid)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	tx = nil
+	return updated, nil
+}
+
 func (s *Store) UpdateProjectParent(projectID int64, parentID *int64) error {
 	if parentID != nil && *parentID == projectID {
 		return nil

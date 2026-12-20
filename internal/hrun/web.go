@@ -33,6 +33,9 @@ type WebApp struct {
 	runtimeFile string
 	shutdown    func()
 	syncJobs    *SyncJobManager
+	mcpServer   *MCPServer
+	notifier    *SessionNotifier
+	watcher     *SessionEventWatcher
 }
 
 type runtimeState struct {
@@ -47,12 +50,15 @@ func NewWebApp(store *Store, hrunBin string) (*WebApp, error) {
 	if _, err := rand.Read(secret); err != nil {
 		return nil, err
 	}
+	notifier := NewSessionNotifier(store)
 	return &WebApp{
 		store:       store,
 		hrunBin:     hrunBin,
 		token:       base64.RawURLEncoding.EncodeToString(secret),
 		runtimeFile: store.File() + ".web.json",
 		syncJobs:    NewSyncJobManager(),
+		notifier:    notifier,
+		watcher:     NewSessionEventWatcher(store, notifier),
 	}, nil
 }
 
@@ -1288,12 +1294,21 @@ func (a *WebApp) handleLaunch(w http.ResponseWriter, r *http.Request) {
 		displayCmd, proxyLabel, usedTerminal, err = LaunchInTerminal(a.hrunBin, termPref, target)
 	}
 	if err != nil {
+		a.notifier.NotifyLaunchFailure(project, host, target.Harness, "web", err)
 		writeError(w, err)
 		return
 	}
 	a.mu.Lock()
 	a.store.RecordLaunch(project.ID, host.ID, target.Harness, "web")
 	a.mu.Unlock()
+	launchMux := "direct"
+	if req.Background || host.Kind != HostKindLocal || target.LocalMux == "tmux" {
+		launchMux = "tmux"
+	}
+	if a.watcher != nil {
+		a.watcher.Tracker().MarkStarted(host.ID, SessionName(project.Slug, target.Harness), time.Now())
+	}
+	a.notifier.NotifyLaunch(project, host, target.Harness, launchMux, "web")
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":         true,
 		"command":    displayCmd,
@@ -1571,6 +1586,9 @@ func (a *WebApp) handleSessions(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
+	if capture && a.watcher != nil {
+		a.watcher.ObserveRadar(res)
+	}
 	writeJSON(w, http.StatusOK, res)
 }
 
@@ -1615,6 +1633,14 @@ func (a *WebApp) handleSessionsKill(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
+	a.mu.Lock()
+	host, _ := a.store.GetHost(req.HostID)
+	a.mu.Unlock()
+	var cached *LiveSession
+	if a.watcher != nil {
+		cached, _ = a.watcher.Tracker().MarkKilled(req.HostID, req.SessionName, time.Now())
+	}
+	a.notifier.NotifyClosed(host, req.SessionName, req.Mux, cached, "web")
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
@@ -1678,6 +1704,145 @@ func (a *WebApp) handleTmuxMouse(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (a *WebApp) handleCallbackSettings(w http.ResponseWriter, r *http.Request) {
+	if !a.requireToken(w, r) {
+		return
+	}
+	switch r.Method {
+	case http.MethodGet:
+		a.mu.Lock()
+		resolved := ResolveSessionCallbackConfig(a.store)
+		a.mu.Unlock()
+		writeJSON(w, http.StatusOK, resolved.PublicView(a.notifier.Stats()))
+	case http.MethodPut:
+		var req struct {
+			URL             string            `json:"url"`
+			AuthHeader      string            `json:"authHeader"`
+			AuthValue       string            `json:"authValue"`
+			Token           string            `json:"token"`
+			Headers         map[string]string `json:"headers"`
+			TimeoutMs       int               `json:"timeoutMs"`
+			Events          []string          `json:"events"`
+			PollIntervalSec int               `json:"pollIntervalSec"`
+			ProbeRemote     *bool             `json:"probeRemote"`
+			Enabled         *bool             `json:"enabled"`
+			KeepAuth        bool              `json:"keepAuth"`
+			ClearAuth       bool              `json:"clearAuth"`
+		}
+		if err := decodeJSON(w, r, &req); err != nil {
+			writeError(w, err)
+			return
+		}
+		a.mu.Lock()
+		existing := a.store.SessionCallbackConfig()
+		cfg := SessionCallbackConfig{
+			URL:             req.URL,
+			AuthHeader:      req.AuthHeader,
+			AuthValue:       req.AuthValue,
+			Token:           req.Token,
+			Headers:         req.Headers,
+			TimeoutMs:       req.TimeoutMs,
+			Events:          req.Events,
+			PollIntervalSec: req.PollIntervalSec,
+			ProbeRemote:     req.ProbeRemote,
+			Enabled:         req.Enabled,
+		}
+		if req.KeepAuth && !req.ClearAuth && strings.TrimSpace(cfg.AuthValue) == "" && strings.TrimSpace(cfg.Token) == "" {
+			cfg.AuthValue = existing.AuthValue
+			cfg.Token = existing.Token
+			if strings.TrimSpace(cfg.AuthHeader) == "" {
+				cfg.AuthHeader = existing.AuthHeader
+			}
+		}
+		if req.ClearAuth {
+			cfg.AuthValue = ""
+			cfg.Token = ""
+		}
+		_, err := a.store.SetSessionCallbackConfig(cfg)
+		var resolved ResolvedSessionCallbackConfig
+		if err == nil {
+			resolved = ResolveSessionCallbackConfig(a.store)
+		}
+		a.mu.Unlock()
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+		if a.watcher != nil {
+			a.watcher.Wake()
+		}
+		writeJSON(w, http.StatusOK, resolved.PublicView(a.notifier.Stats()))
+	default:
+		writeError(w, NewAPIError(http.StatusMethodNotAllowed, "请求方法不支持"))
+	}
+}
+
+func (a *WebApp) handleCallbackTest(w http.ResponseWriter, r *http.Request) {
+	if !a.requireToken(w, r) {
+		return
+	}
+	if r.Method != http.MethodPost {
+		writeError(w, NewAPIError(http.StatusMethodNotAllowed, "请求方法不支持"))
+		return
+	}
+	var req SessionCallbackConfig
+	hasBody := false
+	if r.Body != nil {
+		rawBody, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 256<<10))
+		if err != nil {
+			writeError(w, NewAPIError(http.StatusBadRequest, "读取请求内容失败："+err.Error()))
+			return
+		}
+		if strings.TrimSpace(string(rawBody)) != "" {
+			hasBody = true
+			dec := json.NewDecoder(strings.NewReader(string(rawBody)))
+			dec.DisallowUnknownFields()
+			if err := dec.Decode(&req); err != nil {
+				writeError(w, NewAPIError(http.StatusBadRequest, "请求内容不是有效的 JSON："+err.Error()))
+				return
+			}
+		}
+	}
+
+	a.mu.Lock()
+	resolved := ResolveSessionCallbackConfig(a.store)
+	localHost, _ := a.store.GetLocalHost()
+	a.mu.Unlock()
+
+	if hasBody && strings.TrimSpace(req.URL) != "" {
+		validated, err := ValidateSessionCallbackConfig(req)
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+		resolved = finalizeResolvedCallbackConfig(validated, "request", resolved.ConfigFile)
+	}
+	if strings.TrimSpace(resolved.URL) == "" {
+		writeError(w, NewAPIError(http.StatusBadRequest, "请先配置回调 URL（可通过环境变量 HRUN_CALLBACK_URL、callback.json 或设置接口配置）"))
+		return
+	}
+
+	hostName := localHost.Name
+	if hostName == "" {
+		hostName = "local"
+	}
+	payload := SessionEventPayload{
+		Event:       SessionEventTest,
+		SessionName: "hrun-callback-test",
+		Project:     "hrun",
+		ProjectName: "HRun",
+		Host:        hostName,
+		HostID:      localHost.ID,
+		Status:      SessionCallbackStatusTest,
+		Summary:     fmt.Sprintf("HRun 会话回调测试成功（来源：%s）", hostName),
+		Source:      "test",
+		Timestamp:   time.Now().Format(time.RFC3339),
+		Version:     Version,
+	}
+	res := a.notifier.SendSync(r.Context(), resolved, payload)
+	writeJSON(w, http.StatusOK, res)
+}
+
 func (a *WebApp) handleAnalytics(w http.ResponseWriter, r *http.Request) {
 	if !a.requireToken(w, r) {
 		return
@@ -1694,6 +1859,48 @@ func (a *WebApp) handleAnalytics(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, report)
+}
+
+func (a *WebApp) handleAlignPlan(w http.ResponseWriter, r *http.Request) {
+	if !a.requireToken(w, r) {
+		return
+	}
+	if r.Method != http.MethodPost {
+		writeError(w, NewAPIError(http.StatusMethodNotAllowed, "请求方法不支持"))
+		return
+	}
+	var req AlignPlanRequest
+	if err := decodeJSON(w, r, &req); err != nil {
+		writeError(w, err)
+		return
+	}
+	plan, err := BuildAlignPlan(r.Context(), a.store, req)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, plan)
+}
+
+func (a *WebApp) handleAlignExecute(w http.ResponseWriter, r *http.Request) {
+	if !a.requireToken(w, r) {
+		return
+	}
+	if r.Method != http.MethodPost {
+		writeError(w, NewAPIError(http.StatusMethodNotAllowed, "请求方法不支持"))
+		return
+	}
+	var req AlignExecuteRequest
+	if err := decodeJSON(w, r, &req); err != nil {
+		writeError(w, err)
+		return
+	}
+	result, err := ExecuteAlignPlan(r.Context(), a.store, req)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, result)
 }
 
 func (a *WebApp) handleScan(w http.ResponseWriter, r *http.Request) {
@@ -1843,6 +2050,46 @@ func (a *WebApp) handleLocation(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (a *WebApp) ensureMCPServer() *MCPServer {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.mcpServer == nil {
+		if a.syncJobs == nil {
+			a.syncJobs = NewSyncJobManager()
+		}
+		var tracker *SessionStateTracker
+		if a.watcher != nil {
+			tracker = a.watcher.Tracker()
+		}
+		a.mcpServer = NewMCPServer(MCPServerOptions{
+			Store:    a.store,
+			SyncJobs: a.syncJobs,
+			HRunBin:  a.hrunBin,
+			StoreMu:  &a.mu,
+			Notifier: a.notifier,
+			Tracker:  tracker,
+		})
+	}
+	return a.mcpServer
+}
+
+func (a *WebApp) handleMCP(w http.ResponseWriter, r *http.Request) {
+	token := strings.TrimSpace(r.Header.Get("X-HRun-Token"))
+	if token == "" {
+		if auth := strings.TrimSpace(r.Header.Get("Authorization")); len(auth) > 7 && strings.EqualFold(auth[:7], "Bearer ") {
+			token = strings.TrimSpace(auth[7:])
+		}
+	}
+	if token == "" {
+		token = strings.TrimSpace(r.URL.Query().Get("token"))
+	}
+	if !a.tokenMatches(token) {
+		writeError(w, NewAPIError(http.StatusUnauthorized, "无效的 MCP 访问令牌（请通过 Authorization: Bearer <token> 或 X-HRun-Token 提供）"))
+		return
+	}
+	a.ensureMCPServer().ServeHTTP(w, r)
+}
+
 func (a *WebApp) handleShutdown(w http.ResponseWriter, r *http.Request) {
 	if !a.requireToken(w, r) {
 		return
@@ -1885,16 +2132,21 @@ func (a *WebApp) Routes() http.Handler {
 	mux.HandleFunc("/api/terminals/default", a.handleDefaultTerminal)
 	mux.HandleFunc("/api/settings/local-mux", a.handleLocalMux)
 	mux.HandleFunc("/api/settings/tmux-mouse", a.handleTmuxMouse)
+	mux.HandleFunc("/api/settings/callback", a.handleCallbackSettings)
+	mux.HandleFunc("/api/settings/callback/test", a.handleCallbackTest)
 	mux.HandleFunc("/api/sessions", a.handleSessions)
 	mux.HandleFunc("/api/sessions/input", a.handleSessionsInput)
 	mux.HandleFunc("/api/sessions/kill", a.handleSessionsKill)
 	mux.HandleFunc("/api/analytics", a.handleAnalytics)
+	mux.HandleFunc("/api/align/plan", a.handleAlignPlan)
+	mux.HandleFunc("/api/align/execute", a.handleAlignExecute)
 	mux.HandleFunc("/api/launch", a.handleLaunch)
 	mux.HandleFunc("/api/scan", a.handleScan)
 	mux.HandleFunc("/api/scan/import", a.handleScanImport)
 	mux.HandleFunc("/api/sync-jobs", a.handleSyncJobs)
 	mux.HandleFunc("/api/sync-jobs/", a.handleSyncJob)
 	mux.HandleFunc("/api/locations/", a.handleLocation)
+	mux.HandleFunc("/mcp", a.handleMCP)
 	mux.HandleFunc("/api/shutdown", a.handleShutdown)
 	return mux
 }
@@ -1943,8 +2195,16 @@ func RunWeb(args []string) int {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
+	watcherCtx, watcherCancel := context.WithCancel(context.Background())
+	defer func() {
+		watcherCancel()
+		app.notifier.Close()
+	}()
+	app.watcher.Start(watcherCtx)
+
 	server := &http.Server{Handler: app.Routes(), ReadHeaderTimeout: 5 * time.Second}
 	app.shutdown = func() {
+		watcherCancel()
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		_ = server.Shutdown(ctx)

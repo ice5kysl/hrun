@@ -187,6 +187,11 @@ func scanLocalSubRepos(host Host, parentPath, parentName string, remainingDepth 
 				Description: ExtractLocalDescription(subPath, subName),
 			})
 			foundAny = true
+			// Also descend inside a Git repo (e.g. monorepo/umbrella workspace like Cordis/qforge
+			// containing nested sub-repos platform/, mcp/mcp-knowledge/, or Vme/Vme.world/wechat-bridge).
+			if remainingDepth > 1 {
+				scanLocalSubRepos(host, subPath, subName, remainingDepth-1, false, out)
+			}
 			continue
 		}
 		if allowNonGitDirect && hasLocalProjectMarker(subPath) {
@@ -202,6 +207,9 @@ func scanLocalSubRepos(host Host, parentPath, parentName string, remainingDepth 
 				Description: ExtractLocalDescription(subPath, subName),
 			})
 			foundAny = true
+			if remainingDepth > 1 {
+				scanLocalSubRepos(host, subPath, subName, remainingDepth-1, false, out)
+			}
 			continue
 		}
 		if remainingDepth > 1 {
@@ -255,11 +263,11 @@ func scanLocalRoot(host Host, root string) ([]DiscoveredDir, error) {
 		})
 		// For workspace/container folders without .git (e.g. LLM/LLMPool/* or Yao.energy/{apps,pipelines,hub}/*),
 		// descend up to 3 levels to discover nested Git repos and emit intermediate container folders along the path.
-		// For normal Git repos, only inspect direct .git children.
+		// For top-level Git repos, descend up to 2 levels to catch nested sub-repos / submodules.
 		maxSubDepth := 3
 		allowNonGitDirect := false
 		if isGit {
-			maxSubDepth = 1
+			maxSubDepth = 2
 		} else {
 			allowNonGitDirect = !hasLocalProjectMarker(dirPath)
 		}
@@ -314,46 +322,50 @@ for d in "$root"/*; do
     [ -d "$s" ] || continue
     sbase=$(basename "$s")
     is_skip_dir "$sbase" && continue
+    s_emitted=0
     if [ -e "$s/.git" ]; then
       surl=$(get_git_url "$s")
       printf 'SUB\t%%s\t%%s\t%%s\t%%s\t%%s\t1\n' "$s" "$sbase" "$d" "$base" "$surl"
+      s_emitted=1
     elif [ "$allow_nongit_sub" -eq 1 ] && has_project_marker "$s"; then
       printf 'SUB\t%%s\t%%s\t%%s\t%%s\t\t0\n' "$s" "$sbase" "$d" "$base"
-    elif [ "$isgit" -eq 0 ]; then
-      s_emitted=0
-      for s2 in "$s"/*; do
-        [ -d "$s2" ] || continue
-        s2base=$(basename "$s2")
-        is_skip_dir "$s2base" && continue
-        if [ -e "$s2/.git" ]; then
-          if [ "$s_emitted" -eq 0 ]; then
-            printf 'SUB\t%%s\t%%s\t%%s\t%%s\t\t0\n' "$s" "$sbase" "$d" "$base"
-            s_emitted=1
-          fi
-          s2url=$(get_git_url "$s2")
-          printf 'SUB\t%%s\t%%s\t%%s\t%%s\t%%s\t1\n' "$s2" "$s2base" "$s" "$sbase" "$s2url"
-        else
-          s2_emitted=0
-          for s3 in "$s2"/*; do
-            [ -d "$s3" ] || continue
-            s3base=$(basename "$s3")
-            is_skip_dir "$s3base" && continue
-            if [ -e "$s3/.git" ]; then
-              if [ "$s_emitted" -eq 0 ]; then
-                printf 'SUB\t%%s\t%%s\t%%s\t%%s\t\t0\n' "$s" "$sbase" "$d" "$base"
-                s_emitted=1
-              fi
-              if [ "$s2_emitted" -eq 0 ]; then
-                printf 'SUB\t%%s\t%%s\t%%s\t%%s\t\t0\n' "$s2" "$s2base" "$s" "$sbase"
-                s2_emitted=1
-              fi
-              s3url=$(get_git_url "$s3")
-              printf 'SUB\t%%s\t%%s\t%%s\t%%s\t%%s\t1\n' "$s3" "$s3base" "$s2" "$s2base" "$s3url"
-            fi
-          done
-        fi
-      done
+      s_emitted=1
     fi
+    # Descend inside both container dirs and Git repos (to catch nested sub-repos at depth 3–4).
+    for s2 in "$s"/*; do
+      [ -d "$s2" ] || continue
+      s2base=$(basename "$s2")
+      is_skip_dir "$s2base" && continue
+      s2_emitted=0
+      if [ -e "$s2/.git" ]; then
+        if [ "$s_emitted" -eq 0 ]; then
+          printf 'SUB\t%%s\t%%s\t%%s\t%%s\t\t0\n' "$s" "$sbase" "$d" "$base"
+          s_emitted=1
+        fi
+        s2url=$(get_git_url "$s2")
+        printf 'SUB\t%%s\t%%s\t%%s\t%%s\t%%s\t1\n' "$s2" "$s2base" "$s" "$sbase" "$s2url"
+        s2_emitted=1
+      fi
+      if [ "$isgit" -eq 0 ]; then
+        for s3 in "$s2"/*; do
+          [ -d "$s3" ] || continue
+          s3base=$(basename "$s3")
+          is_skip_dir "$s3base" && continue
+          if [ -e "$s3/.git" ]; then
+            if [ "$s_emitted" -eq 0 ]; then
+              printf 'SUB\t%%s\t%%s\t%%s\t%%s\t\t0\n' "$s" "$sbase" "$d" "$base"
+              s_emitted=1
+            fi
+            if [ "$s2_emitted" -eq 0 ]; then
+              printf 'SUB\t%%s\t%%s\t%%s\t%%s\t\t0\n' "$s2" "$s2base" "$s" "$sbase"
+              s2_emitted=1
+            fi
+            s3url=$(get_git_url "$s3")
+            printf 'SUB\t%%s\t%%s\t%%s\t%%s\t%%s\t1\n' "$s3" "$s3base" "$s2" "$s2base" "$s3url"
+          fi
+        done
+      fi
+    done
   done
 done
 `, ShellQuote(root))

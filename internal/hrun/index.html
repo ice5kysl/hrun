@@ -2661,6 +2661,373 @@
     }
     .adv-chips { display: flex; flex-wrap: wrap; gap: 5px; }
 
+    /* Cross-Host Directory Alignment Drawer */
+    .align-controls {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border-subtle);
+      background: var(--bg-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .align-host-bar {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      gap: 10px;
+      align-items: end;
+    }
+    .align-host-col {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+    }
+    .align-host-label {
+      font-size: 11px;
+      font-weight: 560;
+      color: var(--text-tertiary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .align-root-input {
+      height: 28px;
+      padding: 0 9px;
+      border-radius: 6px;
+      border: 1px solid var(--border-default);
+      background: var(--bg-input);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      width: 100%;
+    }
+    .align-formula {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 7px 10px;
+      border-radius: 7px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+    .align-kpi-strip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 10px 18px;
+      border-bottom: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+    }
+    .align-kpi-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 540;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+    }
+    .align-kpi-pill[data-tone="ready"] { background: rgba(34, 197, 94, 0.1); border-color: rgba(34, 197, 94, 0.28); color: var(--success); }
+    .align-kpi-pill[data-tone="warn"] { background: rgba(245, 158, 11, 0.12); border-color: rgba(245, 158, 11, 0.32); color: #b45309; }
+    [data-theme="dark"] .align-kpi-pill[data-tone="warn"] { color: #fbbf24; }
+    .align-kpi-pill[data-tone="block"] { background: var(--danger-bg); border-color: var(--danger-bd); color: var(--danger); }
+    .align-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 14px 18px;
+    }
+    .align-item {
+      border: 1px solid var(--border-subtle);
+      border-radius: 9px;
+      background: var(--bg-surface);
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      transition: border-color 120ms ease;
+    }
+    .align-item:hover { border-color: var(--border-default); }
+    .align-item[data-blocked="1"] { opacity: 0.78; background: var(--bg-subtle); }
+    .align-item-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .align-item-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+    .align-path-diff {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 7px 10px;
+      border-radius: 7px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-subtle);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.45;
+      overflow-x: auto;
+    }
+    .align-path-line {
+      display: flex;
+      align-items: baseline;
+      gap: 7px;
+      white-space: nowrap;
+    }
+    .align-path-tag {
+      display: inline-block;
+      min-width: 44px;
+      font-size: 10.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--text-quaternary);
+      flex-shrink: 0;
+    }
+    .align-path-from { color: var(--text-tertiary); text-decoration: line-through; }
+    .align-path-to { color: var(--success); font-weight: 560; }
+    .align-path-ref { color: var(--text-secondary); }
+    .align-status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 600;
+    }
+    .align-status-pill[data-st="ready"] { background: rgba(34, 197, 94, 0.12); color: var(--success); }
+    .align-status-pill[data-st="active_session"] { background: rgba(245, 158, 11, 0.14); color: #b45309; }
+    [data-theme="dark"] .align-status-pill[data-st="active_session"] { color: #fbbf24; }
+    .align-status-pill[data-st="blocked"] { background: var(--danger-bg); color: var(--danger); }
+    .align-exec-banner {
+      margin: 12px 18px 0;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-subtle);
+      font-size: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .align-aligned-details {
+      margin: 0 18px 16px;
+      border: 1px solid var(--border-subtle);
+      border-radius: 9px;
+      background: var(--bg-surface);
+      padding: 9px 12px;
+    }
+    .align-aligned-details summary {
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 560;
+      color: var(--text-secondary);
+      user-select: none;
+    }
+    .align-section-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 18px 4px;
+    }
+    .align-section-title {
+      font-size: 12px;
+      font-weight: 580;
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .align-tree {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 6px 18px 14px;
+    }
+    .align-tree-group {
+      border: 1px solid var(--border-subtle);
+      border-radius: 9px;
+      background: var(--bg-surface);
+      overflow: hidden;
+    }
+    .align-tree-dir-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 11px;
+      background: var(--bg-subtle);
+      cursor: pointer;
+      user-select: none;
+      transition: background 120ms ease;
+    }
+    .align-tree-dir-head:hover { background: var(--bg-hover); }
+    .align-tree-dir-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+      flex: 1;
+    }
+    .align-tree-chev {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 16px;
+      height: 16px;
+      color: var(--text-quaternary);
+      flex-shrink: 0;
+      transition: transform 140ms ease;
+    }
+    .align-tree-chev.is-open { transform: rotate(90deg); color: var(--text-secondary); }
+    .align-tree-folder-ico {
+      color: var(--text-tertiary);
+      flex-shrink: 0;
+    }
+    .align-tree-dir-name {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 580;
+      color: var(--text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .align-tree-children {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      padding: 8px 10px 10px 16px;
+      border-top: 1px solid var(--border-subtle);
+    }
+    .align-tree-children.is-nested {
+      border-top: none;
+      border-left: 1px solid var(--border-subtle);
+      margin-left: 14px;
+      padding: 4px 0 4px 12px;
+      gap: 5px;
+    }
+    .align-aligned-section {
+      margin: 4px 18px 18px;
+      border: 1px solid var(--border-subtle);
+      border-radius: 9px;
+      background: var(--bg-surface);
+      overflow: hidden;
+    }
+    .align-aligned-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 12px;
+      background: var(--bg-subtle);
+      cursor: pointer;
+      user-select: none;
+    }
+    .align-aligned-head:hover { background: var(--bg-hover); }
+    .align-aligned-body {
+      padding: 8px 10px 10px;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .align-aligned-node-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 5px 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      transition: background 100ms ease;
+    }
+    .align-aligned-node-row.is-dir { cursor: pointer; user-select: none; }
+    .align-aligned-node-row:hover { background: var(--bg-subtle); }
+    .align-presence-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 1.5px 6px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 580;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .align-presence-pill[data-kind="aligned"] { background: rgba(34, 197, 94, 0.12); color: var(--success); }
+    .align-presence-pill[data-kind="drift"] { background: rgba(245, 158, 11, 0.14); color: #b45309; }
+    [data-theme="dark"] .align-presence-pill[data-kind="drift"] { color: #fbbf24; }
+    .align-presence-pill[data-kind="refOnly"] { background: rgba(14, 165, 233, 0.12); color: #0284c7; }
+    [data-theme="dark"] .align-presence-pill[data-kind="refOnly"] { color: #38bdf8; }
+    .align-presence-pill[data-kind="targetOnly"] { background: rgba(139, 92, 246, 0.13); color: #7c3aed; }
+    [data-theme="dark"] .align-presence-pill[data-kind="targetOnly"] { color: #c4b5fd; }
+    .align-filter-bar {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .align-filter-btn {
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+      color: var(--text-tertiary);
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 540;
+      cursor: pointer;
+      transition: all 120ms ease;
+    }
+    .align-filter-btn:hover { color: var(--text-primary); border-color: var(--border-default); }
+    .align-filter-btn.is-active {
+      background: var(--text-primary);
+      color: var(--bg-surface);
+      border-color: var(--text-primary);
+    }
+    .align-clean-strip {
+      margin: 12px 18px 4px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(34, 197, 94, 0.25);
+      background: rgba(34, 197, 94, 0.08);
+      color: var(--success);
+      font-size: 12px;
+      font-weight: 550;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .align-aligned-node-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      flex: 1;
+    }
+    @media (max-width: 680px) {
+      .align-host-bar { grid-template-columns: 1fr; }
+    }
+
     /* Visual Interactive Guide (/guide) */
     .guide-shell { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
     .guide-diagram-card {
@@ -3364,6 +3731,7 @@
               </div>
               <div style="display:flex;align-items:center;gap:6px;">
                 <button class="btn btn-sm" id="btn-hosts-enrich" type="button" data-i18n="projects.enrichDesc">✦ 提取简介</button>
+                <button class="btn btn-sm" id="btn-hosts-align" type="button" data-i18n="align.openBtn">跨机目录对齐</button>
                 <button class="btn btn-sm" id="btn-hosts-scan" type="button" data-i18n="projects.scanBtn">扫描目录</button>
                 <button class="btn btn-primary btn-sm" id="btn-add-host" type="button" data-i18n="hosts.addBtn">+ 新建 SSH 端</button>
               </div>
@@ -3775,7 +4143,7 @@
         <div class="scan-header-bar">
           <div>
             <div style="font-size:13.5px;font-weight:580;color:var(--text-primary);" data-i18n="scan.heading">扫描本机与远端代码目录</div>
-            <div style="font-size:12px;color:var(--text-tertiary);margin-top:2px;" data-i18n="scan.desc">自动读取 1–2 级目录与 Git 远端地址，相同 Git 仓库的跨机器副本会自动归并为同一个项目的多个端。</div>
+            <div style="font-size:12px;color:var(--text-tertiary);margin-top:2px;" data-i18n="scan.desc">自动递归读取 1–4 级目录（含嵌套子 Git 仓库）与远端地址，相同 Git 仓库的跨机器副本会自动归并为同一个项目的多个端。</div>
           </div>
           <div style="display:flex;gap:8px;align-items:center;">
             <button class="btn btn-ghost btn-sm" id="scan-config-hosts" type="button" data-i18n="scan.configRoots">配置根目录</button>
@@ -3803,6 +4171,63 @@
           </select>
         </div>
         <button class="btn btn-primary btn-sm" id="apply-scan-import" type="button" data-i18n="scan.importSelected">导入选中项</button>
+      </div>
+    </div>
+
+    <!-- Pane: Cross-Host Directory Structure Alignment Drawer -->
+    <div class="drawer-pane" data-drawer-pane="align" hidden>
+      <div class="drawer-body" style="padding:0;">
+        <div class="align-controls">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <div>
+              <div style="font-size:13.5px;font-weight:580;color:var(--text-primary);" data-i18n="align.heading">跨机目录结构对齐</div>
+              <div style="font-size:12px;color:var(--text-tertiary);margin-top:2px;" data-i18n="align.desc">支持两台机器拥有不同的标准代码根目录，按相对路径将目标主机的项目目录安全对齐至基准主机。</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <button class="btn btn-ghost btn-xs" id="align-config-hosts" type="button" data-i18n="align.configRoots">配置标准根目录</button>
+              <button class="btn btn-xs" id="align-run-check" type="button" data-i18n="align.liveCheckBtn">磁盘与会话预检</button>
+            </div>
+          </div>
+          <div class="align-host-bar">
+            <div class="align-host-col">
+              <div class="align-host-label">
+                <span data-i18n="align.refHost">基准主机（以此结构为准）</span>
+                <span id="align-ref-root-badge" class="mono" style="font-size:10.5px;color:var(--text-quaternary);"></span>
+              </div>
+              <select id="align-ref-host"></select>
+              <input id="align-ref-root" class="align-root-input" type="text" spellcheck="false" autocomplete="off" data-i18n-placeholder="align.rootPh" placeholder="标准根目录，如 ~/Codes">
+            </div>
+            <button class="btn btn-ghost btn-sm" id="align-swap-hosts" type="button" style="height:32px;padding:0 10px;" data-i18n-title="align.swapTip" title="交换基准主机与目标主机">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 16V4m0 0L3 8m4-4l4 4"/><path d="M17 8v12m0 0l4-4m-4 4l-4-4"/></svg>
+            </button>
+            <div class="align-host-col">
+              <div class="align-host-label">
+                <span data-i18n="align.targetHost">目标主机（将被移动对齐）</span>
+                <span id="align-target-root-badge" class="mono" style="font-size:10.5px;color:var(--text-quaternary);"></span>
+              </div>
+              <select id="align-target-host"></select>
+              <input id="align-target-root" class="align-root-input" type="text" spellcheck="false" autocomplete="off" data-i18n-placeholder="align.rootPh" placeholder="标准根目录，如 ~/Ice/Codes">
+            </div>
+          </div>
+          <div class="align-formula" id="align-formula"></div>
+        </div>
+        <div class="align-kpi-strip" id="align-kpi-strip" hidden></div>
+        <div id="align-exec-banner" class="align-exec-banner" hidden></div>
+        <div id="align-results"></div>
+      </div>
+      <div class="drawer-foot" id="align-footer-bar" hidden style="flex-wrap:wrap;gap:8px;">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-xs" id="align-select-ready" type="button" data-i18n="align.selectReady">全选可对齐</button>
+          <button class="btn btn-xs btn-ghost" id="align-select-none" type="button" data-i18n="align.selectNone">取消全选</button>
+          <label id="align-force-wrap" hidden style="display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--text-tertiary);cursor:pointer;">
+            <input type="checkbox" id="align-force-active">
+            <span data-i18n="align.forceActive">强制移动含活跃会话目录</span>
+          </label>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <button class="btn btn-sm" id="align-copy-script" type="button" data-i18n="align.copyScript">复制 Shell 脚本</button>
+          <button class="btn btn-primary btn-sm" id="align-apply-btn" type="button" data-i18n="align.applySelected">一键对齐选中项</button>
+        </div>
       </div>
     </div>
 
@@ -4046,6 +4471,16 @@
         "settings.raycastHint": "仓库内置 scripts/raycast/hrun-launch.sh，加入 Raycast Script Directories 即可 Cmd+Space 一秒直连项目。",
         "settings.botLabel": "hrun-bot",
         "settings.botHint": "独立飞书 WebSocket 伴生进程：手机接收 [y/n] 待确认审批与进度推送、双向传文件、拉项目群协作（零公网端口）。",
+        "settings.mcpTitle": "MCP Server（供 vme.bot / AI 客户端接入）",
+        "settings.mcpSub": "零外部依赖 · 原生支持 Stdio 与 Streamable HTTP（/mcp），共提供 16 项多机编排工具与 3 项实时资源",
+        "settings.mcpStdioLabel": "Stdio 模式",
+        "settings.mcpStdioHint": "适用于本机或通过 SSH 直接拉起（无需常驻 hrun web），加 --read-only 可切换为只读模式。",
+        "settings.mcpHttpLabel": "HTTP 模式",
+        "settings.mcpHttpHint": "直连当前运行中的 hrun web（Streamable HTTP 2025-03-26），支持 Authorization: Bearer 或 X-HRun-Token 鉴权（令牌位于 ~/.hrun/hrun.db.web.json）。",
+        "settings.mcpCopyStdio": "复制 Stdio JSON",
+        "settings.mcpCopyHttp": "复制 HTTP JSON",
+        "settings.mcpToolsLabel": "开放工具",
+        "settings.mcpToolsDesc": "list_hosts · list_projects · get_project · get_workspace_analytics · list_live_sessions · launch_session · send_session_input · kill_session · list_project_files · read_project_file · write_project_file · sync_project_context · scan_directories · sync_project_to_host · plan_directory_alignment · execute_directory_alignment",
         "bot.badge": "可选伴生 · 飞书手机遥控",
         "bot.title": "hrun-bot — 手机飞书远程操控与团队协作",
         "bot.desc": "HRun 本体坚持纯本地零常驻；需要出门在外用手机审批 [y/n]、收发项目文件或拉项目群协作时，按需安装 hrun-bot，通过飞书 WebSocket 长连接无感对接本机 hrun web。",
@@ -4137,6 +4572,86 @@
         "advisor.icloud_protected.desc": "检测到项目在 Documents / Desktop / Downloads / iCloud Drive 下，容易触发 iCloud 同步 .git/node_modules 冲突与 macOS TCC 权限拦截。建议统一迁到 ~/Codes/，挪完后回 HRun 点一次「扫描」即可原地自动对齐路径。",
         "advisor.single_host_no_git.title": "单机孤本风险：无 Git 远端且仅存单台机器（{count} 项）",
         "advisor.single_host_no_git.desc": "这些活跃项目没有绑定 Git 远程仓库且只存在 1 台机器上，建议绑定私有仓库或用跨机同步备份一份到另一台机器。",
+        "advisor.cross_host_path_drift.title": "跨机目录结构不一致（{count} 项多端项目）",
+        "advisor.cross_host_path_drift.desc": "同一项目在不同机器上相对各自标准代码根目录的路径不一致（或落在标准根目录之外）。可以选定一台机器为基准，按相对路径安全移动对齐。",
+        "advisor.openAlign": "查看对齐方案",
+        "align.openBtn": "跨机目录对齐",
+        "align.drawerTitle": "跨机目录结构对齐",
+        "align.heading": "跨机目录结构对齐",
+        "align.desc": "支持两台机器拥有不同的标准代码根目录，按相对路径将目标主机的项目目录安全对齐至基准主机。",
+        "align.configRoots": "配置标准根目录",
+        "align.liveCheckBtn": "磁盘与会话预检",
+        "align.checking": "预检中…",
+        "align.refHost": "基准主机（以此结构为准）",
+        "align.targetHost": "目标主机（将被移动对齐）",
+        "align.rootPh": "标准根目录，如 ~/Codes",
+        "align.swapTip": "交换基准主机与目标主机",
+        "align.rootConfigured": "已配置",
+        "align.rootInferred": "自动推断",
+        "align.formulaText": "基准相对路径 = 基准路径 − {refRoot}  →  目标路径 = {targetRoot} / 相对路径",
+        "align.needTwoHosts": "至少需要配置 2 台主机才能进行跨机目录对齐",
+        "align.loading": "正在比对两台主机的项目目录结构…",
+        "align.kpiReady": "可一键对齐 {count}",
+        "align.kpiWarn": "活跃会话提示 {count}",
+        "align.kpiBlocked": "冲突/跳过 {count}",
+        "align.kpiAligned": "已一致 {count}",
+        "align.kpiRefOnly": "仅{host} {count}",
+        "align.kpiTargetOnly": "仅{host} {count}",
+        "align.refOnlyTitle": "仅「{host}」独有（{count} 项）",
+        "align.targetOnlyTitle": "仅「{host}」独有（{count} 项）",
+        "align.unifiedTitle": "完整双机目录树",
+        "align.filterAll": "全部",
+        "align.filterAligned": "双端一致",
+        "align.badgeAligned": "双端一致",
+        "align.badgeDrift": "待对齐",
+        "align.badgeOnly": "仅{host}",
+        "align.dirAlignedCnt": "{count} 一致",
+        "align.dirDriftCnt": "{count} 待对齐",
+        "align.dirOnlyCnt": "{count} 仅{host}",
+        "align.emptyFilter": "当前筛选条件下暂无项目",
+        "align.pullTo": "拉取至 {host}",
+        "align.pulling": "拉取中…",
+        "align.pullConfirmTitle": "跨机拉取项目",
+        "align.pullConfirmMsg": "将通过 {method} 把「{name}」从 {fromHost} 拉取到 {toHost} 的标准路径：\n{targetPath}\n是否继续？",
+        "align.pullStarted": "已启动跨机拉取「{name}」→ {host}",
+        "align.pullMethodGit": "Git Clone",
+        "align.pullMethodRsync": "Rsync 同步",
+        "align.allAlignedTitle": "两台主机的多端项目目录结构已完全一致",
+        "align.allAlignedSub": "共有 {count} 个多端项目在各自标准代码根目录下保持相同的相对目录结构。",
+        "align.noSharedTitle": "这两台主机之间暂无共同项目",
+        "align.noSharedSub": "请先扫描目录归并多端项目，或切换其他主机组合。",
+        "align.status.ready": "待对齐",
+        "align.status.active_session": "活跃会话中",
+        "align.status.conflict_target_exists": "目标已存在",
+        "align.status.source_missing": "源路径缺失",
+        "align.status.duplicate_paths": "同机重复路径",
+        "align.status.nested_conflict": "嵌套/目标冲突",
+        "align.caseOnlyBadge": "仅大小写差异",
+        "align.refOutsideBadge": "基准在根目录外",
+        "align.coveredChildren": "移动该目录将同步对齐 {count} 个子项目：",
+        "align.pathRef": "基准",
+        "align.pathFrom": "现路径",
+        "align.pathTo": "对齐至",
+        "align.copyOne": "复制命令",
+        "align.copied": "已复制对齐命令到剪贴板",
+        "align.alignedSummary": "已一致的多端项目（{count} 项）",
+        "align.driftTreeTitle": "待对齐目录（{count} 项）",
+        "align.expandAll": "全部展开",
+        "align.collapseAll": "全部折叠",
+        "align.dirCount": "{count} 项",
+        "align.selectReady": "全选可对齐",
+        "align.selectNone": "取消全选",
+        "align.forceActive": "强制移动含活跃会话目录",
+        "align.copyScript": "复制 Shell 脚本",
+        "align.applySelected": "一键对齐选中项",
+        "align.applyCount": "一键对齐选中项（{count}）",
+        "align.applying": "正在移动目录并同步数据库…",
+        "align.confirmApply": "将在目标主机「{host}」上移动 {count} 个目录，并同步更新 HRun 数据库路径（不会覆盖已存在目录，也不删除源文件）。是否继续？",
+        "align.confirmTitle": "确认执行跨机目录对齐",
+        "align.execSummary": "对齐完成：成功 {ok} 项，失败 {fail} 项，已同步更新 {locs} 条数据库路径。",
+        "align.execAttached": "自动补全 {count} 个父容器目录记录",
+        "align.liveBadge": "已通过磁盘与会话预检",
+        "align.notLiveHint": "当前为基于 HRun 数据库的静态方案；建议点右上角「磁盘与会话预检」确认远端无冲突与活跃会话。",
         "advisor.fragmented_roots.title": "代码根目录分散在 {count} 个不同路径",
         "advisor.fragmented_roots.desc": "同一台机器的顶层项目散落在多个相似目录中，建议逐步归拢到统一根目录（如 ~/Codes），日常扫描和搜索更清爽。",
         "advisor.duplicate_host_paths.title": "同一项目在单台机器存在重复路径（{count} 项）",
@@ -4321,7 +4836,7 @@
         "proxy.liveBadge": "本机活跃",
         "proxy.empty": "暂无代理方案，点击右上角「+ 新建代理方案」添加。",
         "scan.heading": "扫描本机与远端代码目录",
-        "scan.desc": "自动读取 1–2 级目录与 Git 远端地址，相同 Git 仓库的跨机器副本会自动归并为同一个项目的多个端。",
+        "scan.desc": "自动递归读取 1–4 级目录（含嵌套子 Git 仓库）与远端地址，相同 Git 仓库的跨机器副本会自动归并为同一个项目的多个端。",
         "scan.configRoots": "配置根目录",
         "scan.start": "开始扫描",
         "scan.scanning": "正在扫描…",
@@ -4855,6 +5370,16 @@
         "settings.raycastHint": "Add scripts/raycast/hrun-launch.sh to Raycast Script Directories to launch any host project from Cmd+Space.",
         "settings.botLabel": "hrun-bot",
         "settings.botHint": "Standalone Feishu WebSocket companion: mobile [y/n] approvals, quiet progress alerts, bidirectional file transfer & project group RBAC (zero public port).",
+        "settings.mcpTitle": "MCP Server (for vme.bot & AI Clients)",
+        "settings.mcpSub": "Zero external deps · Native Stdio & Streamable HTTP (/mcp) with 16 multi-host tools and 3 live resources",
+        "settings.mcpStdioLabel": "Stdio",
+        "settings.mcpStdioHint": "Spawns on demand locally or over SSH (no daemon needed). Pass --read-only to restrict to read-only queries.",
+        "settings.mcpHttpLabel": "HTTP",
+        "settings.mcpHttpHint": "Connects directly to this running hrun web instance (Streamable HTTP 2025-03-26) via Authorization: Bearer or X-HRun-Token (token in ~/.hrun/hrun.db.web.json).",
+        "settings.mcpCopyStdio": "Copy Stdio JSON",
+        "settings.mcpCopyHttp": "Copy HTTP JSON",
+        "settings.mcpToolsLabel": "Tools (16)",
+        "settings.mcpToolsDesc": "list_hosts · list_projects · get_project · get_workspace_analytics · list_live_sessions · launch_session · send_session_input · kill_session · list_project_files · read_project_file · write_project_file · sync_project_context · scan_directories · sync_project_to_host · plan_directory_alignment · execute_directory_alignment",
         "bot.badge": "Optional Companion · Feishu Mobile",
         "bot.title": "hrun-bot — Mobile Feishu Remote Control & Collaboration",
         "bot.desc": "HRun stays 100% local with zero daemons. Pair it with standalone hrun-bot when you want mobile [y/n] approvals, progress alerts, bidirectional file transfer, or Feishu project groups over WebSocket.",
@@ -4946,6 +5471,86 @@
         "advisor.icloud_protected.desc": "Projects under Documents, Desktop, Downloads, or iCloud Drive risk .git/node_modules sync conflicts and macOS TCC permission prompts. Move them to ~/Codes/, then run HRun Scan to relocate paths in place without losing metadata.",
         "advisor.single_host_no_git.title": "{count} active single-host project(s) without Git remote",
         "advisor.single_host_no_git.desc": "These active projects live on only one machine with no Git remote configured. Consider pushing to a private repo or syncing a copy to another host.",
+        "advisor.cross_host_path_drift.title": "{count} multi-host project(s) have inconsistent directory layouts",
+        "advisor.cross_host_path_drift.desc": "The same project sits at different relative paths under each host's standard code root (or outside its standard root). Pick a reference host to align target folders safely.",
+        "advisor.openAlign": "Align Directories",
+        "align.openBtn": "Align Paths",
+        "align.drawerTitle": "Cross-Host Directory Alignment",
+        "align.heading": "Cross-Host Directory Alignment",
+        "align.desc": "Supports different standard code roots per machine and safely moves target folders to match the reference host's relative layout.",
+        "align.configRoots": "Configure Roots",
+        "align.liveCheckBtn": "Pre-flight Check",
+        "align.checking": "Checking…",
+        "align.refHost": "Reference Host (Source of Truth)",
+        "align.targetHost": "Target Host (Will Move Folders)",
+        "align.rootPh": "Standard root, e.g. ~/Codes",
+        "align.swapTip": "Swap reference and target host",
+        "align.rootConfigured": "Configured",
+        "align.rootInferred": "Inferred",
+        "align.formulaText": "Rel Path = Ref Path − {refRoot}  →  Target Path = {targetRoot} / Rel Path",
+        "align.needTwoHosts": "Configure at least 2 hosts to align directory layouts",
+        "align.loading": "Comparing directory layouts across hosts…",
+        "align.kpiReady": "Ready {count}",
+        "align.kpiWarn": "Active Session {count}",
+        "align.kpiBlocked": "Blocked {count}",
+        "align.kpiAligned": "Aligned {count}",
+        "align.kpiRefOnly": "{host} only {count}",
+        "align.kpiTargetOnly": "{host} only {count}",
+        "align.refOnlyTitle": "Only on \"{host}\" ({count})",
+        "align.targetOnlyTitle": "Only on \"{host}\" ({count})",
+        "align.unifiedTitle": "Full Directory Tree",
+        "align.filterAll": "All",
+        "align.filterAligned": "Aligned",
+        "align.badgeAligned": "Synced",
+        "align.badgeDrift": "Drifted",
+        "align.badgeOnly": "{host} only",
+        "align.dirAlignedCnt": "{count} synced",
+        "align.dirDriftCnt": "{count} drifted",
+        "align.dirOnlyCnt": "{count} {host} only",
+        "align.emptyFilter": "No projects match this filter",
+        "align.pullTo": "Pull to {host}",
+        "align.pulling": "Pulling…",
+        "align.pullConfirmTitle": "Cross-Host Pull",
+        "align.pullConfirmMsg": "Pull \"{name}\" from {fromHost} to {toHost} via {method} at:\n{targetPath}\nContinue?",
+        "align.pullStarted": "Started pulling \"{name}\" → {host}",
+        "align.pullMethodGit": "Git Clone",
+        "align.pullMethodRsync": "Rsync",
+        "align.allAlignedTitle": "All shared projects are aligned across both hosts",
+        "align.allAlignedSub": "{count} multi-host project(s) share the exact same relative layout under each host's standard root.",
+        "align.noSharedTitle": "No shared projects between these two hosts",
+        "align.noSharedSub": "Run Scan to merge multi-host projects or choose another host pair.",
+        "align.status.ready": "Ready",
+        "align.status.active_session": "Active Session",
+        "align.status.conflict_target_exists": "Target Exists",
+        "align.status.source_missing": "Source Missing",
+        "align.status.duplicate_paths": "Duplicate Paths",
+        "align.status.nested_conflict": "Nested/Path Conflict",
+        "align.caseOnlyBadge": "Case-only rename",
+        "align.refOutsideBadge": "Ref outside std root",
+        "align.coveredChildren": "Moving this folder also aligns {count} subproject(s):",
+        "align.pathRef": "Ref",
+        "align.pathFrom": "From",
+        "align.pathTo": "To",
+        "align.copyOne": "Copy cmd",
+        "align.copied": "Alignment shell command copied",
+        "align.alignedSummary": "Already aligned projects ({count})",
+        "align.driftTreeTitle": "Drifted directories ({count})",
+        "align.expandAll": "Expand All",
+        "align.collapseAll": "Collapse All",
+        "align.dirCount": "{count} item(s)",
+        "align.selectReady": "Select Ready",
+        "align.selectNone": "Clear",
+        "align.forceActive": "Force move active-session folders",
+        "align.copyScript": "Copy Shell Script",
+        "align.applySelected": "Align Selected",
+        "align.applyCount": "Align Selected ({count})",
+        "align.applying": "Moving folders & updating database…",
+        "align.confirmApply": "Move {count} folder(s) on target host \"{host}\" and update HRun database paths? Existing destinations will never be overwritten.",
+        "align.confirmTitle": "Confirm Directory Alignment",
+        "align.execSummary": "Alignment finished: {ok} succeeded, {fail} failed, {locs} DB path(s) updated.",
+        "align.execAttached": "Auto-linked {count} parent container(s)",
+        "align.liveBadge": "Disk & live sessions verified",
+        "align.notLiveHint": "Showing static plan from HRun DB. Run Pre-flight Check to verify disk conflicts & active sessions on the target host.",
         "advisor.fragmented_roots.title": "Code roots fragmented across {count} directories",
         "advisor.fragmented_roots.desc": "Top-level projects on the same host are spread across multiple parent folders. Consolidating under a single root (e.g. ~/Codes) keeps scans and mental models clean.",
         "advisor.duplicate_host_paths.title": "{count} project(s) with duplicate paths on the same host",
@@ -5130,7 +5735,7 @@
         "proxy.liveBadge": "Active",
         "proxy.empty": "No proxy profiles yet. Click \"+ New Profile\" above to add one.",
         "scan.heading": "Scan Local & Remote Code Directories",
-        "scan.desc": "Reads 1–2 directory levels and Git remotes. Matching Git repositories across machines are automatically merged into multi-endpoint projects.",
+        "scan.desc": "Recursively reads up to 4 directory levels (including nested Git sub-repos) and Git remotes, merging matching cross-machine clones automatically.",
         "scan.configRoots": "Configure Roots",
         "scan.start": "Start Scan",
         "scan.scanning": "Scanning…",
@@ -5709,7 +6314,20 @@
       scanSelectedHostIds: new Set(),
       scanRunning: false,
       scanResult: null,
-      scanCheckedKeys: new Set()
+      scanCheckedKeys: new Set(),
+      // Cross-host alignment state
+      alignRefHostId: 0,
+      alignTargetHostId: 0,
+      alignRefRootOverride: "",
+      alignTargetRootOverride: "",
+      alignLoading: false,
+      alignApplying: false,
+      alignPlan: null,
+      alignCheckedIds: new Set(),
+      alignExecResult: null,
+      alignCollapsedDriftDirs: new Set(),
+      alignUnifiedExpandedDirs: new Set(),
+      alignUnifiedFilter: "all"
     };
 
     function t(key, vars = null) {
@@ -5765,6 +6383,8 @@
         if (h) renderHostDrawerSummary(h);
       } else if (state.activeDrawer === "smart-group") {
         renderSmartGroupDraft();
+      } else if (state.activeDrawer === "align") {
+        renderAlignDrawer();
       }
       if (!silent) showToast(t("lang.switched"));
     }
@@ -8041,12 +8661,17 @@
         state.syncJobs = jobs;
         if (shouldReloadWorkspace) {
           await loadWorkspace(true);
+          if (state.activeDrawer === "align") {
+            await loadAlignPlan(true);
+          }
         } else if (state.activeDrawer === "project-detail" && state.drawerEntityId > 0) {
           const cur = projectById(state.drawerEntityId);
           if (cur) {
             renderProjectDetail(cur);
             document.querySelectorAll(".sync-log-box").forEach(el => { el.scrollTop = el.scrollHeight; });
           }
+        } else if (state.activeDrawer === "align") {
+          renderAlignDrawer();
         }
         scheduleSyncJobsPoll();
       } catch (err) {
@@ -9176,6 +9801,793 @@
     }
 
     /* ---------- Scan & Import (Right Slide-Over Drawer) ---------- */
+    function openAlignDrawer(refHostId = 0, targetHostId = 0) {
+      if (state.hosts.length < 2) {
+        showToast(t("align.needTwoHosts"), true);
+        return;
+      }
+      const localHost = state.hosts.find(h => h.kind === "local") || state.hosts[0];
+      const otherHost = state.hosts.find(h => h.id !== localHost.id) || state.hosts[1];
+      state.alignRefHostId = refHostId && hostById(refHostId) ? refHostId : localHost.id;
+      state.alignTargetHostId = (targetHostId && hostById(targetHostId) && targetHostId !== state.alignRefHostId)
+        ? targetHostId
+        : (state.hosts.find(h => h.id !== state.alignRefHostId)?.id || otherHost.id);
+      state.alignRefRootOverride = "";
+      state.alignTargetRootOverride = "";
+      state.alignPlan = null;
+      state.alignCheckedIds = new Set();
+      state.alignExecResult = null;
+      state.alignCollapsedDriftDirs = new Set();
+      state.alignUnifiedExpandedDirs = new Set();
+      state.alignUnifiedFilter = "all";
+
+      openDrawer("align", t("align.drawerTitle"), { badge: "Multi-Host", wide: true, skipUrlSync: true });
+      populateAlignHostSelectors();
+      loadAlignPlan(true);
+    }
+
+    function preferredHostRootDisplay(host) {
+      if (!host) return "";
+      if (host.standardRoot && host.standardRoot.trim()) return host.standardRoot.trim();
+      const nonProt = (host.scanRoots || []).find(r => r && !/\/(Documents|Desktop|Downloads|Library\/Mobile Documents)\//i.test(r + "/"));
+      if (nonProt) return nonProt;
+      return "~/Codes";
+    }
+
+    function populateAlignHostSelectors() {
+      const refSel = document.querySelector("#align-ref-host");
+      const tgtSel = document.querySelector("#align-target-host");
+      const refRootInput = document.querySelector("#align-ref-root");
+      const tgtRootInput = document.querySelector("#align-target-root");
+      if (!refSel || !tgtSel) return;
+
+      const optHTML = state.hosts.map(h =>
+        `<option value="${h.id}">${escapeHTML(h.name)}${h.kind === "ssh" ? " (SSH)" : ""}</option>`
+      ).join("");
+      refSel.innerHTML = optHTML;
+      tgtSel.innerHTML = optHTML;
+      refSel.value = String(state.alignRefHostId);
+      tgtSel.value = String(state.alignTargetHostId);
+
+      const refHost = hostById(state.alignRefHostId);
+      const tgtHost = hostById(state.alignTargetHostId);
+      if (refRootInput) refRootInput.value = state.alignRefRootOverride || preferredHostRootDisplay(refHost);
+      if (tgtRootInput) tgtRootInput.value = state.alignTargetRootOverride || preferredHostRootDisplay(tgtHost);
+    }
+
+    async function loadAlignPlan(checkLive = true) {
+      if (!state.alignRefHostId || !state.alignTargetHostId || state.alignRefHostId === state.alignTargetHostId) return;
+      state.alignLoading = true;
+      renderAlignDrawer();
+      try {
+        const refHost = hostById(state.alignRefHostId);
+        const tgtHost = hostById(state.alignTargetHostId);
+        const defaultRefRoot = preferredHostRootDisplay(refHost);
+        const defaultTgtRoot = preferredHostRootDisplay(tgtHost);
+        const payload = {
+          refHostId: state.alignRefHostId,
+          targetHostId: state.alignTargetHostId,
+          refRootOverride: state.alignRefRootOverride && state.alignRefRootOverride !== defaultRefRoot ? state.alignRefRootOverride : "",
+          targetRootOverride: state.alignTargetRootOverride && state.alignTargetRootOverride !== defaultTgtRoot ? state.alignTargetRootOverride : "",
+          checkLive: Boolean(checkLive)
+        };
+        const plan = await api("/api/align/plan", {
+          method: "POST",
+          body: JSON.stringify(payload)
+        });
+        state.alignPlan = plan;
+        state.alignCheckedIds = new Set(
+          (plan.items || []).filter(it => it.status === "ready").map(it => it.projectId)
+        );
+        state.alignCollapsedDriftDirs = new Set();
+        state.alignUnifiedExpandedDirs = new Set();
+        state.alignUnifiedFilter = "all";
+      } catch (err) {
+        state.alignPlan = null;
+        showToast(err.message, true);
+      } finally {
+        state.alignLoading = false;
+        renderAlignDrawer();
+      }
+    }
+
+    function alignStatusBadge(it) {
+      const tone = it.status === "ready" ? "ready" : (it.status === "active_session" ? "active_session" : "blocked");
+      const label = t(`align.status.${it.status}`);
+      return `<span class="align-status-pill" data-st="${tone}">${escapeHTML(label)}</span>`;
+    }
+
+    const ALIGN_CHEVRON_SVG = `<svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M4.2 2.5 7.8 6 4.2 9.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    const ALIGN_FOLDER_SVG = `<svg class="align-tree-folder-ico" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2 4.2A1.2 1.2 0 0 1 3.2 3h3l1.3 1.5h5.3A1.2 1.2 0 0 1 14 5.7v6.1a1.2 1.2 0 0 1-1.2 1.2H3.2A1.2 1.2 0 0 1 2 11.8V4.2Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>`;
+    const ALIGN_REPO_SVG = `<svg class="align-tree-folder-ico" width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="3" y="2.5" width="10" height="11" rx="1.6" stroke="currentColor" stroke-width="1.3"/><path d="M5.5 6h5M5.5 9h3.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>`;
+    const ALIGN_CHECK_SVG = `<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true" style="flex-shrink:0;"><path d="M3.2 8.4 6.4 11.6 12.8 4.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    const ALIGN_CLOSE_SVG = `<svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`;
+
+    function buildAlignDirTree(items, compactVirtual = false) {
+      const root = { key: "", name: "", children: [], childrenMap: new Map(), item: null, extraItems: [] };
+      for (const it of (items || [])) {
+        const rawRel = String(it.refRelPath || it.sourceRelPath || it.projectName || it.projectSlug || "").replace(/^\/+|\/+$/g, "");
+        const segs = rawRel ? rawRel.split("/").filter(Boolean) : [it.projectName || "project"];
+        let cur = root;
+        let acc = "";
+        for (const seg of segs) {
+          acc = acc ? `${acc}/${seg}` : seg;
+          let child = cur.childrenMap.get(seg);
+          if (!child) {
+            child = { key: acc, name: seg, children: [], childrenMap: new Map(), item: null, extraItems: [] };
+            cur.childrenMap.set(seg, child);
+            cur.children.push(child);
+          }
+          cur = child;
+        }
+        if (!cur.item) cur.item = it;
+        else cur.extraItems.push(it);
+      }
+
+      const compactNode = node => {
+        node.children = node.children.map(compactNode);
+        if (compactVirtual && node.key !== "" && !node.item && node.extraItems.length === 0 && node.children.length === 1 && node.children[0].children.length > 0) {
+          const only = node.children[0];
+          only.name = `${node.name} / ${only.name}`;
+          return only;
+        }
+        return node;
+      };
+
+      const finalize = node => {
+        node.children.forEach(finalize);
+        node.children.sort((a, b) => {
+          const aIsDir = a.children.length > 0;
+          const bIsDir = b.children.length > 0;
+          if (aIsDir !== bIsDir) return aIsDir ? -1 : 1;
+          return a.name.toLowerCase().localeCompare(b.name.toLowerCase());
+        });
+        let total = 0;
+        let ready = 0;
+        let warn = 0;
+        let blocked = 0;
+        const selectableIds = [];
+        const ownItems = [...(node.item ? [node.item] : []), ...node.extraItems];
+        for (const it of ownItems) {
+          total++;
+          if (it.status === "ready") { ready++; selectableIds.push(it.projectId); }
+          else if (it.status === "active_session") { warn++; selectableIds.push(it.projectId); }
+          else if (it.status !== "aligned") { blocked++; }
+        }
+        for (const ch of node.children) {
+          total += ch.totalCount;
+          ready += ch.readyCount;
+          warn += ch.warnCount;
+          blocked += ch.blockedCount;
+          selectableIds.push(...ch.selectableIds);
+        }
+        node.totalCount = total;
+        node.readyCount = ready;
+        node.warnCount = warn;
+        node.blockedCount = blocked;
+        node.selectableIds = selectableIds;
+      };
+
+      if (compactVirtual) compactNode(root);
+      finalize(root);
+      return root;
+    }
+
+    function collectAlignDirKeys(node, out = []) {
+      for (const ch of (node.children || [])) {
+        if (ch.children.length > 0) {
+          out.push(ch.key);
+          collectAlignDirKeys(ch, out);
+        }
+      }
+      return out;
+    }
+
+    function renderAlignDriftItemCard(it) {
+      const selectable = it.status === "ready" || it.status === "active_session";
+      const checked = selectable && state.alignCheckedIds.has(it.projectId);
+      return `
+        <div class="align-item" data-blocked="${selectable ? "0" : "1"}">
+          <div class="align-item-head">
+            <div class="align-item-left">
+              <input type="checkbox" data-align-check="${it.projectId}" ${checked ? "checked" : ""} ${selectable ? "" : "disabled"}>
+              <span style="font-size:13px;font-weight:580;color:var(--text-primary);">${escapeHTML(it.projectName)}</span>
+              <span class="mono" style="font-size:11px;color:var(--text-quaternary);">${escapeHTML(it.projectSlug)}</span>
+              ${alignStatusBadge(it)}
+              ${it.caseOnlyRename ? `<span class="tag-pill" style="font-size:10.5px;">${escapeHTML(t("align.caseOnlyBadge"))}</span>` : ""}
+              ${!it.refInStandardRoot ? `<span class="tag-pill" style="font-size:10.5px;">${escapeHTML(t("align.refOutsideBadge"))}</span>` : ""}
+            </div>
+            ${it.shellCommand ? `<button class="btn btn-ghost btn-xs" type="button" data-copy-cli-snip="${escapeHTML(it.shellCommand)}">${escapeHTML(t("align.copyOne"))}</button>` : ""}
+          </div>
+          <div class="align-path-diff">
+            <div class="align-path-line">
+              <span class="align-path-tag">${escapeHTML(t("align.pathRef"))}</span>
+              <span class="align-path-ref">${escapeHTML(it.refPath)}</span>
+              <span class="tag-pill" style="font-size:10px;margin-left:4px;">${escapeHTML(it.refRelPath)}</span>
+            </div>
+            <div class="align-path-line">
+              <span class="align-path-tag">${escapeHTML(t("align.pathFrom"))}</span>
+              <span class="align-path-from">${escapeHTML(it.fromPath)}</span>
+            </div>
+            <div class="align-path-line">
+              <span class="align-path-tag">${escapeHTML(t("align.pathTo"))}</span>
+              <span class="align-path-to">${escapeHTML(it.toPath)}</span>
+            </div>
+          </div>
+          ${it.statusReason ? `<div style="font-size:11.5px;color:${it.status === "active_session" ? "#b45309" : "var(--danger)"};">${escapeHTML(it.statusReason)}</div>` : ""}
+          ${(it.coveredChildren || []).length > 0 ? `
+            <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:11.5px;color:var(--text-tertiary);">
+              <span>${escapeHTML(t("align.coveredChildren", { count: it.coveredChildren.length }))}</span>
+              ${it.coveredChildren.map(ch => `<span class="tag-pill mono" style="font-size:10.5px;" title="${escapeHTML(ch.fromPath + " → " + ch.toPath)}">${escapeHTML(ch.projectName)}</span>`).join("")}
+            </div>
+          ` : ""}
+        </div>
+      `;
+    }
+
+    function renderAlignDriftNode(node, depth = 0) {
+      const ownItems = [...(node.item ? [node.item] : []), ...node.extraItems];
+      if (node.children.length === 0) {
+        return ownItems.map(renderAlignDriftItemCard).join("");
+      }
+      const isOpen = !state.alignCollapsedDriftDirs.has(node.key);
+      const selIds = node.selectableIds || [];
+      const checkedCount = selIds.filter(id => state.alignCheckedIds.has(id)).length;
+      const allChecked = selIds.length > 0 && checkedCount === selIds.length;
+      const partial = checkedCount > 0 && checkedCount < selIds.length;
+
+      const pills = [
+        `<span class="tag-pill mono" style="font-size:10.5px;">${escapeHTML(t("align.dirCount", { count: node.totalCount }))}</span>`
+      ];
+      if (node.readyCount > 0) pills.push(`<span class="align-status-pill" data-st="ready">${node.readyCount}</span>`);
+      if (node.warnCount > 0) pills.push(`<span class="align-status-pill" data-st="active_session">${node.warnCount}</span>`);
+      if (node.blockedCount > 0) pills.push(`<span class="align-status-pill" data-st="blocked">${node.blockedCount}</span>`);
+
+      const innerHTML = isOpen ? `
+        <div class="align-tree-children${depth > 0 ? " is-nested" : ""}">
+          ${ownItems.map(renderAlignDriftItemCard).join("")}
+          ${node.children.map(ch => renderAlignDriftNode(ch, depth + 1)).join("")}
+        </div>
+      ` : "";
+
+      return `
+        <div class="${depth === 0 ? "align-tree-group" : ""}">
+          <div class="align-tree-dir-head" data-align-dir-toggle="drift:${escapeHTML(node.key)}">
+            <div class="align-tree-dir-left">
+              <input type="checkbox" data-align-dir-check="${escapeHTML(selIds.join(","))}" data-align-partial="${partial ? "1" : "0"}" ${allChecked ? "checked" : ""} ${selIds.length === 0 ? "disabled" : ""}>
+              <span class="align-tree-chev${isOpen ? " is-open" : ""}">${ALIGN_CHEVRON_SVG}</span>
+              ${ALIGN_FOLDER_SVG}
+              <span class="align-tree-dir-name" title="${escapeHTML(node.key)}">${escapeHTML(node.name)}</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
+              ${pills.join("")}
+            </div>
+          </div>
+          ${innerHTML}
+        </div>
+      `;
+    }
+
+    function isAlignPullRunning(projectId, targetHostId) {
+      return (state.syncJobs || []).some(
+        j => j.status === "running" && j.projectId === projectId && j.targetHostId === targetHostId
+      );
+    }
+
+    function buildAlignUnifiedTree(plan, filter = "all") {
+      const root = { key: "", name: "", children: [], childrenMap: new Map(), entry: null };
+      const upsert = (relPath, entry) => {
+        const cleanRel = String(relPath || entry.projectName || entry.projectSlug || "").replace(/^\/+|\/+$/g, "");
+        const segs = cleanRel ? cleanRel.split("/").filter(Boolean) : [entry.projectName || "project"];
+        let cur = root;
+        let acc = "";
+        for (const seg of segs) {
+          acc = acc ? `${acc}/${seg}` : seg;
+          let child = cur.childrenMap.get(seg);
+          if (!child) {
+            child = { key: acc, name: seg, children: [], childrenMap: new Map(), entry: null };
+            cur.childrenMap.set(seg, child);
+            cur.children.push(child);
+          }
+          cur = child;
+        }
+        // Prefer drift > aligned > single-host if exact same rel path appears twice.
+        if (!cur.entry || entry.kind === "drift") {
+          cur.entry = entry;
+        }
+      };
+
+      for (const a of (plan.alignedItems || [])) {
+        upsert(a.refRelPath, {
+          kind: "aligned",
+          projectId: a.projectId,
+          projectSlug: a.projectSlug,
+          projectName: a.projectName,
+          relPath: a.refRelPath,
+          refPath: a.refPath,
+          targetPath: a.fromPath,
+          hasGit: false
+        });
+      }
+      for (const it of (plan.items || [])) {
+        upsert(it.refRelPath, {
+          kind: "drift",
+          projectId: it.projectId,
+          projectSlug: it.projectSlug,
+          projectName: it.projectName,
+          relPath: it.refRelPath,
+          refPath: it.refPath,
+          fromPath: it.fromPath,
+          toPath: it.toPath,
+          status: it.status
+        });
+        for (const ch of (it.coveredChildren || [])) {
+          const chRel = it.refRelPath ? `${it.refRelPath}/${ch.projectName}` : ch.projectName;
+          upsert(chRel, {
+            kind: "drift",
+            projectId: ch.projectId,
+            projectSlug: ch.projectSlug,
+            projectName: ch.projectName,
+            relPath: chRel,
+            fromPath: ch.fromPath,
+            toPath: ch.toPath,
+            status: it.status
+          });
+        }
+      }
+      for (const r of (plan.refOnlyItems || [])) {
+        upsert(r.sourceRelPath, {
+          kind: "refOnly",
+          projectId: r.projectId,
+          projectSlug: r.projectSlug,
+          projectName: r.projectName,
+          relPath: r.sourceRelPath,
+          hasGit: Boolean(r.hasGit),
+          sourceHostId: r.sourceHostId,
+          sourceHostName: r.sourceHostName,
+          sourcePath: r.sourcePath,
+          otherHostId: r.otherHostId,
+          otherHostName: r.otherHostName,
+          suggestedTarget: r.suggestedTarget
+        });
+      }
+      for (const tItem of (plan.targetOnlyItems || [])) {
+        upsert(tItem.sourceRelPath, {
+          kind: "targetOnly",
+          projectId: tItem.projectId,
+          projectSlug: tItem.projectSlug,
+          projectName: tItem.projectName,
+          relPath: tItem.sourceRelPath,
+          hasGit: Boolean(tItem.hasGit),
+          sourceHostId: tItem.sourceHostId,
+          sourceHostName: tItem.sourceHostName,
+          sourcePath: tItem.sourcePath,
+          otherHostId: tItem.otherHostId,
+          otherHostName: tItem.otherHostName,
+          suggestedTarget: tItem.suggestedTarget
+        });
+      }
+
+      const pruneAndCount = node => {
+        const keptChildren = [];
+        const counts = { aligned: 0, drift: 0, refOnly: 0, targetOnly: 0 };
+        for (const ch of node.children) {
+          const keep = pruneAndCount(ch);
+          if (keep) {
+            keptChildren.push(ch);
+            if (ch.children.length === 0) {
+              if (ch.entry && counts[ch.entry.kind] !== undefined) counts[ch.entry.kind]++;
+            } else {
+              counts.aligned += ch.counts.aligned;
+              counts.drift += ch.counts.drift;
+              counts.refOnly += ch.counts.refOnly;
+              counts.targetOnly += ch.counts.targetOnly;
+              // Include a Git repo container itself (e.g. Cordis/qforge) in parent's breakdown
+              if (ch.entry && ch.entry.hasGit && counts[ch.entry.kind] !== undefined) {
+                counts[ch.entry.kind]++;
+              }
+            }
+          }
+        }
+        keptChildren.sort((a, b) => {
+          const aIsDir = a.children.length > 0;
+          const bIsDir = b.children.length > 0;
+          if (aIsDir !== bIsDir) return aIsDir ? -1 : 1;
+          return a.name.toLowerCase().localeCompare(b.name.toLowerCase());
+        });
+        node.children = keptChildren;
+        node.counts = counts;
+        const ownMatch = node.entry && (filter === "all" || node.entry.kind === filter);
+        return node.key === "" || keptChildren.length > 0 || Boolean(ownMatch);
+      };
+
+      pruneAndCount(root);
+      return root;
+    }
+
+    function renderAlignPresencePill(entry, plan) {
+      if (!entry) return "";
+      if (entry.kind === "aligned") {
+        return `<span class="align-presence-pill" data-kind="aligned">${escapeHTML(t("align.badgeAligned"))}</span>`;
+      }
+      if (entry.kind === "drift") {
+        return `<span class="align-presence-pill" data-kind="drift">${escapeHTML(t("align.badgeDrift"))}</span>`;
+      }
+      if (entry.kind === "refOnly") {
+        return `<span class="align-presence-pill" data-kind="refOnly">${escapeHTML(t("align.badgeOnly", { host: plan.refHost.hostName }))}</span>`;
+      }
+      if (entry.kind === "targetOnly") {
+        return `<span class="align-presence-pill" data-kind="targetOnly">${escapeHTML(t("align.badgeOnly", { host: plan.targetHost.hostName }))}</span>`;
+      }
+      return "";
+    }
+
+    function renderAlignUnifiedPullBtn(entry, hasChildren) {
+      if (!entry || (entry.kind !== "refOnly" && entry.kind !== "targetOnly")) return "";
+      if (hasChildren && !entry.hasGit) return "";
+      const running = isAlignPullRunning(entry.projectId, entry.otherHostId);
+      return `<button class="btn btn-xs" type="button" data-align-pull-proj="${entry.projectId}" data-align-pull-src="${entry.sourceHostId}" data-align-pull-dst="${entry.otherHostId}" data-align-pull-path="${escapeHTML(entry.suggestedTarget)}" data-align-pull-git="${entry.hasGit ? "1" : "0"}" data-align-pull-name="${escapeHTML(entry.projectName)}" data-align-pull-from-name="${escapeHTML(entry.sourceHostName)}" data-align-pull-to-name="${escapeHTML(entry.otherHostName)}" ${running ? "disabled" : ""} style="flex-shrink:0;">${escapeHTML(running ? t("align.pulling") : t("align.pullTo", { host: entry.otherHostName }))}</button>`;
+    }
+
+    function renderAlignUnifiedNode(node, plan, depth = 0) {
+      const hasChildren = node.children.length > 0;
+      const e = node.entry;
+      let tip = node.key;
+      if (e) {
+        if (e.kind === "aligned") {
+          tip = `${plan.refHost.hostName}: ${e.refPath}\n${plan.targetHost.hostName}: ${e.targetPath}`;
+        } else if (e.kind === "drift") {
+          tip = `${t("align.pathFrom")}: ${e.fromPath}\n${t("align.pathTo")}: ${e.toPath}`;
+        } else {
+          tip = `${e.sourceHostName}: ${e.sourcePath}\n→ ${e.otherHostName}: ${e.suggestedTarget}`;
+        }
+      }
+      const pullBtnHTML = renderAlignUnifiedPullBtn(e, hasChildren);
+
+      if (!hasChildren) {
+        return `
+          <div class="align-aligned-node-row" style="padding-left:${8 + depth * 18}px;" title="${escapeHTML(tip)}">
+            <div class="align-aligned-node-left">
+              <span style="width:16px;flex-shrink:0;"></span>
+              ${ALIGN_REPO_SVG}
+              <span style="font-weight:520;color:var(--text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHTML(e ? e.projectName : node.name)}</span>
+              ${renderAlignPresencePill(e, plan)}
+              ${e && e.hasGit ? `<span class="tag-pill mono" style="font-size:9.5px;">Git</span>` : ""}
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;max-width:56%;">
+              ${pullBtnHTML || `<span class="mono" style="color:var(--text-quaternary);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHTML(node.key)}</span>`}
+            </div>
+          </div>
+        `;
+      }
+
+      const isOpen = state.alignUnifiedExpandedDirs.has(node.key);
+      const pills = [];
+      if (node.counts.drift > 0) pills.push(`<span class="align-presence-pill" data-kind="drift">${escapeHTML(t("align.dirDriftCnt", { count: node.counts.drift }))}</span>`);
+      if (node.counts.aligned > 0) pills.push(`<span class="align-presence-pill" data-kind="aligned">${escapeHTML(t("align.dirAlignedCnt", { count: node.counts.aligned }))}</span>`);
+      if (node.counts.refOnly > 0) pills.push(`<span class="align-presence-pill" data-kind="refOnly">${escapeHTML(t("align.dirOnlyCnt", { count: node.counts.refOnly, host: plan.refHost.hostName }))}</span>`);
+      if (node.counts.targetOnly > 0) pills.push(`<span class="align-presence-pill" data-kind="targetOnly">${escapeHTML(t("align.dirOnlyCnt", { count: node.counts.targetOnly, host: plan.targetHost.hostName }))}</span>`);
+
+      return `
+        <div>
+          <div class="align-aligned-node-row is-dir" style="padding-left:${8 + depth * 18}px;" data-align-dir-toggle="unified:${escapeHTML(node.key)}" title="${escapeHTML(tip)}">
+            <div class="align-aligned-node-left">
+              <span class="align-tree-chev${isOpen ? " is-open" : ""}">${ALIGN_CHEVRON_SVG}</span>
+              ${ALIGN_FOLDER_SVG}
+              <span class="mono" style="font-weight:560;color:var(--text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHTML(node.name)}</span>
+              ${e && e.hasGit ? `<span class="tag-pill mono" style="font-size:9.5px;">Git</span>` : ""}
+              ${pills.join("")}
+            </div>
+            ${pullBtnHTML ? `<div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">${pullBtnHTML}</div>` : ""}
+          </div>
+          ${isOpen ? `
+            <div class="align-tree-children is-nested" style="margin-left:${16 + depth * 18}px;padding-left:6px;gap:2px;">
+              ${node.children.map(ch => renderAlignUnifiedNode(ch, plan, 0)).join("")}
+            </div>
+          ` : ""}
+        </div>
+      `;
+    }
+
+    async function pullSingleHostFromAlign(btn) {
+      const projectId = Number(btn.dataset.alignPullProj || "0");
+      const sourceHostId = Number(btn.dataset.alignPullSrc || "0");
+      const targetHostId = Number(btn.dataset.alignPullDst || "0");
+      const targetPath = (btn.dataset.alignPullPath || "").trim();
+      const hasGit = btn.dataset.alignPullGit === "1";
+      const projName = btn.dataset.alignPullName || "";
+      const fromName = btn.dataset.alignPullFromName || "";
+      const toName = btn.dataset.alignPullToName || "";
+      if (!projectId || !targetHostId || !targetPath) return;
+
+      const methodLabel = hasGit ? t("align.pullMethodGit") : t("align.pullMethodRsync");
+      const ok = await askConfirm(
+        t("align.pullConfirmTitle"),
+        t("align.pullConfirmMsg", { method: methodLabel, name: projName, fromHost: fromName, toHost: toName, targetPath }),
+        t("align.pullTo", { host: toName })
+      );
+      if (!ok) return;
+
+      btn.disabled = true;
+      btn.textContent = t("align.pulling");
+      try {
+        const res = await api(`/api/projects/${projectId}/sync?async=1`, {
+          method: "POST",
+          body: JSON.stringify({
+            targetHostId,
+            targetPath,
+            sourceHostId,
+            method: "",
+            excludeCaches: true,
+            setDefault: false,
+            async: true
+          })
+        });
+        if (res.job) {
+          syncJobsKnownStatus[res.job.id] = res.job.status;
+          state.syncJobs = [res.job, ...(state.syncJobs || []).filter(j => j.id !== res.job.id)];
+        }
+        showToast(t("align.pullStarted", { name: projName, host: toName }));
+        renderAlignDrawer();
+        scheduleSyncJobsPoll();
+      } catch (err) {
+        showToast(err.message, true);
+        renderAlignDrawer();
+      }
+    }
+
+    function renderAlignDrawer() {
+      const refBadge = document.querySelector("#align-ref-root-badge");
+      const tgtBadge = document.querySelector("#align-target-root-badge");
+      const formulaEl = document.querySelector("#align-formula");
+      const kpiEl = document.querySelector("#align-kpi-strip");
+      const execBanner = document.querySelector("#align-exec-banner");
+      const resultsEl = document.querySelector("#align-results");
+      const footerEl = document.querySelector("#align-footer-bar");
+      const checkBtn = document.querySelector("#align-run-check");
+      const applyBtn = document.querySelector("#align-apply-btn");
+      const copyBtn = document.querySelector("#align-copy-script");
+      const forceWrap = document.querySelector("#align-force-wrap");
+      const forceChk = document.querySelector("#align-force-active");
+      if (!resultsEl) return;
+
+      if (checkBtn) {
+        checkBtn.disabled = state.alignLoading || state.alignApplying;
+        checkBtn.textContent = state.alignLoading ? t("align.checking") : t("align.liveCheckBtn");
+      }
+
+      const plan = state.alignPlan;
+      if (plan) {
+        if (refBadge) refBadge.textContent = plan.refHost.configuredRoot ? t("align.rootConfigured") : t("align.rootInferred");
+        if (tgtBadge) tgtBadge.textContent = plan.targetHost.configuredRoot ? t("align.rootConfigured") : t("align.rootInferred");
+        if (formulaEl) {
+          formulaEl.innerHTML = `
+            <span class="mono">${escapeHTML(t("align.formulaText", { refRoot: plan.refHost.standardRoot, targetRoot: plan.targetHost.standardRoot }))}</span>
+            ${plan.checkedLive
+              ? `<span class="tag-pill tag-create" style="font-size:10.5px;display:inline-flex;align-items:center;gap:4px;">${ALIGN_CHECK_SVG}<span>${escapeHTML(t("align.liveBadge"))}</span></span>`
+              : `<span style="font-size:11px;color:var(--text-quaternary);">${escapeHTML(t("align.notLiveHint"))}</span>`}
+          `;
+        }
+      } else {
+        const refHost = hostById(state.alignRefHostId);
+        const tgtHost = hostById(state.alignTargetHostId);
+        if (refBadge) refBadge.textContent = "";
+        if (tgtBadge) tgtBadge.textContent = "";
+        if (formulaEl) {
+          formulaEl.innerHTML = `<span class="mono">${escapeHTML(t("align.formulaText", {
+            refRoot: state.alignRefRootOverride || preferredHostRootDisplay(refHost),
+            targetRoot: state.alignTargetRootOverride || preferredHostRootDisplay(tgtHost)
+          }))}</span>`;
+        }
+      }
+
+      // Execution results banner
+      if (execBanner) {
+        if (state.alignExecResult) {
+          const er = state.alignExecResult;
+          const failRows = (er.results || []).filter(r => !r.ok);
+          const attachedTotal = (er.results || []).reduce((acc, r) => acc + (r.attachedAncestors || 0), 0);
+          execBanner.hidden = false;
+          execBanner.innerHTML = `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <span style="font-weight:560;color:${er.failed > 0 ? "var(--danger)" : "var(--success)"};">
+                ${escapeHTML(t("align.execSummary", { ok: er.succeeded, fail: er.failed, locs: er.updatedLocations }))}
+                ${attachedTotal > 0 ? ` · ${escapeHTML(t("align.execAttached", { count: attachedTotal }))}` : ""}
+              </span>
+              <button class="btn btn-ghost btn-xs" type="button" id="align-dismiss-exec">${ALIGN_CLOSE_SVG}</button>
+            </div>
+            ${failRows.map(fr => `<div style="font-size:11.5px;color:var(--danger);">${escapeHTML(fr.projectName)}: ${escapeHTML(fr.error || "")}</div>`).join("")}
+          `;
+        } else {
+          execBanner.hidden = true;
+          execBanner.innerHTML = "";
+        }
+      }
+
+      if (state.alignLoading) {
+        if (kpiEl) kpiEl.hidden = true;
+        if (footerEl) footerEl.hidden = true;
+        resultsEl.innerHTML = `<div class="empty-state" style="padding:44px 20px;"><div class="empty-state-title">${escapeHTML(t("align.loading"))}</div></div>`;
+        return;
+      }
+
+      if (!plan) {
+        if (kpiEl) kpiEl.hidden = true;
+        if (footerEl) footerEl.hidden = true;
+        resultsEl.innerHTML = "";
+        return;
+      }
+
+      // KPI Strip
+      if (kpiEl) {
+        kpiEl.hidden = false;
+        kpiEl.innerHTML = `
+          <span class="align-kpi-pill" data-tone="${plan.readyCount > 0 ? "ready" : ""}">${escapeHTML(t("align.kpiReady", { count: plan.readyCount }))}</span>
+          ${plan.warningCount > 0 ? `<span class="align-kpi-pill" data-tone="warn">${escapeHTML(t("align.kpiWarn", { count: plan.warningCount }))}</span>` : ""}
+          ${plan.blockedCount > 0 ? `<span class="align-kpi-pill" data-tone="block">${escapeHTML(t("align.kpiBlocked", { count: plan.blockedCount }))}</span>` : ""}
+          <span class="align-kpi-pill" style="cursor:pointer;" data-align-filter="aligned">${escapeHTML(t("align.kpiAligned", { count: plan.alignedCount }))}</span>
+          ${plan.refOnlyCount > 0 ? `<span class="align-kpi-pill" style="cursor:pointer;" data-align-filter="refOnly">${escapeHTML(t("align.kpiRefOnly", { host: plan.refHost.hostName, count: plan.refOnlyCount }))}</span>` : ""}
+          ${plan.targetOnlyCount > 0 ? `<span class="align-kpi-pill" style="cursor:pointer;" data-align-filter="targetOnly">${escapeHTML(t("align.kpiTargetOnly", { host: plan.targetHost.hostName, count: plan.targetOnlyCount }))}</span>` : ""}
+          ${plan.diskCheckError ? `<span class="tag-pill" style="background:var(--danger-bg);border-color:var(--danger-bd);color:var(--danger);font-size:11px;">${escapeHTML(plan.diskCheckError)}</span>` : ""}
+        `;
+      }
+
+      const items = plan.items || [];
+      const aligned = plan.alignedItems || [];
+      const refOnly = plan.refOnlyItems || [];
+      const targetOnly = plan.targetOnlyItems || [];
+      const totalUnifiedCount = aligned.length + items.length + refOnly.length + targetOnly.length;
+
+      let bodyHTML = "";
+      if (totalUnifiedCount === 0) {
+        bodyHTML = `
+          <div class="empty-state" style="padding:44px 20px;">
+            <div class="empty-state-title">${escapeHTML(t("align.noSharedTitle"))}</div>
+            <div class="empty-state-sub">${escapeHTML(t("align.noSharedSub"))}</div>
+          </div>
+        `;
+      } else {
+        if (items.length === 0 && aligned.length > 0) {
+          bodyHTML += `
+            <div class="align-clean-strip">
+              ${ALIGN_CHECK_SVG}
+              <span>${escapeHTML(t("align.allAlignedTitle"))} · ${escapeHTML(t("align.allAlignedSub", { count: aligned.length }))}</span>
+            </div>
+          `;
+        } else if (items.length > 0) {
+          const driftTree = buildAlignDirTree(items, true);
+          const driftDirKeys = collectAlignDirKeys(driftTree);
+          bodyHTML += `
+            <div class="align-section-bar">
+              <span class="align-section-title">${ALIGN_FOLDER_SVG}<span>${escapeHTML(t("align.driftTreeTitle", { count: items.length }))}</span></span>
+              ${driftDirKeys.length > 0 ? `
+                <div style="display:flex;align-items:center;gap:4px;">
+                  <button class="btn btn-ghost btn-xs" type="button" data-align-tree-act="drift:expand">${escapeHTML(t("align.expandAll"))}</button>
+                  <button class="btn btn-ghost btn-xs" type="button" data-align-tree-act="drift:collapse">${escapeHTML(t("align.collapseAll"))}</button>
+                </div>
+              ` : ""}
+            </div>
+            <div class="align-tree">
+              ${driftTree.children.map(ch => renderAlignDriftNode(ch, 0)).join("")}
+            </div>
+          `;
+        }
+
+        const unifiedTree = buildAlignUnifiedTree(plan, state.alignUnifiedFilter);
+        const unifiedDirKeys = collectAlignDirKeys(unifiedTree);
+        const filterBtns = [
+          { key: "all", label: `${t("align.filterAll")} (${totalUnifiedCount})` },
+          { key: "aligned", label: `${t("align.filterAligned")} (${aligned.length})` },
+          ...(refOnly.length > 0 ? [{ key: "refOnly", label: `${t("align.badgeOnly", { host: plan.refHost.hostName })} (${refOnly.length})` }] : []),
+          ...(targetOnly.length > 0 ? [{ key: "targetOnly", label: `${t("align.badgeOnly", { host: plan.targetHost.hostName })} (${targetOnly.length})` }] : [])
+        ];
+        bodyHTML += `
+          <div class="align-aligned-section" style="margin-top:10px;">
+            <div class="align-aligned-head" style="cursor:default;flex-wrap:wrap;">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span class="align-section-title">${ALIGN_FOLDER_SVG}<span>${escapeHTML(t("align.unifiedTitle"))}</span></span>
+                <div class="align-filter-bar">
+                  ${filterBtns.map(fb => `<button class="align-filter-btn${state.alignUnifiedFilter === fb.key ? " is-active" : ""}" type="button" data-align-filter="${fb.key}">${escapeHTML(fb.label)}</button>`).join("")}
+                </div>
+              </div>
+              ${unifiedDirKeys.length > 0 ? `
+                <div style="display:flex;align-items:center;gap:4px;">
+                  <button class="btn btn-ghost btn-xs" type="button" data-align-tree-act="unified:expand">${escapeHTML(t("align.expandAll"))}</button>
+                  <button class="btn btn-ghost btn-xs" type="button" data-align-tree-act="unified:collapse">${escapeHTML(t("align.collapseAll"))}</button>
+                </div>
+              ` : ""}
+            </div>
+            <div class="align-aligned-body">
+              ${unifiedTree.children.length > 0
+                ? unifiedTree.children.map(ch => renderAlignUnifiedNode(ch, plan, 0)).join("")
+                : `<div style="padding:18px 8px;text-align:center;font-size:12px;color:var(--text-tertiary);">${escapeHTML(t("align.emptyFilter"))}</div>`}
+            </div>
+          </div>
+        `;
+      }
+
+      resultsEl.innerHTML = bodyHTML;
+      // Sync indeterminate visual state for partially-checked directory group checkboxes
+      resultsEl.querySelectorAll("input[data-align-dir-check]").forEach(el => {
+        el.indeterminate = el.dataset.alignPartial === "1";
+      });
+
+      // Footer bar
+      if (footerEl) {
+        const actionable = items.filter(it => it.status === "ready" || it.status === "active_session");
+        footerEl.hidden = actionable.length === 0;
+        const selectedItems = actionable.filter(it => state.alignCheckedIds.has(it.projectId));
+        const hasSelectedActive = selectedItems.some(it => it.status === "active_session");
+        if (forceWrap) forceWrap.hidden = !hasSelectedActive;
+        if (!hasSelectedActive && forceChk) forceChk.checked = false;
+
+        if (copyBtn) copyBtn.disabled = selectedItems.length === 0 || state.alignApplying;
+        if (applyBtn) {
+          applyBtn.disabled = selectedItems.length === 0 || state.alignApplying || (hasSelectedActive && forceChk && !forceChk.checked);
+          applyBtn.textContent = state.alignApplying
+            ? t("align.applying")
+            : (selectedItems.length > 0 ? t("align.applyCount", { count: selectedItems.length }) : t("align.applySelected"));
+        }
+      }
+    }
+
+    function copySelectedAlignScript() {
+      const plan = state.alignPlan;
+      if (!plan) return;
+      const selected = (plan.items || []).filter(it => state.alignCheckedIds.has(it.projectId) && it.shellCommand);
+      if (selected.length === 0) return;
+      const header = `# HRun Cross-Host Directory Alignment\n# Reference: ${plan.refHost.hostName} (${plan.refHost.standardRoot})\n# Target:    ${plan.targetHost.hostName} (${plan.targetHost.standardRoot})\n`;
+      const body = selected.map(it => `# ${it.projectName} (${it.refRelPath})\n${it.shellCommand}`).join("\n\n");
+      copyText(`${header}\n${body}\n`, t("align.copied"));
+    }
+
+    async function executeSelectedAlign() {
+      const plan = state.alignPlan;
+      if (!plan || state.alignApplying) return;
+      const selected = (plan.items || []).filter(
+        it => state.alignCheckedIds.has(it.projectId) && (it.status === "ready" || it.status === "active_session")
+      );
+      if (selected.length === 0) return;
+      const forceActive = Boolean(document.querySelector("#align-force-active")?.checked);
+      const ok = await askConfirm(
+        t("align.confirmTitle"),
+        t("align.confirmApply", { host: plan.targetHost.hostName, count: selected.length }),
+        t("align.applyCount", { count: selected.length })
+      );
+      if (!ok) return;
+
+      state.alignApplying = true;
+      state.alignExecResult = null;
+      renderAlignDrawer();
+      try {
+        const res = await api("/api/align/execute", {
+          method: "POST",
+          body: JSON.stringify({
+            refHostId: plan.refHost.hostId,
+            targetHostId: plan.targetHost.hostId,
+            forceActive,
+            items: selected.map(it => ({
+              projectId: it.projectId,
+              locationId: it.locationId,
+              fromPath: it.fromPath,
+              toPath: it.toPath,
+              caseOnlyRename: Boolean(it.caseOnlyRename)
+            }))
+          })
+        });
+        state.alignExecResult = res;
+        showToast(t("align.execSummary", { ok: res.succeeded, fail: res.failed, locs: res.updatedLocations }), res.failed > 0 && res.succeeded === 0);
+        await loadWorkspace();
+        if (state.view === "analytics") await loadAnalytics();
+        await loadAlignPlan(true);
+      } catch (err) {
+        showToast(err.message, true);
+      } finally {
+        state.alignApplying = false;
+        renderAlignDrawer();
+      }
+    }
+
     function openScanDrawer(preselectHostIds = null, autoRun = false) {
       if (Array.isArray(preselectHostIds) && preselectHostIds.length > 0) {
         state.scanSelectedHostIds = new Set(preselectHostIds);
@@ -10075,6 +11487,9 @@
                     const descText = t(`advisor.${rec.code}.desc`);
                     const sevLabel = t(`advisor.sev.${rec.severity}`);
                     const actions = [];
+                    if (rec.code === "cross_host_path_drift") {
+                      actions.push(`<button class="btn btn-primary btn-xs" type="button" data-open-align>${escapeHTML(t("advisor.openAlign"))}</button>`);
+                    }
                     if (rec.code === "icloud_protected" || rec.code === "duplicate_host_paths" || rec.code === "fragmented_roots") {
                       actions.push(`<button class="btn btn-xs" type="button" data-advisor-scan>${escapeHTML(t("advisor.goScan"))}</button>`);
                     }
@@ -10100,7 +11515,7 @@
                             ${rec.hostCounts.map(hc => `<span class="tag-pill mono" style="font-size:11px;">${escapeHTML(hc.hostName)}${hc.kind === "ssh" ? " (SSH)" : ""}: ${hc.count}</span>`).join("")}
                           </div>
                         ` : ""}
-                        ${rec.summary && rec.code === "fragmented_roots" ? `<div class="adv-cmd"><span>${escapeHTML(rec.summary)}</span></div>` : ""}
+                        ${rec.summary && (rec.code === "fragmented_roots" || rec.code === "cross_host_path_drift") ? `<div class="adv-cmd"><span>${escapeHTML(rec.summary)}</span></div>` : ""}
                         ${(rec.hostCommands || []).length > 0 ? rec.hostCommands.map(hc => `
                           <div class="adv-cmd">
                             <span style="display:inline-flex;align-items:center;gap:7px;min-width:0;flex:1;">
@@ -11435,6 +12850,42 @@
                     <a class="btn btn-ghost btn-xs" href="https://ice5kysl.github.io/hrun/bot-guide.html" target="_blank" rel="noopener" style="text-decoration:none;">${escapeHTML(t("bot.openGuide"))}</a>
                   </div>
                 </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="group-panel">
+            <div class="group-head">
+              <div class="group-title">
+                <span>${escapeHTML(t("settings.mcpTitle"))}</span>
+                <span style="font-size:11.5px;color:var(--text-quaternary);font-weight:400;">${escapeHTML(t("settings.mcpSub"))}</span>
+              </div>
+            </div>
+            <div class="detail-meta-list" style="border:0;border-radius:0;">
+              <div class="detail-meta-row">
+                <div class="detail-meta-key">${escapeHTML(t("settings.mcpStdioLabel"))}</div>
+                <div class="detail-meta-val" style="flex-direction:column;align-items:flex-start;gap:6px;">
+                  <div style="font-size:11.5px;color:var(--text-tertiary);">${escapeHTML(t("settings.mcpStdioHint"))}</div>
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    <button class="btn btn-xs mono" type="button" data-copy-cli-snip="hrun mcp">hrun mcp</button>
+                    <button class="btn btn-xs mono" type="button" data-copy-cli-snip="hrun mcp --read-only">hrun mcp --read-only</button>
+                    <button class="btn btn-ghost btn-xs" type="button" data-copy-cli-snip="${escapeHTML(JSON.stringify({ mcpServers: { hrun: { command: "hrun", args: ["mcp"] } } }, null, 2))}">${escapeHTML(t("settings.mcpCopyStdio"))}</button>
+                  </div>
+                </div>
+              </div>
+              <div class="detail-meta-row">
+                <div class="detail-meta-key">${escapeHTML(t("settings.mcpHttpLabel"))}</div>
+                <div class="detail-meta-val" style="flex-direction:column;align-items:flex-start;gap:6px;">
+                  <div style="font-size:11.5px;color:var(--text-tertiary);">${escapeHTML(t("settings.mcpHttpHint"))}</div>
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    <button class="btn btn-xs mono" type="button" data-copy-cli-snip="${escapeHTML(window.location.origin + "/mcp")}">${escapeHTML(window.location.origin + "/mcp")}</button>
+                    <button class="btn btn-ghost btn-xs" type="button" data-copy-cli-snip="${escapeHTML(JSON.stringify({ mcpServers: { hrun: { url: window.location.origin + "/mcp", headers: { Authorization: "Bearer " + (state.token || "<token>") } } } }, null, 2))}">${escapeHTML(t("settings.mcpCopyHttp"))}</button>
+                  </div>
+                </div>
+              </div>
+              <div class="detail-meta-row">
+                <div class="detail-meta-key">${escapeHTML(t("settings.mcpToolsLabel"))}</div>
+                <div class="detail-meta-val mono" style="font-size:11px;color:var(--text-tertiary);line-height:1.6;">${escapeHTML(t("settings.mcpToolsDesc"))}</div>
               </div>
             </div>
           </div>
@@ -12851,6 +14302,15 @@
         openScanDrawer(null, false);
         return;
       }
+      if (event.target.closest("[data-open-align]")) {
+        openAlignDrawer();
+        return;
+      }
+      if (event.target.closest("#align-dismiss-exec")) {
+        state.alignExecResult = null;
+        renderAlignDrawer();
+        return;
+      }
       const guideJump = event.target.closest("[data-guide-jump]");
       if (guideJump) {
         navigateView(guideJump.dataset.guideJump);
@@ -13130,7 +14590,153 @@
     });
 
     document.querySelector("#btn-hosts-enrich").addEventListener("click", e => enrichDescriptions(0, false, e.currentTarget));
+    document.querySelector("#btn-hosts-align").addEventListener("click", () => openAlignDrawer());
     document.querySelector("#btn-hosts-scan").addEventListener("click", () => openScanDrawer());
+
+    // Cross-host alignment drawer controls
+    document.querySelector("#align-ref-host").addEventListener("change", e => {
+      const nextRef = Number(e.target.value);
+      if (nextRef === state.alignTargetHostId) {
+        state.alignTargetHostId = state.alignRefHostId;
+      }
+      state.alignRefHostId = nextRef;
+      state.alignRefRootOverride = "";
+      state.alignTargetRootOverride = "";
+      state.alignExecResult = null;
+      populateAlignHostSelectors();
+      loadAlignPlan(true);
+    });
+    document.querySelector("#align-target-host").addEventListener("change", e => {
+      const nextTgt = Number(e.target.value);
+      if (nextTgt === state.alignRefHostId) {
+        state.alignRefHostId = state.alignTargetHostId;
+      }
+      state.alignTargetHostId = nextTgt;
+      state.alignRefRootOverride = "";
+      state.alignTargetRootOverride = "";
+      state.alignExecResult = null;
+      populateAlignHostSelectors();
+      loadAlignPlan(true);
+    });
+    document.querySelector("#align-swap-hosts").addEventListener("click", () => {
+      const oldRef = state.alignRefHostId;
+      const oldRefRoot = state.alignRefRootOverride;
+      state.alignRefHostId = state.alignTargetHostId;
+      state.alignTargetHostId = oldRef;
+      state.alignRefRootOverride = state.alignTargetRootOverride;
+      state.alignTargetRootOverride = oldRefRoot;
+      state.alignExecResult = null;
+      populateAlignHostSelectors();
+      loadAlignPlan(true);
+    });
+    const handleAlignRootCommit = () => {
+      const refVal = (document.querySelector("#align-ref-root")?.value || "").trim();
+      const tgtVal = (document.querySelector("#align-target-root")?.value || "").trim();
+      if (refVal !== state.alignRefRootOverride || tgtVal !== state.alignTargetRootOverride) {
+        state.alignRefRootOverride = refVal;
+        state.alignTargetRootOverride = tgtVal;
+        loadAlignPlan(true);
+      }
+    };
+    document.querySelector("#align-ref-root").addEventListener("change", handleAlignRootCommit);
+    document.querySelector("#align-target-root").addEventListener("change", handleAlignRootCommit);
+    document.querySelector("#align-ref-root").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); handleAlignRootCommit(); } });
+    document.querySelector("#align-target-root").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); handleAlignRootCommit(); } });
+    document.querySelector("#align-run-check").addEventListener("click", () => loadAlignPlan(true));
+    document.querySelector("#align-config-hosts").addEventListener("click", () => {
+      closeDrawer();
+      navigateView("hosts");
+    });
+    document.querySelector("#align-select-ready").addEventListener("click", () => {
+      if (!state.alignPlan) return;
+      state.alignCheckedIds = new Set(
+        (state.alignPlan.items || []).filter(it => it.status === "ready").map(it => it.projectId)
+      );
+      renderAlignDrawer();
+    });
+    document.querySelector("#align-select-none").addEventListener("click", () => {
+      state.alignCheckedIds = new Set();
+      renderAlignDrawer();
+    });
+    document.querySelector("#align-force-active").addEventListener("change", () => renderAlignDrawer());
+    document.querySelector("#align-results").addEventListener("change", e => {
+      const dirChk = e.target.closest("[data-align-dir-check]");
+      if (dirChk) {
+        const ids = String(dirChk.dataset.alignDirCheck || "").split(",").map(Number).filter(n => n > 0);
+        for (const pid of ids) {
+          if (dirChk.checked) state.alignCheckedIds.add(pid);
+          else state.alignCheckedIds.delete(pid);
+        }
+        renderAlignDrawer();
+        return;
+      }
+      const chk = e.target.closest("[data-align-check]");
+      if (!chk) return;
+      const pid = Number(chk.dataset.alignCheck);
+      if (chk.checked) state.alignCheckedIds.add(pid);
+      else state.alignCheckedIds.delete(pid);
+      renderAlignDrawer();
+    });
+    document.querySelector("#align-kpi-strip").addEventListener("click", e => {
+      const fEl = e.target.closest("[data-align-filter]");
+      if (!fEl) return;
+      const next = fEl.dataset.alignFilter || "all";
+      state.alignUnifiedFilter = state.alignUnifiedFilter === next ? "all" : next;
+      renderAlignDrawer();
+    });
+    document.querySelector("#align-results").addEventListener("click", e => {
+      const pullBtn = e.target.closest("[data-align-pull-proj]");
+      if (pullBtn) {
+        e.stopPropagation();
+        pullSingleHostFromAlign(pullBtn);
+        return;
+      }
+      const fBtn = e.target.closest("[data-align-filter]");
+      if (fBtn) {
+        e.stopPropagation();
+        state.alignUnifiedFilter = fBtn.dataset.alignFilter || "all";
+        renderAlignDrawer();
+        return;
+      }
+      const actBtn = e.target.closest("[data-align-tree-act]");
+      if (actBtn) {
+        e.stopPropagation();
+        const [scope, action] = String(actBtn.dataset.alignTreeAct || "").split(":");
+        if (!state.alignPlan) return;
+        if (scope === "drift") {
+          const keys = collectAlignDirKeys(buildAlignDirTree(state.alignPlan.items || [], true));
+          if (action === "expand") state.alignCollapsedDriftDirs = new Set();
+          else state.alignCollapsedDriftDirs = new Set(keys);
+          renderAlignDrawer();
+        } else if (scope === "unified") {
+          const keys = collectAlignDirKeys(buildAlignUnifiedTree(state.alignPlan, state.alignUnifiedFilter));
+          if (action === "expand") state.alignUnifiedExpandedDirs = new Set(keys);
+          else state.alignUnifiedExpandedDirs = new Set();
+          renderAlignDrawer();
+        }
+        return;
+      }
+      const dirToggle = e.target.closest("[data-align-dir-toggle]");
+      if (dirToggle && !e.target.closest("input, button")) {
+        const raw = String(dirToggle.dataset.alignDirToggle || "");
+        const idx = raw.indexOf(":");
+        if (idx > 0) {
+          const scope = raw.slice(0, idx);
+          const key = raw.slice(idx + 1);
+          if (scope === "drift") {
+            if (state.alignCollapsedDriftDirs.has(key)) state.alignCollapsedDriftDirs.delete(key);
+            else state.alignCollapsedDriftDirs.add(key);
+            renderAlignDrawer();
+          } else if (scope === "unified") {
+            if (state.alignUnifiedExpandedDirs.has(key)) state.alignUnifiedExpandedDirs.delete(key);
+            else state.alignUnifiedExpandedDirs.add(key);
+            renderAlignDrawer();
+          }
+        }
+      }
+    });
+    document.querySelector("#align-copy-script").addEventListener("click", copySelectedAlignScript);
+    document.querySelector("#align-apply-btn").addEventListener("click", executeSelectedAlign);
     document.querySelector("#btn-host-pass-init").addEventListener("click", e => {
       const hid = Number(e.currentTarget.dataset.id || "0");
       const pwd = document.querySelector("#edit-host-password").value;
