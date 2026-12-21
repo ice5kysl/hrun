@@ -297,3 +297,89 @@ func TestMCPReadOnlyModeAndStreamableHTTPAuth(t *testing.T) {
 		t.Fatalf("expected 204 on DELETE /mcp, got %d", delRec.Code)
 	}
 }
+
+func TestMCPToolSchemasHaveNoEmptyEnumValues(t *testing.T) {
+	store, _, _, _, _ := setupMCPTestWorkspace(t)
+	srv := NewMCPServer(MCPServerOptions{Store: store})
+	defer srv.Close()
+
+	tools := srv.toolCatalog()
+	if len(tools) == 0 {
+		t.Fatalf("expected non-empty MCP tool catalog")
+	}
+
+	var walkSchema func(toolName, path string, node any)
+	walkSchema = func(toolName, path string, node any) {
+		switch v := node.(type) {
+		case map[string]any:
+			if rawEnum, ok := v["enum"]; ok {
+				items, ok := rawEnum.([]any)
+				if !ok || len(items) == 0 {
+					t.Errorf("tool %q %s: enum must be a non-empty array, got %#v", toolName, path, rawEnum)
+				}
+				for idx, elem := range items {
+					s, isStr := elem.(string)
+					if isStr && strings.TrimSpace(s) == "" {
+						t.Errorf("tool %q %s.enum[%d]: empty string enum value is forbidden by Gemini/agy tool schema", toolName, path, idx)
+					}
+				}
+			}
+			for k, child := range v {
+				walkSchema(toolName, path+"."+k, child)
+			}
+		case []any:
+			for idx, child := range v {
+				walkSchema(toolName, path+"[]", child)
+				_ = idx
+			}
+		}
+	}
+
+	raw, err := json.Marshal(tools)
+	if err != nil {
+		t.Fatalf("marshal tool catalog: %v", err)
+	}
+	var decoded []map[string]any
+	if err := json.Unmarshal(raw, &decoded); err != nil {
+		t.Fatalf("unmarshal tool catalog: %v", err)
+	}
+
+	byName := map[string]map[string]any{}
+	for _, tool := range decoded {
+		name, _ := tool["name"].(string)
+		byName[name] = tool
+		walkSchema(name, "inputSchema", tool["inputSchema"])
+	}
+
+	// Spot-check the previously affected optional enum properties.
+	checkOptionalEnum := func(toolName, prop string, want []string) {
+		t.Helper()
+		tool, ok := byName[toolName]
+		if !ok {
+			t.Fatalf("missing tool %q", toolName)
+		}
+		schema := tool["inputSchema"].(map[string]any)
+		if reqRaw, ok := schema["required"].([]any); ok {
+			for _, r := range reqRaw {
+				if r == prop {
+					t.Fatalf("tool %q property %q should be optional (not in required)", toolName, prop)
+				}
+			}
+		}
+		props := schema["properties"].(map[string]any)
+		propSchema := props[prop].(map[string]any)
+		gotEnum := propSchema["enum"].([]any)
+		if len(gotEnum) != len(want) {
+			t.Fatalf("tool %q.%s enum len=%d, want %v (got %v)", toolName, prop, len(gotEnum), want, gotEnum)
+		}
+		for i, w := range want {
+			if gotEnum[i] != w {
+				t.Fatalf("tool %q.%s enum[%d]=%v, want %q", toolName, prop, i, gotEnum[i], w)
+			}
+		}
+	}
+
+	checkOptionalEnum("send_session_input", "mux", []string{"tmux", "screen"})
+	checkOptionalEnum("kill_session", "mux", []string{"tmux", "screen"})
+	checkOptionalEnum("sync_project_to_host", "method", []string{"git", "rsync"})
+}
